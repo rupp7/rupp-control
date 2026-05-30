@@ -6,6 +6,10 @@ This server is intentionally local-first and guarded. It does not call paid APIs
 
 The Florida Business Intelligence Engine is research-only. It can create local Florida lead records, classify digital presence, audit one public homepage with a timeout, evaluate no-website opportunities, generate offers, draft outreach, score leads, and store learning notes. It cannot contact businesses.
 
+The Autonomous Mission Orchestrator lets Alfonzo - Boss Agent create ordered mission plans, assign sub-agent steps, run safe local steps, pause at approval gates, store run history, and summarize results.
+
+The Agent Runtime Layer and Model Router define divisions, agent runtime profiles, model provider stubs, and route decisions. They do not make real paid/cloud model calls in this phase.
+
 ## Setup
 
 From the project root:
@@ -38,6 +42,22 @@ curl http://127.0.0.1:8765/health
 - `POST /boss-agent/assess`
 - `GET /missions`
 - `POST /missions`
+- `POST /orchestrator/plan`
+- `POST /orchestrator/run/{missionPlanId}`
+- `GET /orchestrator/runs`
+- `GET /mission-plans`
+- `GET /mission-plans/{missionPlanId}`
+- `GET /approval-gates`
+- `POST /approval-gates/{approvalGateId}/approve`
+- `POST /approval-gates/{approvalGateId}/reject`
+- `GET /divisions`
+- `GET /agent-runtime-profiles`
+- `POST /agent-runtime-profiles`
+- `PATCH /agent-runtime-profiles/{profileId}`
+- `GET /model-providers`
+- `PATCH /model-providers/{providerId}`
+- `POST /model-router/route`
+- `GET /model-router/decisions`
 - `GET /leads`
 - `POST /leads`
 - `GET /leads/{leadId}`
@@ -79,6 +99,9 @@ curl http://127.0.0.1:8765/health
 - `Offer Strategy Agent`: turns weaknesses into website, SEO, social, review, funnel, chatbot, or maintenance offers.
 - `Outreach Draft Agent`: creates draft-only outreach that requires approval before contact.
 - `Learning Memory Engine`: stores outcome patterns, city/category lessons, agent notes, and scoring insights.
+- `Autonomous Mission Orchestrator`: creates mission plans and runs safe sub-agent steps until completion, failure, or approval gate.
+- `Agent Runtime Layer`: stores divisions and runtime profiles for choosing suitable model/provider strategies per agent.
+- `Model Router`: chooses configured providers or deterministic local fallback and records route decisions.
 
 This phase is research-only and draft-only. Website Audit Agent is limited to one public homepage with a timeout. Social Media Audit Agent stores public-status data only; no live social scraping is active yet.
 
@@ -93,3 +116,5 @@ The backend uses SQLite at `backend/mission_control_backend.sqlite3`. The storag
 - No paid APIs are called.
 - No Shopify, Etsy, Printify, social media posting, Google, or Yelp integrations are connected.
 - Local business workflows produce placeholder or manually entered leads unless a future live-researched source is explicitly added.
+- Orchestrator runs stop at approval gates before outreach, paid APIs, purchases, external posting, trades, file deletion, or production changes.
+- Model providers remain stubs unless explicitly configured. The router must not silently escalate to paid/cloud model use.

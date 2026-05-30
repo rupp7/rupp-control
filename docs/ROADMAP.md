@@ -61,40 +61,68 @@
 - Add city/filter controls, Website Audit panel, Learning Memory panel, and Boss Agent Review panel.
 - Keep all data research-only, draft-only, and approval-gated before contact.
 
-## Phase 10: OpenClaw Remote Control
+## v0.4 - Autonomous Mission Orchestrator
 
-- Add remote/browser/computer control through explicit task sessions.
-- Keep sensitive actions approval-gated.
-- Log actions and outcomes.
+- Let Alfonzo - Boss Agent accept high-level goals and create ordered mission plans.
+- Store mission plans, mission steps, orchestrator runs, approval gates, and agent tasks.
+- Automatically run safe research, scoring, drafting, ranking, learning, and logging steps.
+- Pause at approval gates before outreach, paid, destructive, publishing, finance, or production actions.
+- Add the Autonomous Operations frontend panel.
 
-## Phase 11: n8n Workflow Automation
+## v0.5 - Agent Runtime + Model Router + Divisions
 
-- Add workflow drafting, local preview, and supervised deployment.
-- Require approval before enabling workflows with external side effects.
+- Add multi-division structure: Local Business, E-Commerce, Content Creation, Market Intelligence, Builder / Coding, Finance Watcher, Automation, and Memory / Learning.
+- Add Agent Runtime Profiles for each major agent.
+- Add Model Provider stubs for OpenAI/cloud, Ollama, Codex CLI, n8n, OpenClaw, and deterministic local fallback.
+- Add Model Router route decisions with reasons and fallback behavior.
+- Show divisions, runtime profiles, providers, and route decisions in the frontend.
+- Keep all providers as stubs; no paid model calls yet.
 
-## Phase 12: Finance Watcher
+## v0.6 - Feedback + Learning Loop
 
-- Add market watchlists, alerting, portfolio context, and risk briefs.
-- Keep trading execution disabled by default.
-- Require explicit approval before any order placement.
+- Use user approvals, rejections, lead outcomes, and completed workflows to adjust future scoring weights.
+- Expand Learning Memory Engine summaries into practical targeting rules.
+- Add agent performance records and review surfaces.
 
-## Phase 13: Optional Supervised Execution
+## v0.7 - SQLite Persistence + Migrations
 
-- Add tightly scoped supervised execution for approved high-risk workflows.
-- Require action-specific approvals, audit logs, rollback plans, and clear stop conditions.
+- Replace ad hoc SQLite table creation with explicit migrations.
+- Add versioned schema upgrades and seed data migrations.
 
-## Later: Command Center Expansion
+## v0.8 - Real Website/Social Audit Improvements
+
+- Add rate-limited website crawling.
+- Add public social audit integrations without private/login scraping.
+- Add real Google Business/search provider integration after review.
+
+## v0.9 - E-Commerce Division Foundation
+
+- Add product research, listing drafts, pricing drafts, compliance checks, and marketplace guardrails.
+
+## v1.0 - Content Creation Division Foundation
+
+- Add content strategy, draft workflows, repurposing, and publishing approval gates.
+
+## v1.1 - Mail Draft Integration
+
+- Add Gmail/mail draft creation and reply classification. Sending remains approval-gated.
+
+## v1.2 - Scheduler
+
+- Add recurring autonomous scans and review queues.
+
+## v1.3 - Agent Hubs / Gamification
+
+- Add individual agent hubs, progression, agent unlock/progression, and command center state.
+
+## v1.4 - Welcome Screen
 
 - Add a "Welcome {{User}}" sci-fi intro screen.
-- Add gamified command center progression.
-- Add individual agent hubs.
-- Add an agent unlock/progression system.
-- Add Tauri autostart/open-at-login support using the official Tauri autostart plugin.
-- Make autostart optional and user-controlled from settings.
-- Do not enable autostart by default.
-- Add real Gmail/mail draft integration with send approval gates.
-- Add real Google Business/search provider integration.
-- Add a real website crawler with rate limits, domain limits, and audit logs.
-- Add social media public audit integration that avoids private or login-required content.
-- Add n8n workflow automation.
-- Add OpenClaw remote control.
+
+## v1.5 - Open At Login / Autostart
+
+- Add optional Tauri autostart using the official plugin. Disabled by default.
+
+## v1.6 - OpenClaw Remote Control
+
+- Add supervised OpenClaw remote/browser/computer control.

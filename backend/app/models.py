@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -60,6 +60,15 @@ EstimatedValue = Literal["low", "medium", "high", "unknown"]
 LeadSourceType = Literal["placeholder", "manual", "imported", "live_researched"]
 AuditStatus = Literal["queued", "running", "completed", "failed"]
 OutcomeType = Literal["approved", "rejected", "contacted", "replied", "converted", "archived", "no_response"]
+MissionPlanStatus = Literal["planned", "running", "paused_for_approval", "completed", "failed"]
+MissionStepStatus = Literal["queued", "running", "completed", "failed", "skipped", "blocked", "awaiting_approval"]
+ApprovalGateStatus = Literal["pending", "approved", "rejected"]
+AgentTaskStatus = Literal["queued", "running", "completed", "failed", "blocked"]
+AutonomyLevel = Literal["manual", "assisted", "autonomous_safe_only", "approval_required", "disabled"]
+CostSensitivity = Literal["low", "medium", "high"]
+ModelProviderType = Literal["local", "cloud", "coding_agent", "workflow_engine"]
+ProviderStatus = Literal["connected", "disconnected", "not_configured"]
+DivisionStatus = Literal["active", "idle", "needs_setup", "disabled"]
 
 
 class Agent(BaseModel):
@@ -391,3 +400,168 @@ class FloridaBusinessScanRequest(BaseModel):
     opportunityType: Optional[str] = None
     maxLeads: int = Field(default=8, ge=1, le=40)
     mode: LeadSourceType = "placeholder"
+
+
+class OrchestratorPlanRequest(BaseModel):
+    goal: str = Field(..., min_length=1)
+
+
+class MissionPlan(BaseModel):
+    id: str
+    title: str
+    originalGoal: str
+    createdBy: str = "Alfonzo"
+    status: MissionPlanStatus = "planned"
+    priority: MissionPriority = "high"
+    riskLevel: RiskLevel = "medium"
+    approvalRequired: bool = False
+    createdAt: str
+    updatedAt: str
+
+
+class MissionStep(BaseModel):
+    id: str
+    missionPlanId: str
+    stepNumber: int
+    title: str
+    description: str
+    division: str = "Command"
+    assignedAgent: str
+    status: MissionStepStatus = "queued"
+    dependsOnStepIds: List[str] = Field(default_factory=list)
+    riskLevel: RiskLevel = "low"
+    approvalRequired: bool = False
+    input: Dict[str, Any] = Field(default_factory=dict)
+    output: Dict[str, Any] = Field(default_factory=dict)
+    selectedProvider: Optional[str] = None
+    selectedModel: Optional[str] = None
+    routeReason: Optional[str] = None
+    error: Optional[str] = None
+    createdAt: str
+    updatedAt: str
+
+
+class MissionPlanDetail(MissionPlan):
+    steps: List[MissionStep]
+
+
+class ApprovalGate(BaseModel):
+    id: str
+    missionPlanId: str
+    missionStepId: Optional[str] = None
+    approvalType: str
+    reason: str
+    requestedAction: str
+    status: ApprovalGateStatus = "pending"
+    createdAt: str
+    decidedAt: Optional[str] = None
+
+
+class AgentTask(BaseModel):
+    id: str
+    missionPlanId: str
+    missionStepId: str
+    agentName: str
+    taskType: str
+    input: Dict[str, Any] = Field(default_factory=dict)
+    output: Dict[str, Any] = Field(default_factory=dict)
+    status: AgentTaskStatus = "queued"
+    createdAt: str
+    updatedAt: str
+
+
+class OrchestratorRun(BaseModel):
+    id: str
+    missionPlanId: str
+    status: MissionPlanStatus
+    startedAt: str
+    completedAt: Optional[str] = None
+    summary: str = ""
+    logs: List[ActivityLogEntry] = Field(default_factory=list)
+
+
+class AgentRuntimeProfileCreate(BaseModel):
+    agentName: str
+    division: str
+    role: str
+    preferredModelProvider: str
+    preferredModel: str
+    fallbackModelProvider: str
+    fallbackModel: str
+    taskTypes: List[str] = Field(default_factory=list)
+    autonomyLevel: AutonomyLevel = "assisted"
+    maxRiskAllowedWithoutApproval: RiskLevel = "low"
+    toolPermissions: List[str] = Field(default_factory=list)
+    memoryAccessLevel: Literal["none", "read", "write", "read_write"] = "read"
+    costSensitivity: CostSensitivity = "medium"
+    enabled: bool = True
+
+
+class AgentRuntimeProfile(AgentRuntimeProfileCreate):
+    id: str
+    createdAt: str
+    updatedAt: str
+
+
+class AgentRuntimeProfilePatch(BaseModel):
+    preferredModelProvider: Optional[str] = None
+    preferredModel: Optional[str] = None
+    fallbackModelProvider: Optional[str] = None
+    fallbackModel: Optional[str] = None
+    autonomyLevel: Optional[AutonomyLevel] = None
+    maxRiskAllowedWithoutApproval: Optional[RiskLevel] = None
+    toolPermissions: Optional[List[str]] = None
+    memoryAccessLevel: Optional[Literal["none", "read", "write", "read_write"]] = None
+    costSensitivity: Optional[CostSensitivity] = None
+    enabled: Optional[bool] = None
+
+
+class ModelProvider(BaseModel):
+    id: str
+    name: str
+    type: ModelProviderType
+    status: ProviderStatus = "not_configured"
+    supportsStreaming: bool = False
+    supportsToolUse: bool = False
+    supportsVision: bool = False
+    supportsCodeExecution: bool = False
+    notes: str = ""
+
+
+class ModelProviderPatch(BaseModel):
+    status: Optional[ProviderStatus] = None
+    notes: Optional[str] = None
+
+
+class ModelRouteRequest(BaseModel):
+    agentName: str
+    taskType: str
+    riskLevel: RiskLevel = "low"
+    costSensitivity: CostSensitivity = "medium"
+    requiredCapabilities: List[str] = Field(default_factory=list)
+
+
+class ModelRouteDecision(BaseModel):
+    id: str
+    agentName: str
+    taskType: str
+    selectedProvider: str
+    selectedModel: str
+    reason: str
+    fallbackUsed: bool
+    estimatedCostLevel: CostSensitivity
+    riskLevel: RiskLevel
+    createdAt: str
+
+
+class Division(BaseModel):
+    id: str
+    name: str
+    description: str
+    status: DivisionStatus = "idle"
+    agents: List[str]
+    activeMissionCount: int = 0
+    completedMissionCount: int = 0
+    requiresSetup: bool = False
+    createdAt: str
+    updatedAt: str

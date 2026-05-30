@@ -18,7 +18,7 @@ export function OperatorAssessmentCard({ assessment, agents, onAddMission }: Ope
   return (
     <article className="assessment-card">
       <div className="card-title-row">
-        <h3>Alfonzo Assessment</h3>
+        <h3>Alfonzo - Boss Agent Assessment</h3>
         <span className={`priority priority-${assessment.riskLevel}`}>{assessment.riskLevel} risk</span>
       </div>
       <dl>

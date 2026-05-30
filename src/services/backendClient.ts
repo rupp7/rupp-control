@@ -1,11 +1,19 @@
 import type {
   ActivityLogEntry,
+  AgentRuntimeProfile,
   BusinessLead,
   DigitalPresenceAudit,
+  Division,
   LearningMemory,
   LocalMarketProfile,
   MarketOpportunity,
+  ModelProvider,
+  ModelRouteDecision,
   Mission,
+  MissionPlan,
+  MissionPlanDetail,
+  ApprovalGate,
+  OrchestratorRun,
   TrendItem,
   WebsiteAudit,
 } from "../types/mission";
@@ -163,4 +171,68 @@ export async function generateMarketProfiles(): Promise<LocalMarketProfile[]> {
     method: "POST",
     body: JSON.stringify({}),
   });
+}
+
+export async function createOrchestratorPlan(goal: string): Promise<MissionPlanDetail> {
+  return request<MissionPlanDetail>("/orchestrator/plan", {
+    method: "POST",
+    body: JSON.stringify({ goal }),
+  });
+}
+
+export async function runOrchestratorPlan(missionPlanId: string): Promise<OrchestratorRun> {
+  return request<OrchestratorRun>(`/orchestrator/run/${missionPlanId}`, { method: "POST" });
+}
+
+export async function fetchMissionPlans(): Promise<MissionPlan[]> {
+  return request<MissionPlan[]>("/mission-plans");
+}
+
+export async function fetchMissionPlan(missionPlanId: string): Promise<MissionPlanDetail> {
+  return request<MissionPlanDetail>(`/mission-plans/${missionPlanId}`);
+}
+
+export async function fetchOrchestratorRuns(): Promise<OrchestratorRun[]> {
+  return request<OrchestratorRun[]>("/orchestrator/runs");
+}
+
+export async function fetchApprovalGates(): Promise<ApprovalGate[]> {
+  return request<ApprovalGate[]>("/approval-gates");
+}
+
+export async function approveApprovalGate(approvalGateId: string): Promise<ApprovalGate> {
+  return request<ApprovalGate>(`/approval-gates/${approvalGateId}/approve`, { method: "POST" });
+}
+
+export async function rejectApprovalGate(approvalGateId: string): Promise<ApprovalGate> {
+  return request<ApprovalGate>(`/approval-gates/${approvalGateId}/reject`, { method: "POST" });
+}
+
+export async function fetchDivisions(): Promise<Division[]> {
+  return request<Division[]>("/divisions");
+}
+
+export async function fetchAgentRuntimeProfiles(): Promise<AgentRuntimeProfile[]> {
+  return request<AgentRuntimeProfile[]>("/agent-runtime-profiles");
+}
+
+export async function fetchModelProviders(): Promise<ModelProvider[]> {
+  return request<ModelProvider[]>("/model-providers");
+}
+
+export async function routeModel(input: {
+  agentName: string;
+  taskType: string;
+  riskLevel: "low" | "medium" | "high" | "critical";
+  costSensitivity: "low" | "medium" | "high";
+  requiredCapabilities: string[];
+}): Promise<ModelRouteDecision> {
+  return request<ModelRouteDecision>("/model-router/route", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchModelRouteDecisions(): Promise<ModelRouteDecision[]> {
+  return request<ModelRouteDecision[]>("/model-router/decisions");
 }

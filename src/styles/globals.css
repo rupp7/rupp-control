@@ -196,6 +196,14 @@ h3 {
   grid-column: span 2;
 }
 
+.autonomous-panel {
+  grid-column: span 2;
+}
+
+.runtime-panel {
+  grid-column: span 2;
+}
+
 .registry-panel {
   grid-row: span 3;
 }
@@ -269,7 +277,8 @@ textarea:focus {
 .secondary-button,
 .mission-actions button,
 .approval-actions button,
-.assessment-footer button {
+.assessment-footer button,
+.approval-inline-actions button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -427,6 +436,7 @@ textarea:focus {
 .approval-actions button,
 .assessment-footer button,
 .lead-action-grid button,
+.approval-inline-actions button,
 .secondary-button {
   padding: 0 10px;
   font-size: 0.78rem;
@@ -651,7 +661,9 @@ textarea:focus {
 }
 
 .status-heading,
-.trends-heading {
+.trends-heading,
+.autonomous-heading,
+.runtime-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -669,7 +681,10 @@ textarea:focus {
 .business-heading .secondary-button,
 .status-heading .secondary-button,
 .trends-heading .primary-button,
-.trends-heading .secondary-button {
+.trends-heading .secondary-button,
+.autonomous-heading .primary-button,
+.autonomous-heading .secondary-button,
+.runtime-heading .secondary-button {
   min-height: 36px;
   padding: 0 12px;
   font-size: 0.78rem;
@@ -684,6 +699,115 @@ textarea:focus {
   background: rgba(255, 211, 122, 0.06);
   font-size: 0.82rem;
   line-height: 1.4;
+}
+
+.autonomous-command {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  margin: 12px;
+  padding: 10px;
+  border: 1px solid rgba(95, 234, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.autonomous-command svg {
+  margin-top: 8px;
+  color: #5feaff;
+}
+
+.autonomous-command textarea {
+  width: 100%;
+  min-height: 74px;
+  resize: vertical;
+  border: 0;
+  color: #f4feff;
+  background: transparent;
+  outline: none;
+  line-height: 1.45;
+}
+
+.autonomous-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid rgba(117, 235, 255, 0.18);
+  border-radius: 999px;
+  color: #d8fbff;
+  background: rgba(255, 255, 255, 0.045);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.status-running {
+  border-color: rgba(95, 234, 255, 0.34);
+  color: #7eeeff;
+}
+
+.status-paused_for_approval,
+.status-awaiting_approval {
+  border-color: rgba(255, 211, 122, 0.34);
+  color: #ffd37a;
+}
+
+.status-completed {
+  border-color: rgba(101, 255, 184, 0.34);
+  color: #65ffb8;
+}
+
+.status-failed,
+.status-blocked {
+  border-color: rgba(255, 82, 118, 0.38);
+  color: #ff8da2;
+}
+
+.mission-plan-view {
+  display: grid;
+  gap: 12px;
+}
+
+.step-list {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.step-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(117, 235, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.step-card p,
+.run-log-line {
+  color: #a9bdc8;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.approval-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.run-log-line {
+  padding-top: 8px;
+  border-top: 1px solid rgba(117, 235, 255, 0.08);
 }
 
 .filter-row {
@@ -801,6 +925,19 @@ textarea:focus {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
   padding: 0 12px 12px;
+}
+
+.runtime-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+
+.runtime-section {
+  align-content: start;
+  max-height: 520px;
+  overflow: auto;
 }
 
 .compact-record {
@@ -931,6 +1068,8 @@ textarea:focus {
   }
 
   .operator-panel,
+  .autonomous-panel,
+  .runtime-panel,
   .business-panel,
   .trends-panel,
   .registry-panel,
@@ -964,13 +1103,16 @@ textarea:focus {
   .lead-action-grid,
   .filter-row,
   .intelligence-subgrid,
+  .runtime-grid,
   .trends-layout {
     grid-template-columns: 1fr;
   }
 
   .business-heading,
   .status-heading,
-  .trends-heading {
+  .trends-heading,
+  .autonomous-heading,
+  .runtime-heading {
     align-items: flex-start;
     flex-direction: column;
   }

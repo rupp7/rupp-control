@@ -46,7 +46,7 @@ export function OperatorConsole({
       <div className="operator-header">
         <div>
           <span className="eyebrow">Boss Console</span>
-          <h2>Alfonzo</h2>
+          <h2>Alfonzo - Boss Agent</h2>
         </div>
         <p>Direct. Skeptical. Execution-focused. Profit-aware. Does not agree by default.</p>
       </div>

@@ -278,3 +278,130 @@ export interface MarketOpportunity {
   risk: RiskLevel;
   createdAt: string;
 }
+
+export type MissionPlanStatus = "planned" | "running" | "paused_for_approval" | "completed" | "failed";
+export type MissionStepStatus = "queued" | "running" | "completed" | "failed" | "skipped" | "blocked" | "awaiting_approval";
+export type ApprovalGateStatus = "pending" | "approved" | "rejected";
+
+export interface MissionStep {
+  id: string;
+  missionPlanId: string;
+  stepNumber: number;
+  title: string;
+  description: string;
+  division: string;
+  assignedAgent: string;
+  status: MissionStepStatus;
+  dependsOnStepIds: string[];
+  riskLevel: RiskLevel;
+  approvalRequired: boolean;
+  input: Record<string, unknown>;
+  output: Record<string, unknown>;
+  selectedProvider?: string;
+  selectedModel?: string;
+  routeReason?: string;
+  error?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MissionPlan {
+  id: string;
+  title: string;
+  originalGoal: string;
+  createdBy: "Alfonzo" | string;
+  status: MissionPlanStatus;
+  priority: MissionPriority;
+  riskLevel: RiskLevel;
+  approvalRequired: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MissionPlanDetail extends MissionPlan {
+  steps: MissionStep[];
+}
+
+export interface ApprovalGate {
+  id: string;
+  missionPlanId: string;
+  missionStepId?: string;
+  approvalType: string;
+  reason: string;
+  requestedAction: string;
+  status: ApprovalGateStatus;
+  createdAt: string;
+  decidedAt?: string;
+}
+
+export interface OrchestratorRun {
+  id: string;
+  missionPlanId: string;
+  status: MissionPlanStatus;
+  startedAt: string;
+  completedAt?: string;
+  summary: string;
+  logs: ActivityLogEntry[];
+}
+
+export type AutonomyLevel = "manual" | "assisted" | "autonomous_safe_only" | "approval_required" | "disabled";
+export type CostSensitivity = "low" | "medium" | "high";
+export type ProviderStatus = "connected" | "disconnected" | "not_configured";
+
+export interface Division {
+  id: string;
+  name: string;
+  description: string;
+  status: "active" | "idle" | "needs_setup" | "disabled";
+  agents: string[];
+  activeMissionCount: number;
+  completedMissionCount: number;
+  requiresSetup: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgentRuntimeProfile {
+  id: string;
+  agentName: string;
+  division: string;
+  role: string;
+  preferredModelProvider: string;
+  preferredModel: string;
+  fallbackModelProvider: string;
+  fallbackModel: string;
+  taskTypes: string[];
+  autonomyLevel: AutonomyLevel;
+  maxRiskAllowedWithoutApproval: RiskLevel;
+  toolPermissions: string[];
+  memoryAccessLevel: "none" | "read" | "write" | "read_write";
+  costSensitivity: CostSensitivity;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ModelProvider {
+  id: string;
+  name: string;
+  type: "local" | "cloud" | "coding_agent" | "workflow_engine";
+  status: ProviderStatus;
+  supportsStreaming: boolean;
+  supportsToolUse: boolean;
+  supportsVision: boolean;
+  supportsCodeExecution: boolean;
+  notes: string;
+}
+
+export interface ModelRouteDecision {
+  id: string;
+  agentName: string;
+  taskType: string;
+  selectedProvider: string;
+  selectedModel: string;
+  reason: string;
+  fallbackUsed: boolean;
+  estimatedCostLevel: CostSensitivity;
+  riskLevel: RiskLevel;
+  createdAt: string;
+}

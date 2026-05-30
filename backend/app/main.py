@@ -8,6 +8,8 @@ from .agents import get_agent_registry
 from .boss_agent import assess_command
 from .local_business_scout import run_local_business_scout
 from .market_trends import create_missions_from_opportunities, run_market_trends_research
+from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
+from .runtime import ensure_runtime_defaults, route_model
 from .florida_intelligence import (
     audit_website,
     audit_website_for_lead,
@@ -36,6 +38,19 @@ from .models import (
     MarketOpportunity,
     Mission,
     MissionCreate,
+    MissionPlan,
+    MissionPlanDetail,
+    OrchestratorPlanRequest,
+    OrchestratorRun,
+    ApprovalGate,
+    AgentRuntimeProfile,
+    AgentRuntimeProfileCreate,
+    AgentRuntimeProfilePatch,
+    Division,
+    ModelProvider,
+    ModelProviderPatch,
+    ModelRouteDecision,
+    ModelRouteRequest,
     WebsiteAudit,
     WebsiteAuditCreate,
     TrendItem,
@@ -48,6 +63,7 @@ APP_DIR = Path(__file__).resolve().parent
 DB_PATH = APP_DIR.parent / "mission_control_backend.sqlite3"
 
 store = SQLiteStore(DB_PATH)
+ensure_runtime_defaults(store)
 
 app = FastAPI(title="Mission Control Local Backend", version="0.1.0")
 
@@ -91,6 +107,107 @@ def list_missions():
 @app.post("/missions", response_model=Mission)
 def create_mission(payload: MissionCreate):
     return store.create_mission(payload)
+
+
+@app.post("/orchestrator/plan", response_model=MissionPlanDetail)
+def orchestrator_plan(payload: OrchestratorPlanRequest):
+    return create_mission_plan(store, payload)
+
+
+@app.post("/orchestrator/run/{mission_plan_id}", response_model=OrchestratorRun)
+def orchestrator_run(mission_plan_id: str):
+    try:
+        return run_mission_plan(store, mission_plan_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.get("/orchestrator/runs", response_model=list[OrchestratorRun])
+def orchestrator_runs():
+    return store.list_orchestrator_runs()
+
+
+@app.get("/mission-plans", response_model=list[MissionPlan])
+def mission_plans():
+    return store.list_mission_plans()
+
+
+@app.get("/mission-plans/{mission_plan_id}", response_model=MissionPlanDetail)
+def mission_plan(mission_plan_id: str):
+    detail = plan_detail(store, mission_plan_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Mission plan not found")
+    return detail
+
+
+@app.get("/approval-gates", response_model=list[ApprovalGate])
+def approval_gates():
+    return store.list_approval_gates()
+
+
+@app.post("/approval-gates/{approval_gate_id}/approve", response_model=ApprovalGate)
+def approval_gate_approve(approval_gate_id: str):
+    try:
+        return decide_approval_gate(store, approval_gate_id, True)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/approval-gates/{approval_gate_id}/reject", response_model=ApprovalGate)
+def approval_gate_reject(approval_gate_id: str):
+    try:
+        return decide_approval_gate(store, approval_gate_id, False)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.get("/divisions", response_model=list[Division])
+def divisions():
+    ensure_runtime_defaults(store)
+    return store.list_divisions()
+
+
+@app.get("/agent-runtime-profiles", response_model=list[AgentRuntimeProfile])
+def agent_runtime_profiles():
+    ensure_runtime_defaults(store)
+    return store.list_runtime_profiles()
+
+
+@app.post("/agent-runtime-profiles", response_model=AgentRuntimeProfile)
+def create_agent_runtime_profile(payload: AgentRuntimeProfileCreate):
+    return store.create_runtime_profile(payload)
+
+
+@app.patch("/agent-runtime-profiles/{profile_id}", response_model=AgentRuntimeProfile)
+def patch_agent_runtime_profile(profile_id: str, payload: AgentRuntimeProfilePatch):
+    profile = store.update_runtime_profile(profile_id, payload)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Agent runtime profile not found")
+    return profile
+
+
+@app.get("/model-providers", response_model=list[ModelProvider])
+def model_providers():
+    ensure_runtime_defaults(store)
+    return store.list_model_providers()
+
+
+@app.patch("/model-providers/{provider_id}", response_model=ModelProvider)
+def patch_model_provider(provider_id: str, payload: ModelProviderPatch):
+    provider = store.update_model_provider(provider_id, payload)
+    if provider is None:
+        raise HTTPException(status_code=404, detail="Model provider not found")
+    return provider
+
+
+@app.post("/model-router/route", response_model=ModelRouteDecision)
+def model_router_route(payload: ModelRouteRequest):
+    return route_model(store, payload)
+
+
+@app.get("/model-router/decisions", response_model=list[ModelRouteDecision])
+def model_router_decisions():
+    return store.list_model_route_decisions()
 
 
 @app.get("/leads", response_model=list[BusinessLead])

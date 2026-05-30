@@ -4,7 +4,7 @@ Instructions for Codex and future coding agents working in this repository.
 
 ## Project Vision
 
-Mission Control is a local desktop AI command center for supervised autonomous workflows. It is not a toy chatbot and should not become fake demo theater. The product goal is a Jarvis-style cockpit with Alfonzo as the operational head, specialized sub-agents, local memory, mission queues, approvals, logs, service health, guarded execution, and future local backend orchestration.
+Mission Control is a local desktop AI command center for supervised autonomous workflows. It is not a toy chatbot and should not become fake demo theater. The product goal is a Jarvis-style cockpit with the Boss Agent role run by the Alfonzo persona, specialized sub-agents, local memory, mission queues, approvals, logs, service health, guarded execution, and local backend orchestration.
 
 The current app is a Tauri + React + TypeScript macOS desktop app. The UI is local-first today and will later connect to a local backend agent server that brokers tools, long-running jobs, credentials, local models, browser/computer control, automations, commerce workflows, local business lead workflows, news monitoring, finance monitoring, and Codex-powered build tasks.
 
@@ -19,6 +19,8 @@ The current app is a Tauri + React + TypeScript macOS desktop app. The UI is loc
 - Agents: seed registry in `src/data/seedAgents.ts`.
 - Service stubs: `src/services/*`.
 - Local backend: `backend/` FastAPI app with SQLite persistence.
+- Autonomous orchestrator: backend mission planning, step assignment, safe-step execution, approval gates, run history, and Boss Agent summaries.
+- Agent Runtime + Model Router: backend divisions, runtime profiles, model provider stubs, route decisions, and no-call deterministic fallbacks.
 - Doctrine docs: `docs/*`.
 
 The local backend agent server is the execution foundation. React must continue to work when it is offline and should not call real external APIs directly.
@@ -73,6 +75,7 @@ There is no dedicated test script yet. When tests are added, keep focused unit t
 
 - Do not remove existing functionality unless explicitly asked.
 - Preserve local state behavior, mission workflows, approvals, logs, memory, Alfonzo assessments, service health, system status, guardrails, business opportunity scanning, and integration panels.
+- Preserve the distinction between role and persona: user-facing text should show `Alfonzo - Boss Agent` where appropriate. Boss Agent is the role; Alfonzo is the persona.
 - Keep all irreversible, external-facing, reputation-impacting, paid, destructive, legally sensitive, or financially sensitive actions behind approval gates.
 - Do not connect real external APIs unless explicitly requested.
 - The frontend must remain functional if the backend is offline.
@@ -144,6 +147,22 @@ Core agents:
 - Learning Memory Engine.
 
 The scoring engine should account for website weakness, city fit, category fit, social and Google Business weakness, contact/booking funnel weakness, clear offer availability, estimated value, outreach difficulty, competition, confidence, and risk. Outreach remains draft-only until explicit user approval.
+
+## Autonomous Mission Orchestrator
+
+The backend orchestrator lets Alfonzo create mission plans from high-level goals, split them into ordered sub-agent steps, track dependencies, run safe local research/drafting/scoring steps, pause at approval gates, record activity logs, and produce final Boss Agent summaries.
+
+Allowed automatic orchestration includes planning, trend research, lead organization, placeholder/manual/imported lead analysis, homepage-only website audits, digital presence scoring, no-website scoring, offer generation, draft-only outreach, ranking, learning memory updates, activity logging, mission creation, and sub-agent assignment.
+
+The orchestrator must pause before emails, DMs, social posting, e-commerce posting, spending, trades, domain purchases, paid APIs, file deletion, contacting real people, publishing, or production-setting changes.
+
+## Divisions and Model Routing
+
+Mission Control is a multi-division operating system. Florida local business intelligence is only one division, not the whole product.
+
+Default divisions are Local Business, E-Commerce, Content Creation, Market Intelligence, Builder / Coding, Finance Watcher, Automation, and Memory / Learning, plus Command for Alfonzo and risk review.
+
+Every agent should have a runtime profile that defines its division, preferred provider/model, fallback provider/model, task types, autonomy level, max risk without approval, tool permissions, memory access, cost sensitivity, and enabled state. The Model Router must never silently escalate to paid/cloud providers. If a preferred provider is not connected or configured, route to deterministic local fallback and log the decision.
 
 ## Future Integration Direction
 

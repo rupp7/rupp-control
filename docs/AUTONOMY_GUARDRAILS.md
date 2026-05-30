@@ -36,6 +36,8 @@ The system may autonomously perform low-risk local actions:
 - Running backend placeholder workflows that only create local sample data and logs.
 - Running research-only RSS/fallback trend scans with conservative timeouts and no paid APIs.
 - Running Florida Business Intelligence scans that create local lead, audit, scoring, learning, and draft records only.
+- Running Autonomous Mission Orchestrator safe steps: planning, sub-agent assignment, local research, local scoring, homepage-only audit, draft-only outreach, ranking, learning memory updates, and logging.
+- Routing agent tasks through configured runtime profiles and deterministic provider stubs.
 - Fetching one public homepage for a website audit with timeout and no crawling.
 - Drafting outreach messages that cannot be sent without approval.
 - Scoring opportunities using local placeholder data.
@@ -122,3 +124,25 @@ Research sources may read public RSS feeds or local/manual placeholder inputs du
 Florida Local Business Intelligence is research, scoring, learning, and drafting only. It may label lead source type, classify digital presence, audit one public homepage, evaluate no-website opportunities, generate offers, draft outreach, record outcomes, and update learning memory. It may not contact businesses, send messages, post content, buy data, use paid APIs, or scrape aggressively.
 
 Website audits must stay homepage-only in this phase. Social media audits must not access private, login-required, or restricted content.
+
+## Orchestrator Approval Rule
+
+The Autonomous Mission Orchestrator may run safe local steps without asking the user to click every sub-agent action. It must create an approval gate and pause before:
+
+- Sending emails or DMs.
+- Contacting real people.
+- Posting social content.
+- Posting e-commerce listings.
+- Spending money.
+- Executing trades.
+- Buying domains.
+- Using paid APIs.
+- Deleting files.
+- Publishing externally.
+- Changing production settings.
+
+Approval gates must record the requested action, reason, status, creation time, and decision time.
+
+## Model Provider Rule
+
+The Model Router may select configured providers or deterministic local fallback. It must not make real paid/cloud model calls unless the provider is explicitly configured, enabled, and allowed by user approval and cost guardrails. Missing providers must be labeled `not_configured` or `disconnected`; the system must not pretend external AI is connected.

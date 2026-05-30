@@ -10,6 +10,10 @@ from .models import (
     BusinessLeadCreate,
     BusinessLeadPatch,
     DigitalPresenceAudit,
+    AgentRuntimeProfile,
+    AgentRuntimeProfileCreate,
+    AgentRuntimeProfilePatch,
+    Division,
     LeadOutcome,
     LeadResearchTask,
     LearningMemory,
@@ -17,7 +21,15 @@ from .models import (
     MarketOpportunity,
     Mission,
     MissionCreate,
+    MissionPlan,
+    MissionStep,
     NoWebsiteOpportunity,
+    AgentTask,
+    ApprovalGate,
+    OrchestratorRun,
+    ModelProvider,
+    ModelProviderPatch,
+    ModelRouteDecision,
     ResearchRun,
     TrendItem,
     WebsiteAudit,
@@ -56,6 +68,15 @@ class SQLiteStore:
                 "learning_memory",
                 "agent_performance_records",
                 "lead_outcomes",
+                "mission_plans",
+                "mission_steps",
+                "approval_gates",
+                "agent_tasks",
+                "orchestrator_runs",
+                "agent_runtime_profiles",
+                "model_providers",
+                "model_route_decisions",
+                "divisions",
             ]:
                 connection.execute(
                     f"""
@@ -266,6 +287,120 @@ class SQLiteStore:
     def save_lead_outcome(self, outcome: LeadOutcome) -> LeadOutcome:
         self._insert_payload("lead_outcomes", outcome.id, outcome.model_dump(), outcome.createdAt, replace=True)
         return outcome
+
+    def save_mission_plan(self, plan: MissionPlan) -> MissionPlan:
+        self._insert_payload("mission_plans", plan.id, plan.model_dump(), plan.createdAt, replace=True)
+        return plan
+
+    def list_mission_plans(self) -> List[MissionPlan]:
+        return [MissionPlan(**json.loads(row["payload"])) for row in self._list_rows("mission_plans")]
+
+    def get_mission_plan(self, plan_id: str) -> MissionPlan | None:
+        row = self._get_row("mission_plans", plan_id)
+        return MissionPlan(**json.loads(row["payload"])) if row else None
+
+    def save_mission_step(self, step: MissionStep) -> MissionStep:
+        self._insert_payload("mission_steps", step.id, step.model_dump(), step.createdAt, replace=True)
+        return step
+
+    def list_mission_steps(self, plan_id: str | None = None) -> List[MissionStep]:
+        steps = [MissionStep(**json.loads(row["payload"])) for row in self._list_rows("mission_steps")]
+        if plan_id is not None:
+            steps = [step for step in steps if step.missionPlanId == plan_id]
+        return sorted(steps, key=lambda step: step.stepNumber)
+
+    def get_mission_step(self, step_id: str) -> MissionStep | None:
+        row = self._get_row("mission_steps", step_id)
+        return MissionStep(**json.loads(row["payload"])) if row else None
+
+    def save_approval_gate(self, gate: ApprovalGate) -> ApprovalGate:
+        self._insert_payload("approval_gates", gate.id, gate.model_dump(), gate.createdAt, replace=True)
+        return gate
+
+    def list_approval_gates(self) -> List[ApprovalGate]:
+        return [ApprovalGate(**json.loads(row["payload"])) for row in self._list_rows("approval_gates")]
+
+    def get_approval_gate(self, gate_id: str) -> ApprovalGate | None:
+        row = self._get_row("approval_gates", gate_id)
+        return ApprovalGate(**json.loads(row["payload"])) if row else None
+
+    def save_agent_task(self, task: AgentTask) -> AgentTask:
+        self._insert_payload("agent_tasks", task.id, task.model_dump(), task.createdAt, replace=True)
+        return task
+
+    def list_agent_tasks(self, plan_id: str | None = None) -> List[AgentTask]:
+        tasks = [AgentTask(**json.loads(row["payload"])) for row in self._list_rows("agent_tasks")]
+        if plan_id is not None:
+            tasks = [task for task in tasks if task.missionPlanId == plan_id]
+        return tasks
+
+    def save_orchestrator_run(self, run: OrchestratorRun) -> OrchestratorRun:
+        self._insert_payload("orchestrator_runs", run.id, run.model_dump(), run.startedAt, replace=True)
+        for log in run.logs:
+            self._insert_payload("activity_logs", log.id, log.model_dump(), log.timestamp, replace=True)
+        return run
+
+    def list_orchestrator_runs(self) -> List[OrchestratorRun]:
+        return [OrchestratorRun(**json.loads(row["payload"])) for row in self._list_rows("orchestrator_runs")]
+
+    def save_division(self, division: Division) -> Division:
+        self._insert_payload("divisions", division.id, division.model_dump(), division.createdAt, replace=True)
+        return division
+
+    def list_divisions(self) -> List[Division]:
+        return [Division(**json.loads(row["payload"])) for row in self._list_rows("divisions")]
+
+    def create_runtime_profile(self, payload: AgentRuntimeProfileCreate) -> AgentRuntimeProfile:
+        now = now_iso()
+        profile = AgentRuntimeProfile(**payload.model_dump(), id=new_id(), createdAt=now, updatedAt=now)
+        self.save_runtime_profile(profile)
+        return profile
+
+    def save_runtime_profile(self, profile: AgentRuntimeProfile) -> AgentRuntimeProfile:
+        self._insert_payload("agent_runtime_profiles", profile.id, profile.model_dump(), profile.createdAt, replace=True)
+        return profile
+
+    def list_runtime_profiles(self) -> List[AgentRuntimeProfile]:
+        return [AgentRuntimeProfile(**json.loads(row["payload"])) for row in self._list_rows("agent_runtime_profiles")]
+
+    def get_runtime_profile(self, profile_id: str) -> AgentRuntimeProfile | None:
+        row = self._get_row("agent_runtime_profiles", profile_id)
+        return AgentRuntimeProfile(**json.loads(row["payload"])) if row else None
+
+    def update_runtime_profile(self, profile_id: str, patch: AgentRuntimeProfilePatch) -> AgentRuntimeProfile | None:
+        current = self.get_runtime_profile(profile_id)
+        if current is None:
+            return None
+        data = current.model_dump()
+        data.update(patch.model_dump(exclude_none=True))
+        data["updatedAt"] = now_iso()
+        return self.save_runtime_profile(AgentRuntimeProfile(**data))
+
+    def save_model_provider(self, provider: ModelProvider) -> ModelProvider:
+        self._insert_payload("model_providers", provider.id, provider.model_dump(), provider.id, replace=True)
+        return provider
+
+    def list_model_providers(self) -> List[ModelProvider]:
+        return [ModelProvider(**json.loads(row["payload"])) for row in self._list_rows("model_providers")]
+
+    def get_model_provider(self, provider_id: str) -> ModelProvider | None:
+        row = self._get_row("model_providers", provider_id)
+        return ModelProvider(**json.loads(row["payload"])) if row else None
+
+    def update_model_provider(self, provider_id: str, patch: ModelProviderPatch) -> ModelProvider | None:
+        current = self.get_model_provider(provider_id)
+        if current is None:
+            return None
+        data = current.model_dump()
+        data.update(patch.model_dump(exclude_none=True))
+        return self.save_model_provider(ModelProvider(**data))
+
+    def save_model_route_decision(self, decision: ModelRouteDecision) -> ModelRouteDecision:
+        self._insert_payload("model_route_decisions", decision.id, decision.model_dump(), decision.createdAt, replace=True)
+        return decision
+
+    def list_model_route_decisions(self) -> List[ModelRouteDecision]:
+        return [ModelRouteDecision(**json.loads(row["payload"])) for row in self._list_rows("model_route_decisions")]
 
     def _list_rows(self, table: str) -> List[sqlite3.Row]:
         with self._connect() as connection:

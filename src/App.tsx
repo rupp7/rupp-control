@@ -10,6 +10,8 @@ import { MemoryPanel } from "./components/memory/MemoryPanel";
 import { MissionCreator } from "./components/missions/MissionCreator";
 import { MissionQueue } from "./components/missions/MissionQueue";
 import { OperatorConsole } from "./components/operator/OperatorConsole";
+import { AutonomousOperationsPanel } from "./components/orchestrator/AutonomousOperationsPanel";
+import { RuntimePanels } from "./components/runtime/RuntimePanels";
 import { GuardrailsPanel } from "./components/system/GuardrailsPanel";
 import { IntegrationsPanel } from "./components/system/IntegrationsPanel";
 import { SystemStatusPanel } from "./components/system/SystemStatusPanel";
@@ -24,8 +26,18 @@ import {
   fetchLearningMemory,
   fetchWebsiteAudits,
   draftLeadOutreach,
+  approveApprovalGate,
+  createOrchestratorPlan,
   generateBackendMissionsFromOpportunities,
   generateLeadOffer,
+  fetchApprovalGates,
+  fetchAgentRuntimeProfiles,
+  fetchDivisions,
+  fetchMissionPlan,
+  fetchModelProviders,
+  fetchModelRouteDecisions,
+  fetchOrchestratorRuns,
+  rejectApprovalGate,
   recordLeadOutcome,
   runDigitalPresenceAudit,
   runBackendLocalBusinessScout,
@@ -33,6 +45,7 @@ import {
   runFloridaBusinessIntelligenceScan,
   runNoWebsiteOpportunity,
   runWebsiteAudit,
+  runOrchestratorPlan,
   summarizeLearningLessons,
 } from "./services/backendClient";
 import type { ServiceHealth } from "./services";
@@ -40,13 +53,20 @@ import type {
   ActivityLogEntry,
   Agent,
   AgentStatus,
+  ApprovalGate,
+  AgentRuntimeProfile,
   BusinessLead,
+  Division,
   LearningMemory,
   MarketOpportunity,
   MemoryNote,
   Mission,
+  MissionPlanDetail,
+  ModelProvider,
+  ModelRouteDecision,
   MissionStatus,
   OperatorAssessment,
+  OrchestratorRun,
   TrendItem,
   WebsiteAudit,
 } from "./types/mission";
@@ -120,6 +140,13 @@ function App() {
   const [learningMemory, setLearningMemory] = useState<LearningMemory[]>([]);
   const [trendItems, setTrendItems] = useState<TrendItem[]>([]);
   const [marketOpportunities, setMarketOpportunities] = useState<MarketOpportunity[]>([]);
+  const [missionPlan, setMissionPlan] = useState<MissionPlanDetail>();
+  const [approvalGates, setApprovalGates] = useState<ApprovalGate[]>([]);
+  const [orchestratorRuns, setOrchestratorRuns] = useState<OrchestratorRun[]>([]);
+  const [divisions, setDivisions] = useState<Division[]>([]);
+  const [runtimeProfiles, setRuntimeProfiles] = useState<AgentRuntimeProfile[]>([]);
+  const [modelProviders, setModelProviders] = useState<ModelProvider[]>([]);
+  const [routeDecisions, setRouteDecisions] = useState<ModelRouteDecision[]>([]);
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
     loadOperatorAssessments(),
   );
@@ -165,6 +192,10 @@ function App() {
   useEffect(() => {
     saveOperatorAssessments(operatorAssessments);
   }, [operatorAssessments]);
+
+  useEffect(() => {
+    refreshRuntimeLayer();
+  }, []);
 
   const agents = useMemo<Agent[]>(() => {
     return seedAgents.map((agent) => {
@@ -354,6 +385,23 @@ function App() {
         createLog("Local backend health check failed. Frontend remains in local-only mode.", "warning"),
         ...current,
       ]);
+    }
+  }
+
+  async function refreshRuntimeLayer() {
+    try {
+      const [divisionData, profileData, providerData, decisionData] = await Promise.all([
+        fetchDivisions(),
+        fetchAgentRuntimeProfiles(),
+        fetchModelProviders(),
+        fetchModelRouteDecisions(),
+      ]);
+      setDivisions(divisionData);
+      setRuntimeProfiles(profileData);
+      setModelProviders(providerData);
+      setRouteDecisions(decisionData);
+    } catch {
+      // Backend-offline fallback: leave runtime panels empty and keep the rest of the app usable.
     }
   }
 
@@ -566,6 +614,83 @@ function App() {
     }
   }
 
+  async function buildMissionPlan(goal: string) {
+    try {
+      const plan = await createOrchestratorPlan(goal);
+      const [gates, decisions] = await Promise.all([fetchApprovalGates(), fetchModelRouteDecisions()]);
+      setMissionPlan(plan);
+      setApprovalGates(gates);
+      setRouteDecisions(decisions);
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "connected",
+        detail: "FastAPI backend responded on 127.0.0.1:8765",
+      });
+      setActivityLog((current) => [
+        createLog(`Alfonzo - Boss Agent created mission plan "${plan.title}" with ${plan.steps.length} steps.`, "success"),
+        ...plan.steps.map((step) => createLog(`Step assigned: ${step.title} -> ${step.assignedAgent}.`, "info")),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [
+        createLog("Alfonzo could not create an autonomous mission plan because the backend is offline.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
+  async function runSafeOrchestratorSteps() {
+    if (!missionPlan) return;
+    try {
+      const run = await runOrchestratorPlan(missionPlan.id);
+      const [plan, runs, gates, backendLeads, audits, memories, decisions] = await Promise.all([
+        fetchMissionPlan(missionPlan.id),
+        fetchOrchestratorRuns(),
+        fetchApprovalGates(),
+        fetchBackendLeads(),
+        fetchWebsiteAudits(),
+        fetchLearningMemory(),
+        fetchModelRouteDecisions(),
+      ]);
+      setMissionPlan(plan);
+      setOrchestratorRuns(runs);
+      setApprovalGates(gates);
+      setBusinessLeads((current) => mergeById(backendLeads, current));
+      setWebsiteAudits(audits);
+      setLearningMemory(memories);
+      setRouteDecisions(decisions);
+      setActivityLog((current) => [
+        ...run.logs.map((log) => ({ ...log, message: `[Orchestrator] ${log.message}` })),
+        createLog(`Autonomous run ${run.status.replace(/_/g, " ")}.`, run.status === "failed" ? "danger" : "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [
+        createLog("Autonomous safe-step run failed or backend is offline.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
+  async function decideGate(gateId: string, approved: boolean) {
+    try {
+      await (approved ? approveApprovalGate(gateId) : rejectApprovalGate(gateId));
+      const [gates, plan] = await Promise.all([
+        fetchApprovalGates(),
+        missionPlan ? fetchMissionPlan(missionPlan.id) : Promise.resolve(undefined),
+      ]);
+      setApprovalGates(gates);
+      if (plan) setMissionPlan(plan);
+      setActivityLog((current) => [
+        createLog(`Approval gate ${approved ? "approved" : "rejected"} by user.`, approved ? "success" : "warning"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Approval gate decision could not be recorded.", "warning"), ...current]);
+    }
+  }
+
   function createOutreachDraft(leadId: string) {
     const now = timestamp();
     const lead = businessLeads.find((candidate) => candidate.id === leadId);
@@ -640,6 +765,21 @@ function App() {
           onDeleteMission={deleteMission}
         />
         <MissionCreator agents={agents} onCreateMission={addMission} />
+        <AutonomousOperationsPanel
+          missionPlan={missionPlan}
+          approvalGates={approvalGates}
+          orchestratorRuns={orchestratorRuns}
+          onCreatePlan={buildMissionPlan}
+          onRunSafeSteps={runSafeOrchestratorSteps}
+          onApproveGate={(gateId) => decideGate(gateId, true)}
+          onRejectGate={(gateId) => decideGate(gateId, false)}
+        />
+        <RuntimePanels
+          divisions={divisions}
+          profiles={runtimeProfiles}
+          providers={modelProviders}
+          routeDecisions={routeDecisions}
+        />
         <BusinessOpportunitiesPanel
           leads={businessLeads}
           websiteAudits={websiteAudits}

@@ -22,15 +22,70 @@ Current runtime state lives in React. Missions, activity logs, memory notes, Alf
 
 ### Future Local Backend Agent Server
 
-The local backend agent server lives in `backend/` and is implemented with FastAPI. It currently exposes local endpoints for health, agent registry, Boss Agent assessment, backend-side missions, business leads, trend research, market opportunities, and guarded local business workflows.
+The local backend agent server lives in `backend/` and is implemented with FastAPI. It currently exposes local endpoints for health, agent registry, Boss Agent assessment, backend-side missions, business leads, trend research, market opportunities, guarded local business workflows, and autonomous mission orchestration.
 
 The backend uses SQLite for local persistence at `backend/mission_control_backend.sqlite3`. It does not call paid APIs, send emails, execute trades, post listings, or publish content. The Market Trends Agent may attempt conservative public RSS reads through a source abstraction and falls back to deterministic local items when unavailable.
 
 The backend should become the execution broker. It should own credentials, queue workers, model/tool calls, file boundaries, audit logs, email queues, lead discovery integrations, and approval enforcement. React should not call external APIs directly.
 
-### Alfonzo
+### Alfonzo - Boss Agent
 
-Alfonzo is the operational head of the system. Alfonzo assesses user goals, challenges weak requests, creates missions, delegates work, reviews results, evaluates risk, and determines approval requirements.
+Boss Agent is the role. Alfonzo is the persona running the role. Alfonzo assesses user goals, challenges weak requests, creates missions, delegates work, reviews results, evaluates risk, and determines approval requirements.
+
+### Autonomous Mission Orchestrator
+
+The Autonomous Mission Orchestrator is a backend system for turning high-level goals into ordered mission plans. It stores `MissionPlan`, `MissionStep`, `OrchestratorRun`, `ApprovalGate`, and `AgentTask` records in SQLite.
+
+Responsibilities:
+
+- Ask Alfonzo to create useful steps, not busywork.
+- Assign each step to the correct sub-agent.
+- Track dependencies between steps.
+- Automatically run safe planning, research, scoring, drafting, ranking, learning, and logging steps.
+- Pause at approval gates before external, paid, destructive, publishing, financial, legal, or reputation-impacting actions.
+- Store run history and final Boss Agent summaries.
+
+Endpoints:
+
+- `POST /orchestrator/plan`.
+- `POST /orchestrator/run/{missionPlanId}`.
+- `GET /orchestrator/runs`.
+- `GET /mission-plans`.
+- `GET /mission-plans/{missionPlanId}`.
+- `GET /approval-gates`.
+- `POST /approval-gates/{approvalGateId}/approve`.
+- `POST /approval-gates/{approvalGateId}/reject`.
+
+### Agent Runtime Layer and Model Router
+
+Mission Control supports multiple divisions. Florida local business intelligence is one division, not the whole system.
+
+Default divisions:
+
+- Local Business.
+- E-Commerce.
+- Content Creation.
+- Market Intelligence.
+- Builder / Coding.
+- Finance Watcher.
+- Automation.
+- Memory / Learning.
+- Command.
+
+The Agent Runtime Layer stores `Division`, `AgentRuntimeProfile`, `ModelProvider`, and `ModelRouteDecision` records. Runtime profiles define which model/provider an agent should use, fallback behavior, task types, autonomy level, max risk without approval, tool permissions, memory access, and cost sensitivity.
+
+The Model Router accepts agent name, task type, risk level, cost sensitivity, and required capabilities. It returns a selected provider/model and records why. In this phase it only routes to stubs and deterministic fallback. It does not make real paid model calls.
+
+Runtime endpoints:
+
+- `GET /divisions`.
+- `GET /agent-runtime-profiles`.
+- `POST /agent-runtime-profiles`.
+- `PATCH /agent-runtime-profiles/{profileId}`.
+- `GET /model-providers`.
+- `PATCH /model-providers/{providerId}`.
+- `POST /model-router/route`.
+- `GET /model-router/decisions`.
 
 ### Sub-Agents
 
