@@ -22,7 +22,11 @@ Current runtime state lives in React. Missions, activity logs, memory notes, Alf
 
 ### Future Local Backend Agent Server
 
-The local backend agent server should become the execution broker. It should own credentials, queue workers, model/tool calls, file boundaries, audit logs, email queues, lead discovery integrations, and approval enforcement. React should not call external APIs directly.
+The local backend agent server lives in `backend/` and is implemented with FastAPI. It currently exposes local endpoints for health, agent registry, Boss Agent assessment, backend-side missions, business leads, and a placeholder Local Business Opportunity Scanner workflow.
+
+The backend uses SQLite for local persistence at `backend/mission_control_backend.sqlite3`. It does not call paid APIs, scrape websites, send emails, execute trades, post listings, or publish content.
+
+The backend should become the execution broker. It should own credentials, queue workers, model/tool calls, file boundaries, audit logs, email queues, lead discovery integrations, and approval enforcement. React should not call external APIs directly.
 
 ### Alfonzo
 
@@ -55,6 +59,13 @@ Workflows should be mission-driven. Tools may include Codex CLI, Ollama, OpenCla
 
 No real email, scraping, Google, Yelp, Shopify, Etsy, paid API, or finance execution integration should be called until explicitly implemented.
 
+### Frontend / Backend Contract
+
+- Frontend backend client: `src/services/backendClient.ts`.
+- Backend base URL: `http://127.0.0.1:8765`.
+- Frontend must show disconnected status if backend is offline.
+- Frontend local state remains the fallback source of truth until backend sync is deliberately implemented.
+
 ### Approval Gates
 
 Approval gates protect irreversible, costly, public, regulated, reputation-impacting, or potentially destructive actions. The UI must keep these gates visible and enforce them before execution.
@@ -85,6 +96,12 @@ Alfonzo should:
 7. Require approval before Mail Agent sends anything.
 
 The current UI stores local `BusinessLead` records and `OutreachDraft` placeholders. This is not connected to email, scraping, Google, Yelp, or paid APIs.
+
+The backend placeholder workflow also creates SQLite-backed sample leads and activity logs when `POST /workflows/local-business-scan` is triggered.
+
+## Autostart
+
+Future open-at-login support should use the official Tauri autostart plugin. Autostart must be optional, user-controlled from a settings surface, and disabled by default.
 
 ## Design Constraints
 

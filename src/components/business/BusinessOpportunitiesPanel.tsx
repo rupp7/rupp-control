@@ -5,12 +5,14 @@ import { formatDateTime } from "../../utils/time";
 interface BusinessOpportunitiesPanelProps {
   leads: BusinessLead[];
   onCreateScannerMission: () => void;
+  onTriggerBackendScan: () => void;
   onCreateOutreachDraft: (leadId: string) => void;
 }
 
 export function BusinessOpportunitiesPanel({
   leads,
   onCreateScannerMission,
+  onTriggerBackendScan,
   onCreateOutreachDraft,
 }: BusinessOpportunitiesPanelProps) {
   return (
@@ -20,10 +22,16 @@ export function BusinessOpportunitiesPanel({
           <span className="eyebrow">Workflow</span>
           <h2>Local Business Opportunity Scanner</h2>
         </div>
-        <button className="primary-button" onClick={onCreateScannerMission} type="button">
-          <Radar size={15} />
-          Sample Scan Mission
-        </button>
+        <div className="business-actions">
+          <button className="primary-button" onClick={onCreateScannerMission} type="button">
+            <Radar size={15} />
+            Local Sample Scan
+          </button>
+          <button className="secondary-button" onClick={onTriggerBackendScan} type="button">
+            <Radar size={15} />
+            Backend Placeholder Scan
+          </button>
+        </div>
       </div>
       <p className="business-guardrail">
         Emails and messages can be drafted locally, but Mail Agent cannot send anything without explicit approval.

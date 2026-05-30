@@ -18,9 +18,10 @@ The current app is a Tauri + React + TypeScript macOS desktop app. The UI is loc
 - Domain types: `src/types/mission.ts`.
 - Agents: seed registry in `src/data/seedAgents.ts`.
 - Service stubs: `src/services/*`.
+- Local backend: `backend/` FastAPI app with SQLite persistence.
 - Doctrine docs: `docs/*`.
 
-Future architecture should add a local backend agent server instead of calling external APIs directly from React.
+The local backend agent server is the execution foundation. React must continue to work when it is offline and should not call real external APIs directly.
 
 ## Development Commands
 
@@ -28,6 +29,16 @@ Run the desktop app:
 
 ```bash
 npm run tauri dev
+```
+
+Run the local backend:
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8765
 ```
 
 Run the frontend dev server only:
@@ -53,6 +64,7 @@ Validate before handoff:
 ```bash
 npm run build
 npm run tauri dev
+python3 -m py_compile backend/app/*.py
 ```
 
 There is no dedicated test script yet. When tests are added, keep focused unit tests around mission state transitions, persistence, service adapters, Alfonzo decision logic, and local business lead workflows.
@@ -63,6 +75,8 @@ There is no dedicated test script yet. When tests are added, keep focused unit t
 - Preserve local state behavior, mission workflows, approvals, logs, memory, Alfonzo assessments, service health, system status, guardrails, business opportunity scanning, and integration panels.
 - Keep all irreversible, external-facing, reputation-impacting, paid, destructive, legally sensitive, or financially sensitive actions behind approval gates.
 - Do not connect real external APIs unless explicitly requested.
+- The frontend must remain functional if the backend is offline.
+- Backend endpoints must preserve guardrails: no sends, trades, publishing, purchases, or paid API calls without explicit approval.
 - Do not place secrets or credentials in React state, source files, or localStorage.
 - Keep service integrations behind typed adapter modules in `src/services`.
 - Prefer adding focused modules over growing `App.tsx` indefinitely.
@@ -112,4 +126,6 @@ The local business scanner workflow is a future revenue workflow. Alfonzo should
 
 ## Future Integration Direction
 
-When adding real autonomy, route all execution through a local backend agent server. The backend should own credentials, tool execution, filesystem boundaries, queue workers, audit events, approval enforcement, email send queues, lead discovery integrations, and marketplace/finance controls. The React app should remain the cockpit: command intake, mission review, approvals, logs, memory, leads, and status.
+When adding real autonomy, route all execution through the local backend agent server. The backend should own credentials, tool execution, filesystem boundaries, queue workers, audit events, approval enforcement, email send queues, lead discovery integrations, and marketplace/finance controls. The React app should remain the cockpit: command intake, mission review, approvals, logs, memory, leads, and status.
+
+Future optional autostart/open-at-login support should use the official Tauri autostart plugin. Autostart must be optional, user-controlled from settings, and disabled by default.

@@ -16,6 +16,8 @@ import { SystemStatusPanel } from "./components/system/SystemStatusPanel";
 import { createSampleBusinessLeads } from "./data/sampleBusinessLeads";
 import { seedAgents } from "./data/seedAgents";
 import { getIntegrationHealth } from "./services";
+import { checkBackendHealth, fetchBackendLeads, runBackendLocalBusinessScan } from "./services/backendClient";
+import type { ServiceHealth } from "./services";
 import type {
   ActivityLogEntry,
   Agent,
@@ -90,11 +92,23 @@ function App() {
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
     loadOperatorAssessments(),
   );
+  const [backendHealth, setBackendHealth] = useState<ServiceHealth>({
+    id: "local-agent-backend",
+    label: "Local Agent Backend",
+    status: "disconnected",
+    detail: "Backend health has not been confirmed",
+  });
   const [selectedMissionId, setSelectedMissionId] = useState<string>();
   const [currentTime, setCurrentTime] = useState(new Date());
 
   const latestAssessment = operatorAssessments[0];
-  const systemStatus = useMemo(() => getIntegrationHealth(), []);
+  const systemStatus = useMemo(
+    () =>
+      getIntegrationHealth().map((service) =>
+        service.id === "local-agent-backend" ? backendHealth : service,
+      ),
+    [backendHealth],
+  );
 
   useEffect(() => {
     const interval = window.setInterval(() => setCurrentTime(new Date()), 1000);
@@ -282,6 +296,70 @@ function App() {
     ]);
   }
 
+  async function testBackendHealth() {
+    try {
+      const connected = await checkBackendHealth();
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: connected ? "connected" : "disconnected",
+        detail: connected ? "FastAPI backend responded on 127.0.0.1:8765" : "Backend returned an unexpected status",
+      });
+      setActivityLog((current) => [
+        createLog(
+          connected ? "Local backend health check passed." : "Local backend health check returned an unexpected status.",
+          connected ? "success" : "warning",
+        ),
+        ...current,
+      ]);
+    } catch {
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "disconnected",
+        detail: "FastAPI backend is offline or unreachable at 127.0.0.1:8765",
+      });
+      setActivityLog((current) => [
+        createLog("Local backend health check failed. Frontend remains in local-only mode.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
+  async function triggerBackendBusinessScan() {
+    try {
+      const workflowRun = await runBackendLocalBusinessScan();
+      const backendLeads = await fetchBackendLeads();
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "connected",
+        detail: "FastAPI backend responded on 127.0.0.1:8765",
+      });
+      setBusinessLeads((current) => {
+        const currentIds = new Set(current.map((lead) => lead.id));
+        const newLeads = backendLeads.filter((lead) => !currentIds.has(lead.id));
+        return [...newLeads, ...current];
+      });
+      setActivityLog((current) => [
+        ...workflowRun.logs.map((log) => ({ ...log, message: `[Backend] ${log.message}` })),
+        createLog(`Backend workflow "${workflowRun.workflowName}" completed with placeholder leads.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "disconnected",
+        detail: "FastAPI backend is offline or unreachable at 127.0.0.1:8765",
+      });
+      setActivityLog((current) => [
+        createLog("Backend local business scan could not run. Start the backend or use the local sample scan.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
   function createOutreachDraft(leadId: string) {
     const now = timestamp();
     const lead = businessLeads.find((candidate) => candidate.id === leadId);
@@ -359,6 +437,7 @@ function App() {
         <BusinessOpportunitiesPanel
           leads={businessLeads}
           onCreateScannerMission={createLocalBusinessScanMission}
+          onTriggerBackendScan={triggerBackendBusinessScan}
           onCreateOutreachDraft={createOutreachDraft}
         />
         <AgentRegistry agents={agents} />
@@ -370,7 +449,7 @@ function App() {
         />
         <ActivityLog entries={activityLog} />
         <MemoryPanel notes={memoryNotes} onAddNote={addMemoryNote} />
-        <SystemStatusPanel serviceHealth={systemStatus} />
+        <SystemStatusPanel serviceHealth={systemStatus} onCheckBackend={testBackendHealth} />
         <GuardrailsPanel onResetLocalData={resetLocalData} />
         <DoctrinePanel />
         <IntegrationsPanel />

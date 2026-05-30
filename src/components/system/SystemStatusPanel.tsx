@@ -1,4 +1,4 @@
-import { Server } from "lucide-react";
+import { Server, Wifi } from "lucide-react";
 import type { ServiceConnectionStatus, ServiceHealth } from "../../services";
 
 function formatStatus(status: ServiceConnectionStatus): string {
@@ -7,14 +7,21 @@ function formatStatus(status: ServiceConnectionStatus): string {
 
 interface SystemStatusPanelProps {
   serviceHealth: ServiceHealth[];
+  onCheckBackend: () => void;
 }
 
-export function SystemStatusPanel({ serviceHealth }: SystemStatusPanelProps) {
+export function SystemStatusPanel({ serviceHealth, onCheckBackend }: SystemStatusPanelProps) {
   return (
     <section className="panel system-panel">
-      <div className="section-heading">
-        <span className="eyebrow">Stack</span>
-        <h2>System Status</h2>
+      <div className="section-heading status-heading">
+        <div>
+          <span className="eyebrow">Stack</span>
+          <h2>System Status</h2>
+        </div>
+        <button className="secondary-button" onClick={onCheckBackend} type="button">
+          <Wifi size={15} />
+          Test Backend
+        </button>
       </div>
       <div className="status-list">
         <div className="status-row">

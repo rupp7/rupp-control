@@ -20,7 +20,9 @@
 
 ## Phase 4: Local Backend Agent Server
 
-- Add a local backend process for job queues, tool execution, credentials, local database storage, audit events, and approval enforcement.
+- Add a local FastAPI backend process for job queues, tool execution, credentials, local database storage, audit events, and approval enforcement.
+- Use SQLite for initial backend persistence.
+- Expose health, agents, Boss Agent assessment, missions, leads, and placeholder workflow endpoints.
 - Move execution capabilities out of React.
 - Add health checks and connection management.
 
@@ -70,3 +72,9 @@
 
 - Add tightly scoped supervised execution for approved high-risk workflows.
 - Require action-specific approvals, audit logs, rollback plans, and clear stop conditions.
+
+## Later: Optional Autostart
+
+- Add Tauri autostart/open-at-login support using the official Tauri autostart plugin.
+- Make autostart optional and user-controlled from settings.
+- Do not enable autostart by default.

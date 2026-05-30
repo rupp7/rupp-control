@@ -645,7 +645,23 @@ textarea:focus {
   gap: 12px;
 }
 
-.business-heading .primary-button {
+.status-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.business-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.business-heading .primary-button,
+.business-heading .secondary-button,
+.status-heading .secondary-button {
   min-height: 36px;
   padding: 0 12px;
   font-size: 0.78rem;
@@ -842,8 +858,13 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
 
-  .business-heading {
+  .business-heading,
+  .status-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .business-actions {
+    justify-content: flex-start;
   }
 }

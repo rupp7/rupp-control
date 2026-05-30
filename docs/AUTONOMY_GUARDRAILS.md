@@ -2,6 +2,8 @@
 
 Mission Control is a supervised local autonomy system. Alfonzo may plan, draft, classify, summarize, delegate, and prepare work locally, but risky actions require explicit human approval.
 
+These guardrails apply to both the React frontend and the local FastAPI backend. Backend availability does not loosen approval requirements.
+
 ## Actions Requiring Explicit Approval
 
 The system must require explicit approval before:
@@ -31,6 +33,7 @@ The system may autonomously perform low-risk local actions:
 - Creating local notes and decision records.
 - Checking local service status stubs.
 - Creating local business lead placeholders.
+- Running backend placeholder workflows that only create local sample data and logs.
 - Drafting outreach messages that cannot be sent without approval.
 - Scoring opportunities using local placeholder data.
 
@@ -104,3 +107,5 @@ If approval is denied or unclear, the system must stop before execution and log 
 ## Mail and Outreach Rule
 
 Outreach Agent and Mail Agent may draft emails, DMs, subject lines, pitches, and follow-ups. They may not send, schedule, publish, or queue external sends without explicit approval.
+
+Backend endpoints must preserve this rule. A backend workflow may create a draft or approval queue item, but it may not send messages.
