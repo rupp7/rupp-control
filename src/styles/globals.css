@@ -1,0 +1,680 @@
+@import "tailwindcss";
+
+:root {
+  color: #e6fbff;
+  background: #05070b;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.app-shell {
+  position: relative;
+  min-height: 100vh;
+  padding: 18px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(0, 225, 255, 0.16), transparent 32%),
+    radial-gradient(circle at 80% 8%, rgba(255, 75, 160, 0.14), transparent 28%),
+    linear-gradient(135deg, #05070b 0%, #07111b 45%, #100917 100%);
+}
+
+.app-shell::before {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  content: "";
+  background-image:
+    linear-gradient(rgba(95, 234, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(95, 234, 255, 0.08) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), transparent 88%);
+  animation: grid-drift 18s linear infinite;
+}
+
+.app-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+.top-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 72px;
+  padding: 14px 18px;
+  border: 1px solid rgba(117, 235, 255, 0.28);
+  border-radius: 8px;
+  background: rgba(4, 10, 18, 0.78);
+  box-shadow: 0 0 30px rgba(0, 210, 255, 0.12), inset 0 0 22px rgba(0, 210, 255, 0.05);
+  backdrop-filter: blur(16px);
+}
+
+.brand-lockup,
+.status-metrics,
+.status-metrics span,
+.agent-title,
+.mission-line,
+.inline-verdict,
+.status-row span,
+.guardrail-item,
+.integration-chip,
+.operator-command,
+.memory-form {
+  display: flex;
+  align-items: center;
+}
+
+.brand-lockup {
+  gap: 12px;
+}
+
+.brand-lockup svg,
+.operator-command svg,
+.memory-form svg {
+  color: #5feaff;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(1.4rem, 3vw, 2.2rem);
+  line-height: 1;
+}
+
+h2 {
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+h3 {
+  font-size: 0.92rem;
+  line-height: 1.25;
+}
+
+.eyebrow,
+.meta-line,
+.status-metrics,
+.log-entry span,
+.memory-note span,
+.approval-item span {
+  color: #8aa7b5;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.status-metrics {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.status-metrics span {
+  gap: 7px;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid rgba(117, 235, 255, 0.18);
+  border-radius: 8px;
+  color: #d8fbff;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(330px, 1.35fr) minmax(360px, 1fr) minmax(300px, 0.9fr);
+  gap: 16px;
+  padding-top: 16px;
+}
+
+.panel {
+  min-width: 0;
+  border: 1px solid rgba(117, 235, 255, 0.19);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(9, 20, 32, 0.88), rgba(5, 10, 18, 0.82));
+  box-shadow: 0 0 24px rgba(0, 210, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+}
+
+.section-heading,
+.operator-header {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid rgba(117, 235, 255, 0.12);
+}
+
+.operator-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.operator-header p,
+.muted {
+  color: #9cb4bf;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.operator-panel {
+  grid-column: span 2;
+}
+
+.registry-panel {
+  grid-row: span 3;
+}
+
+.mission-panel {
+  grid-row: span 2;
+}
+
+.operator-command,
+.memory-form {
+  gap: 10px;
+  margin: 16px;
+  padding: 10px;
+  border: 1px solid rgba(95, 234, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid rgba(117, 235, 255, 0.18);
+  border-radius: 8px;
+  outline: none;
+  color: #ecfeff;
+  background: rgba(2, 8, 14, 0.82);
+}
+
+input,
+select {
+  min-height: 40px;
+  padding: 0 10px;
+}
+
+textarea {
+  min-height: 96px;
+  padding: 10px;
+  resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: rgba(95, 234, 255, 0.75);
+  box-shadow: 0 0 0 3px rgba(95, 234, 255, 0.12);
+}
+
+.operator-command input,
+.memory-form input {
+  border: 0;
+  background: transparent;
+}
+
+.operator-command input:focus,
+.memory-form input:focus {
+  box-shadow: none;
+}
+
+.operator-command button,
+.memory-form button,
+.primary-button,
+.mission-actions button,
+.approval-actions button,
+.assessment-footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  border: 1px solid rgba(95, 234, 255, 0.24);
+  border-radius: 8px;
+  color: #e9feff;
+  background: linear-gradient(180deg, rgba(28, 91, 110, 0.64), rgba(11, 35, 48, 0.78));
+  box-shadow: 0 0 14px rgba(0, 220, 255, 0.08);
+}
+
+.operator-command button,
+.memory-form button {
+  width: 40px;
+  flex: 0 0 40px;
+}
+
+.mission-form {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.mission-form label {
+  display: grid;
+  gap: 6px;
+  color: #acc3ce;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.toggle-row {
+  align-content: end;
+  grid-template-columns: auto 1fr;
+}
+
+.toggle-row input {
+  width: 18px;
+  min-height: 18px;
+}
+
+.agent-list,
+.mission-list,
+.log-list,
+.memory-list,
+.approval-list,
+.status-list,
+.guardrail-list {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.panel-card,
+.mission-card,
+.assessment-card,
+.approval-item,
+.log-entry,
+.memory-note {
+  border: 1px solid rgba(117, 235, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.panel-card,
+.assessment-card,
+.approval-item,
+.memory-note {
+  padding: 12px;
+}
+
+.agent-card {
+  display: grid;
+  gap: 10px;
+}
+
+.card-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.agent-title {
+  gap: 8px;
+}
+
+.status-pill,
+.priority {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.status-pill {
+  border: 1px solid rgba(95, 234, 255, 0.2);
+  color: #b9f7ff;
+  background: rgba(95, 234, 255, 0.08);
+}
+
+.status-running,
+.status-needs-approval {
+  box-shadow: inset 3px 0 0 rgba(255, 203, 92, 0.86);
+}
+
+.status-completed {
+  box-shadow: inset 3px 0 0 rgba(101, 255, 184, 0.86);
+}
+
+.status-failed,
+.status-blocked {
+  box-shadow: inset 3px 0 0 rgba(255, 82, 118, 0.86);
+}
+
+.mission-line {
+  gap: 8px;
+  color: #d8f9ff;
+  font-size: 0.82rem;
+}
+
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-row span,
+.integration-chip {
+  border: 1px solid rgba(117, 235, 255, 0.14);
+  border-radius: 999px;
+  padding: 4px 8px;
+  color: #a8dce8;
+  background: rgba(0, 0, 0, 0.2);
+  font-size: 0.72rem;
+}
+
+.mission-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+}
+
+.mission-actions button,
+.approval-actions button,
+.assessment-footer button {
+  padding: 0 10px;
+  font-size: 0.78rem;
+}
+
+.danger-button,
+.approval-actions button:last-child {
+  border-color: rgba(255, 82, 118, 0.4) !important;
+  background: linear-gradient(180deg, rgba(112, 28, 50, 0.74), rgba(46, 9, 18, 0.84)) !important;
+}
+
+.mission-card {
+  display: grid;
+  gap: 9px;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  color: inherit;
+}
+
+.mission-card.selected {
+  border-color: rgba(95, 234, 255, 0.72);
+  box-shadow: 0 0 24px rgba(0, 220, 255, 0.12);
+}
+
+.mission-card p,
+.suggested-mission p,
+.approval-item p,
+.log-entry p,
+.memory-note p {
+  color: #a9bdc8;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.mission-icon {
+  display: inline-flex;
+  color: #7eeeff;
+}
+
+.mission-footer,
+.assessment-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #cceef5;
+  font-size: 0.76rem;
+}
+
+.priority-low {
+  color: #9bf4cf;
+  background: rgba(56, 211, 159, 0.12);
+}
+
+.priority-medium {
+  color: #7eeeff;
+  background: rgba(95, 234, 255, 0.12);
+}
+
+.priority-high {
+  color: #ffd37a;
+  background: rgba(255, 193, 84, 0.13);
+}
+
+.priority-critical {
+  color: #ff8eaa;
+  background: rgba(255, 82, 118, 0.14);
+}
+
+.assessment-card {
+  display: grid;
+  gap: 12px;
+  margin: 16px;
+}
+
+.assessment-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.assessment-card dt {
+  margin-bottom: 4px;
+  color: #7eeeff;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.assessment-card dd {
+  margin: 0;
+  color: #d5eef5;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.inline-verdict {
+  gap: 7px;
+}
+
+.suggested-mission {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(95, 234, 255, 0.06);
+}
+
+.operator-standby,
+.empty-state {
+  margin: 12px;
+  padding: 14px;
+  border: 1px dashed rgba(117, 235, 255, 0.2);
+  border-radius: 8px;
+  color: #9cb4bf;
+  font-size: 0.84rem;
+}
+
+.approval-item {
+  display: grid;
+  gap: 8px;
+}
+
+.approval-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.log-entry {
+  padding: 10px;
+  border-left: 3px solid rgba(95, 234, 255, 0.7);
+}
+
+.log-success {
+  border-left-color: #65ffb8;
+}
+
+.log-warning {
+  border-left-color: #ffd37a;
+}
+
+.log-danger {
+  border-left-color: #ff5276;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(117, 235, 255, 0.1);
+}
+
+.status-row span {
+  gap: 8px;
+  color: #9dc6d1;
+}
+
+.status-row strong {
+  color: #f4feff;
+  font-size: 0.82rem;
+  text-align: right;
+  text-transform: capitalize;
+}
+
+.service-status-connected {
+  color: #65ffb8 !important;
+}
+
+.service-status-disconnected {
+  color: #ffd37a !important;
+}
+
+.service-status-not_configured {
+  color: #8aa7b5 !important;
+}
+
+.guardrail-item {
+  gap: 8px;
+  color: #ffd6df;
+  font-size: 0.84rem;
+}
+
+.local-data-reset {
+  display: grid;
+  gap: 12px;
+  margin: 0 12px 12px;
+  padding: 12px;
+  border: 1px solid rgba(255, 82, 118, 0.28);
+  border-radius: 8px;
+  background: rgba(255, 82, 118, 0.06);
+}
+
+.local-data-reset p {
+  margin-top: 4px;
+  color: #bda3ad;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.reset-data-button {
+  min-height: 38px;
+  padding: 0 12px;
+}
+
+.integration-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+}
+
+.integration-chip {
+  gap: 7px;
+}
+
+@keyframes grid-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 48px 48px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .operator-panel,
+  .registry-panel,
+  .mission-panel {
+    grid-column: span 1;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .app-shell {
+    padding: 10px;
+  }
+
+  .top-status-bar,
+  .operator-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .status-metrics {
+    justify-content: flex-start;
+  }
+
+  .dashboard-grid,
+  .form-grid,
+  .assessment-card dl,
+  .mission-actions {
+    grid-template-columns: 1fr;
+  }
+}
