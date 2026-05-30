@@ -1,12 +1,47 @@
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agent_registry
 from .boss_agent import assess_command
-from .models import BossAgentAssessRequest, BusinessLead, BusinessLeadCreate, Mission, MissionCreate
+from .local_business_scout import run_local_business_scout
+from .market_trends import create_missions_from_opportunities, run_market_trends_research
+from .florida_intelligence import (
+    audit_website,
+    audit_website_for_lead,
+    draft_outreach,
+    evaluate_no_website,
+    generate_market_profiles,
+    generate_offer,
+    record_outcome,
+    run_digital_presence_audit,
+    run_florida_business_scan,
+    summarize_lessons,
+)
+from .models import (
+    BossAgentAssessRequest,
+    BusinessLead,
+    BusinessLeadCreate,
+    BusinessLeadPatch,
+    DigitalPresenceAudit,
+    FloridaBusinessScanRequest,
+    LeadOutcome,
+    LeadOutcomeCreate,
+    LeadResearchTaskCreate,
+    LearningMemory,
+    LearningMemoryCreate,
+    LocalMarketProfile,
+    MarketOpportunity,
+    Mission,
+    MissionCreate,
+    WebsiteAudit,
+    WebsiteAuditCreate,
+    TrendItem,
+)
 from .storage import SQLiteStore
+from .utils import new_id, now_iso
 from .workflows import run_local_business_scan
 
 APP_DIR = Path(__file__).resolve().parent
@@ -68,6 +103,161 @@ def create_lead(payload: BusinessLeadCreate):
     return store.create_lead(payload)
 
 
+@app.get("/leads/{lead_id}", response_model=BusinessLead)
+def get_lead(lead_id: str):
+    lead = store.get_lead(lead_id)
+    if lead is None:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return lead
+
+
+@app.patch("/leads/{lead_id}", response_model=BusinessLead)
+def patch_lead(lead_id: str, payload: BusinessLeadPatch):
+    lead = store.update_lead(lead_id, payload)
+    if lead is None:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return lead
+
+
+@app.post("/leads/{lead_id}/digital-presence-audit", response_model=DigitalPresenceAudit)
+def lead_digital_presence_audit(lead_id: str):
+    try:
+        return run_digital_presence_audit(store, lead_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/leads/{lead_id}/audit-website", response_model=WebsiteAudit)
+def lead_website_audit(lead_id: str):
+    try:
+        return audit_website_for_lead(store, lead_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/leads/{lead_id}/no-website-opportunity")
+def lead_no_website_opportunity(lead_id: str):
+    try:
+        return evaluate_no_website(store, lead_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/leads/{lead_id}/generate-offer", response_model=BusinessLead)
+def lead_generate_offer(lead_id: str):
+    try:
+        return generate_offer(store, lead_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/leads/{lead_id}/draft-outreach", response_model=BusinessLead)
+def lead_draft_outreach(lead_id: str):
+    try:
+        return draft_outreach(store, lead_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/leads/{lead_id}/record-outcome", response_model=LeadOutcome)
+def lead_record_outcome(lead_id: str, payload: LeadOutcomeCreate):
+    try:
+        return record_outcome(store, lead_id, payload)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
 @app.post("/workflows/local-business-scan")
 def local_business_scan():
     return run_local_business_scan(store)
+
+
+@app.get("/website-audits", response_model=list[WebsiteAudit])
+def list_website_audits():
+    return store.list_website_audits()
+
+
+@app.post("/website-audits", response_model=WebsiteAudit)
+def create_website_audit(payload: WebsiteAuditCreate):
+    audit = audit_website(payload)
+    return store.save_website_audit(audit)
+
+
+@app.get("/website-audits/{audit_id}", response_model=WebsiteAudit)
+def get_website_audit(audit_id: str):
+    audit = store.get_website_audit(audit_id)
+    if audit is None:
+        raise HTTPException(status_code=404, detail="Website audit not found")
+    return audit
+
+
+@app.get("/digital-presence-audits", response_model=list[DigitalPresenceAudit])
+def list_digital_presence_audits():
+    return store.list_digital_presence_audits()
+
+
+@app.post("/digital-presence-audits", response_model=DigitalPresenceAudit)
+def create_digital_presence_audit(payload: DigitalPresenceAudit):
+    return store.save_digital_presence_audit(payload)
+
+
+@app.get("/market-profiles", response_model=list[LocalMarketProfile])
+def list_market_profiles():
+    return store.list_market_profiles()
+
+
+@app.post("/market-profiles/generate", response_model=list[LocalMarketProfile])
+def generate_profiles():
+    return generate_market_profiles(store)
+
+
+@app.get("/learning-memory", response_model=list[LearningMemory])
+def list_learning_memory():
+    return store.list_learning_memory()
+
+
+@app.post("/learning-memory", response_model=LearningMemory)
+def create_learning_memory(payload: LearningMemoryCreate):
+    now = now_iso()
+    memory = LearningMemory(**payload.model_dump(), id=new_id(), createdAt=now, updatedAt=now)
+    return store.save_learning_memory(memory)
+
+
+@app.post("/learning-memory/summarize-lessons", response_model=list[LearningMemory])
+def summarize_learning_lessons():
+    return summarize_lessons(store)
+
+
+@app.get("/trends", response_model=list[TrendItem])
+def list_trends():
+    return store.list_trends()
+
+
+@app.post("/trends/research")
+def trends_research():
+    return run_market_trends_research(store)
+
+
+@app.get("/opportunities", response_model=list[MarketOpportunity])
+def list_opportunities():
+    return store.list_opportunities()
+
+
+@app.post("/opportunities/generate-missions", response_model=list[Mission])
+def generate_missions_from_opportunities():
+    return create_missions_from_opportunities(store)
+
+
+@app.post("/workflows/market-trends-scan")
+def market_trends_scan():
+    return run_market_trends_research(store)
+
+
+@app.post("/workflows/local-business-scout")
+def local_business_scout(payload: LeadResearchTaskCreate):
+    return run_local_business_scout(store, payload)
+
+
+@app.post("/workflows/florida-business-intelligence-scan")
+def florida_business_intelligence_scan(payload: FloridaBusinessScanRequest):
+    return run_florida_business_scan(store, payload)

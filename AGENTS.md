@@ -77,6 +77,8 @@ There is no dedicated test script yet. When tests are added, keep focused unit t
 - Do not connect real external APIs unless explicitly requested.
 - The frontend must remain functional if the backend is offline.
 - Backend endpoints must preserve guardrails: no sends, trades, publishing, purchases, or paid API calls without explicit approval.
+- Market trend and local business research must remain research-only and draft-only. Public RSS reads are acceptable with conservative timeouts; aggressive scraping is not.
+- Florida Business Intelligence work is limited to Jacksonville, Tallahassee, Orlando, Tampa, or explicitly selected future markets. It may discover, classify, audit homepages, score, learn, and draft locally. It may not contact businesses.
 - Do not place secrets or credentials in React state, source files, or localStorage.
 - Keep service integrations behind typed adapter modules in `src/services`.
 - Prefer adding focused modules over growing `App.tsx` indefinitely.
@@ -123,6 +125,25 @@ Low-risk actions may be autonomous when local-only:
 ## Local Business Opportunity Scanner
 
 The local business scanner workflow is a future revenue workflow. Alfonzo should break a high-level goal into missions for Local Business Scout, Web Audit Agent, Social Media Audit Agent, Offer Strategy Agent, Outreach Agent, and Mail Agent. Mail Agent may draft and queue, but it may not send emails or messages without explicit approval.
+
+Market Trends Agent should classify opportunity categories, score them, and let Alfonzo create missions only for worthwhile opportunities based on practicality, likely profit, execution difficulty, and risk.
+
+## Florida Business Intelligence Engine
+
+The Florida Business Intelligence Engine is the first serious local-business prospecting layer. It targets Jacksonville, Tallahassee, Orlando, and Tampa. It should discover or accept lead candidates, label source type (`placeholder`, `manual`, `imported`, `live_researched`), classify digital presence, audit a homepage only when a website is present, evaluate no-website opportunities, generate service offers, draft outreach, score opportunities, record outcomes, and store lessons.
+
+Core agents:
+
+- Florida Local Business Scout.
+- Digital Presence Detective.
+- Website Audit Agent.
+- No-Website Opportunity Agent.
+- Social Media Audit Agent.
+- Offer Strategy Agent.
+- Outreach Draft Agent.
+- Learning Memory Engine.
+
+The scoring engine should account for website weakness, city fit, category fit, social and Google Business weakness, contact/booking funnel weakness, clear offer availability, estimated value, outreach difficulty, competition, confidence, and risk. Outreach remains draft-only until explicit user approval.
 
 ## Future Integration Direction
 

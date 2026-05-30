@@ -39,6 +39,27 @@ ApprovalRequirement = Literal[
     "approval_required_before_contact",
     "approval_required_before_spend",
 ]
+OpportunityCategory = Literal[
+    "local SEO",
+    "social media marketing",
+    "website redesign",
+    "automation",
+    "AI chatbot",
+    "review management",
+    "e-commerce",
+    "content creation",
+    "other",
+]
+ResearchSourceKind = Literal["rss", "manual", "placeholder"]
+ResearchRunStatus = Literal["queued", "running", "completed", "failed"]
+FloridaCity = Literal["Jacksonville", "Tallahassee", "Orlando", "Tampa"]
+WebsiteStatus = Literal["present", "missing", "unknown", "broken"]
+PresenceStrength = Literal["strong", "average", "weak", "missing", "unknown"]
+QualityStatus = Literal["strong", "average", "weak", "missing"]
+EstimatedValue = Literal["low", "medium", "high", "unknown"]
+LeadSourceType = Literal["placeholder", "manual", "imported", "live_researched"]
+AuditStatus = Literal["queued", "running", "completed", "failed"]
+OutcomeType = Literal["approved", "rejected", "contacted", "replied", "converted", "archived", "no_response"]
 
 
 class Agent(BaseModel):
@@ -119,15 +140,36 @@ class BusinessLeadCreate(BaseModel):
         "retail",
         "other",
     ] = "other"
-    location: str
+    city: str = "Unknown"
+    state: str = "FL"
+    locationLabel: str = ""
+    location: str = ""
     websiteUrl: Optional[str] = None
-    socialUrls: List[str] = []
+    websiteStatus: WebsiteStatus = "unknown"
+    socialUrls: List[str] = Field(default_factory=list)
+    socialPresenceStatus: PresenceStrength = "unknown"
+    googleBusinessStatus: PresenceStrength = "unknown"
     contactEmail: Optional[str] = None
     phone: Optional[str] = None
-    source: Literal["sample", "manual", "public_website", "public_social", "local_directory", "referral"] = "manual"
-    weaknesses: List[str] = []
+    source: Literal[
+        "sample",
+        "placeholder",
+        "manual",
+        "live_researched",
+        "public_website",
+        "public_social",
+        "local_directory",
+        "referral",
+    ] = "manual"
+    sourceType: LeadSourceType = "manual"
+    weaknesses: List[str] = Field(default_factory=list)
     suggestedOffer: str = ""
-    opportunityScore: int = Field(default=3, ge=1, le=5)
+    opportunityScore: int = Field(default=50, ge=1, le=100)
+    confidenceScore: int = Field(default=45, ge=1, le=100)
+    estimatedValue: EstimatedValue = "unknown"
+    difficultyScore: int = Field(default=50, ge=1, le=100)
+    riskLevel: RiskLevel = "low"
+    digitalPresenceSummary: str = "Not audited yet."
     assignedAgent: str = "Local Business Scout"
     approvalRequirement: ApprovalRequirement = "approval_required_before_contact"
 
@@ -140,6 +182,31 @@ class BusinessLead(BusinessLeadCreate):
     updatedAt: str
 
 
+class BusinessLeadPatch(BaseModel):
+    businessName: Optional[str] = None
+    category: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    locationLabel: Optional[str] = None
+    websiteUrl: Optional[str] = None
+    websiteStatus: Optional[WebsiteStatus] = None
+    socialPresenceStatus: Optional[PresenceStrength] = None
+    googleBusinessStatus: Optional[PresenceStrength] = None
+    contactEmail: Optional[str] = None
+    phone: Optional[str] = None
+    sourceType: Optional[LeadSourceType] = None
+    digitalPresenceSummary: Optional[str] = None
+    weaknesses: Optional[List[str]] = None
+    suggestedOffer: Optional[str] = None
+    opportunityScore: Optional[int] = Field(default=None, ge=1, le=100)
+    confidenceScore: Optional[int] = Field(default=None, ge=1, le=100)
+    estimatedValue: Optional[EstimatedValue] = None
+    difficultyScore: Optional[int] = Field(default=None, ge=1, le=100)
+    riskLevel: Optional[RiskLevel] = None
+    status: Optional[LeadStatus] = None
+    assignedAgent: Optional[str] = None
+
+
 class WorkflowRun(BaseModel):
     id: str
     workflowName: str
@@ -148,3 +215,179 @@ class WorkflowRun(BaseModel):
     updatedAt: str
     logs: List[ActivityLogEntry]
     createdLeadIds: List[str]
+
+
+class ResearchSource(BaseModel):
+    id: str
+    name: str
+    kind: ResearchSourceKind
+    url: Optional[str] = None
+    enabled: bool = True
+
+
+class TrendItem(BaseModel):
+    id: str
+    title: str
+    summary: str
+    sourceName: str
+    sourceUrl: Optional[str] = None
+    publishedAt: Optional[str] = None
+    fetchedAt: str
+    rawCategory: str = "business"
+
+
+class MarketOpportunity(BaseModel):
+    id: str
+    trendItemId: str
+    category: OpportunityCategory
+    score: int = Field(ge=1, le=100)
+    whyItMatters: str
+    recommendedBusinessTypes: List[str]
+    suggestedMissionTitle: str
+    suggestedMissionDescription: str
+    practicality: int = Field(ge=1, le=100)
+    likelyProfit: int = Field(ge=1, le=100)
+    executionDifficulty: int = Field(ge=1, le=100)
+    risk: RiskLevel
+    createdAt: str
+
+
+class ResearchRun(BaseModel):
+    id: str
+    agentId: str
+    query: str
+    status: ResearchRunStatus
+    sources: List[ResearchSource]
+    trendItemIds: List[str]
+    opportunityIds: List[str]
+    logs: List[ActivityLogEntry]
+    createdAt: str
+    updatedAt: str
+
+
+class LeadResearchTaskCreate(BaseModel):
+    niche: str
+    location: str
+    sourceMode: Literal["placeholder", "manual", "live_researched"] = "placeholder"
+
+
+class LeadResearchTask(LeadResearchTaskCreate):
+    id: str
+    status: Literal["queued", "completed", "failed"] = "completed"
+    assignedAgent: str = "Local Business Scout"
+    createdLeadIds: List[str]
+    logs: List[ActivityLogEntry]
+    createdAt: str
+    updatedAt: str
+
+
+class WebsiteAuditCreate(BaseModel):
+    leadId: Optional[str] = None
+    businessName: Optional[str] = None
+    websiteUrl: str
+    city: Optional[str] = None
+
+
+class WebsiteAudit(WebsiteAuditCreate):
+    id: str
+    status: AuditStatus
+    findings: List[str]
+    overallScore: int = Field(ge=1, le=100)
+    opportunityScore: int = Field(ge=1, le=100)
+    confidenceScore: int = Field(ge=1, le=100)
+    suggestedServicePackage: str
+    recommendedOutreachAngle: str
+    createdAt: str
+    updatedAt: str
+
+
+class NoWebsiteOpportunity(BaseModel):
+    id: str
+    leadId: str
+    businessName: str
+    city: str
+    category: str
+    opportunityScore: int = Field(ge=1, le=100)
+    confidenceScore: int = Field(ge=1, le=100)
+    suggestedStarterOffer: str
+    recommendedOutreachAngle: str
+    reasoning: str
+    createdAt: str
+    updatedAt: str
+
+
+class DigitalPresenceAudit(BaseModel):
+    id: str
+    leadId: str
+    hasWebsite: Literal["yes", "no", "unknown"]
+    websiteStatus: WebsiteStatus
+    websiteQuality: QualityStatus
+    socialPresenceStatus: PresenceStrength
+    googleBusinessStatus: PresenceStrength
+    contactFunnelStatus: QualityStatus
+    bookingLeadCaptureStatus: Literal["present", "missing", "unknown"]
+    brandConsistencyStatus: PresenceStrength
+    confidenceScore: int = Field(ge=1, le=100)
+    findings: List[str]
+    recommendedNextAgent: str
+    createdAt: str
+    updatedAt: str
+
+
+class LocalMarketProfile(BaseModel):
+    id: str
+    city: str
+    niches: List[str]
+    currentTrends: List[str]
+    promisingCategories: List[str]
+    avoidedCategories: List[str]
+    notes: str
+    updatedAt: str
+
+
+class LearningMemoryCreate(BaseModel):
+    memoryType: str
+    title: str
+    content: str
+    relatedCity: Optional[str] = None
+    relatedCategory: Optional[str] = None
+    relatedAgent: Optional[str] = None
+    confidence: int = Field(default=60, ge=1, le=100)
+    impactScore: int = Field(default=50, ge=1, le=100)
+
+
+class LearningMemory(LearningMemoryCreate):
+    id: str
+    createdAt: str
+    updatedAt: str
+
+
+class AgentPerformanceRecord(BaseModel):
+    id: str
+    agentName: str
+    workflowName: str
+    taskSummary: str
+    result: str
+    userDecision: Optional[str] = None
+    lessonLearned: str
+    createdAt: str
+
+
+class LeadOutcomeCreate(BaseModel):
+    status: LeadStatus = "archived"
+    outcomeType: OutcomeType
+    notes: str = ""
+
+
+class LeadOutcome(LeadOutcomeCreate):
+    id: str
+    leadId: str
+    createdAt: str
+
+
+class FloridaBusinessScanRequest(BaseModel):
+    city: Literal["Jacksonville", "Tallahassee", "Orlando", "Tampa", "all"] = "all"
+    category: Optional[str] = None
+    opportunityType: Optional[str] = None
+    maxLeads: int = Field(default=8, ge=1, le=40)
+    mode: LeadSourceType = "placeholder"

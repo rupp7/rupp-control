@@ -208,6 +208,10 @@ h3 {
   grid-column: span 2;
 }
 
+.trends-panel {
+  grid-column: span 2;
+}
+
 .operator-command,
 .memory-form {
   gap: 10px;
@@ -422,6 +426,7 @@ textarea:focus {
 .mission-actions button,
 .approval-actions button,
 .assessment-footer button,
+.lead-action-grid button,
 .secondary-button {
   padding: 0 10px;
   font-size: 0.78rem;
@@ -645,7 +650,8 @@ textarea:focus {
   gap: 12px;
 }
 
-.status-heading {
+.status-heading,
+.trends-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -661,7 +667,9 @@ textarea:focus {
 
 .business-heading .primary-button,
 .business-heading .secondary-button,
-.status-heading .secondary-button {
+.status-heading .secondary-button,
+.trends-heading .primary-button,
+.trends-heading .secondary-button {
   min-height: 36px;
   padding: 0 12px;
   font-size: 0.78rem;
@@ -676,6 +684,13 @@ textarea:focus {
   background: rgba(255, 211, 122, 0.06);
   font-size: 0.82rem;
   line-height: 1.4;
+}
+
+.filter-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 12px 0;
 }
 
 .lead-list {
@@ -730,6 +745,19 @@ textarea:focus {
   text-transform: uppercase;
 }
 
+.lead-action-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lead-action-grid button {
+  justify-content: center;
+  min-height: 34px;
+  border-color: rgba(117, 235, 255, 0.14);
+  background: rgba(7, 24, 35, 0.72);
+}
+
 .outreach-preview {
   display: grid;
   gap: 5px;
@@ -742,6 +770,83 @@ textarea:focus {
 .outreach-preview strong {
   color: #ffdfa8;
   font-size: 0.84rem;
+}
+
+.boss-review,
+.mini-panel {
+  display: grid;
+  gap: 8px;
+  margin: 12px 12px 0;
+  padding: 12px;
+  border: 1px solid rgba(117, 235, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(4, 16, 25, 0.72);
+}
+
+.boss-review p,
+.compact-record p {
+  margin: 0;
+  color: #a9bdc8;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.boss-review strong,
+.compact-record strong {
+  color: #f4feff;
+}
+
+.intelligence-subgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+
+.compact-record {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid rgba(117, 235, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.trends-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+}
+
+.trend-column {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.trend-card,
+.opportunity-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(117, 235, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.trend-card p,
+.opportunity-card p {
+  color: #a9bdc8;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.trend-card span {
+  color: #8aa7b5;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
 }
 
 .doctrine-list {
@@ -827,6 +932,7 @@ textarea:focus {
 
   .operator-panel,
   .business-panel,
+  .trends-panel,
   .registry-panel,
   .mission-panel {
     grid-column: span 1;
@@ -854,12 +960,17 @@ textarea:focus {
   .assessment-card dl,
   .mission-actions,
   .lead-list,
-  .lead-meta-grid {
+  .lead-meta-grid,
+  .lead-action-grid,
+  .filter-row,
+  .intelligence-subgrid,
+  .trends-layout {
     grid-template-columns: 1fr;
   }
 
   .business-heading,
-  .status-heading {
+  .status-heading,
+  .trends-heading {
     align-items: flex-start;
     flex-direction: column;
   }

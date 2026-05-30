@@ -22,9 +22,9 @@ Current runtime state lives in React. Missions, activity logs, memory notes, Alf
 
 ### Future Local Backend Agent Server
 
-The local backend agent server lives in `backend/` and is implemented with FastAPI. It currently exposes local endpoints for health, agent registry, Boss Agent assessment, backend-side missions, business leads, and a placeholder Local Business Opportunity Scanner workflow.
+The local backend agent server lives in `backend/` and is implemented with FastAPI. It currently exposes local endpoints for health, agent registry, Boss Agent assessment, backend-side missions, business leads, trend research, market opportunities, and guarded local business workflows.
 
-The backend uses SQLite for local persistence at `backend/mission_control_backend.sqlite3`. It does not call paid APIs, scrape websites, send emails, execute trades, post listings, or publish content.
+The backend uses SQLite for local persistence at `backend/mission_control_backend.sqlite3`. It does not call paid APIs, send emails, execute trades, post listings, or publish content. The Market Trends Agent may attempt conservative public RSS reads through a source abstraction and falls back to deterministic local items when unavailable.
 
 The backend should become the execution broker. It should own credentials, queue workers, model/tool calls, file boundaries, audit logs, email queues, lead discovery integrations, and approval enforcement. React should not call external APIs directly.
 
@@ -52,12 +52,21 @@ Planned agents:
 - Outreach Agent
 - Mail Agent
 - Market Trends Agent
+- Florida Local Business Scout
+- Digital Presence Detective
+- No-Website Opportunity Agent
+- Outreach Draft Agent
+- Learning Memory Engine
 
 ### Workflows and Tools
 
 Workflows should be mission-driven. Tools may include Codex CLI, Ollama, OpenClaw, n8n, RSS/news APIs, Shopify, Etsy, Printify, finance data providers, local files, browser/computer control, email providers, maps/directories, website audits, and social media audits. Every real tool must route through a service adapter or the local backend.
 
 No real email, scraping, Google, Yelp, Shopify, Etsy, paid API, or finance execution integration should be called until explicitly implemented.
+
+### Research Source Abstraction
+
+Backend research services use `ResearchSource` records and source clients. The first working implementation is a basic RSS fetcher with a timeout and limited item count. This keeps sources swappable for future manual, RSS, search, or paid providers without changing agent logic.
 
 ### Frontend / Backend Contract
 
@@ -98,6 +107,48 @@ Alfonzo should:
 The current UI stores local `BusinessLead` records and `OutreachDraft` placeholders. This is not connected to email, scraping, Google, Yelp, or paid APIs.
 
 The backend placeholder workflow also creates SQLite-backed sample leads and activity logs when `POST /workflows/local-business-scan` is triggered.
+
+Updated workflow behavior:
+
+1. Boss Agent receives the high-level goal.
+2. Market Trends Agent identifies opportunity categories.
+3. Boss Agent creates suggested missions only for worthwhile opportunities.
+4. Local Business Scout creates lead research tasks.
+5. Web Audit Agent and Social Media Audit Agent remain queued/planned unless real analysis is implemented.
+6. Outreach Agent may draft placeholders only.
+7. Mail Agent remains disabled for sending.
+
+## Florida Business Intelligence Engine
+
+The Florida Business Intelligence Engine expands the lead workflow into a research, scoring, audit, offer, draft, and learning system for Jacksonville, Tallahassee, Orlando, and Tampa.
+
+Backend responsibilities:
+
+- Store richer `BusinessLead` records with city, state, source type, website status, social status, Google Business status, opportunity score, confidence score, difficulty score, estimated value, risk level, digital presence summary, weaknesses, suggested offer, and approval status.
+- Run Digital Presence Detective checks from available lead data.
+- Run Website Audit Agent on the homepage only, with timeout and no crawling.
+- Run No-Website Opportunity Agent when a lead has missing or unknown website presence.
+- Run Offer Strategy Agent to convert evidence into service packages.
+- Run Outreach Draft Agent for draft-only email/DM copy that cannot be sent.
+- Run Learning Memory Engine to store outcome patterns, strongest cities/categories, common weaknesses, and Boss Agent reflections.
+- Rank leads with the Opportunity Scoring Engine before Alfonzo recommends action.
+
+Important backend endpoints include:
+
+- `GET /leads`, `POST /leads`, `GET /leads/{leadId}`, `PATCH /leads/{leadId}`.
+- `POST /leads/{leadId}/digital-presence-audit`.
+- `POST /leads/{leadId}/audit-website`.
+- `POST /leads/{leadId}/no-website-opportunity`.
+- `POST /leads/{leadId}/generate-offer`.
+- `POST /leads/{leadId}/draft-outreach`.
+- `POST /leads/{leadId}/record-outcome`.
+- `GET /website-audits`, `POST /website-audits`, `GET /website-audits/{auditId}`.
+- `GET /digital-presence-audits`, `POST /digital-presence-audits`.
+- `GET /market-profiles`, `POST /market-profiles/generate`.
+- `GET /learning-memory`, `POST /learning-memory`, `POST /learning-memory/summarize-lessons`.
+- `POST /workflows/florida-business-intelligence-scan`.
+
+The frontend Florida Business Intelligence area is a cockpit for these local backend actions. It must clearly label placeholder/manual/imported/live-researched data and keep outreach approval-gated.
 
 ## Autostart
 

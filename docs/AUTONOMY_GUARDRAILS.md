@@ -34,6 +34,9 @@ The system may autonomously perform low-risk local actions:
 - Checking local service status stubs.
 - Creating local business lead placeholders.
 - Running backend placeholder workflows that only create local sample data and logs.
+- Running research-only RSS/fallback trend scans with conservative timeouts and no paid APIs.
+- Running Florida Business Intelligence scans that create local lead, audit, scoring, learning, and draft records only.
+- Fetching one public homepage for a website audit with timeout and no crawling.
 - Drafting outreach messages that cannot be sent without approval.
 - Scoring opportunities using local placeholder data.
 
@@ -109,3 +112,13 @@ If approval is denied or unclear, the system must stop before execution and log 
 Outreach Agent and Mail Agent may draft emails, DMs, subject lines, pitches, and follow-ups. They may not send, schedule, publish, or queue external sends without explicit approval.
 
 Backend endpoints must preserve this rule. A backend workflow may create a draft or approval queue item, but it may not send messages.
+
+## Research Source Rule
+
+Research sources may read public RSS feeds or local/manual placeholder inputs during this phase. The system must avoid aggressive scraping, login-gated sources, paid APIs, and any source whose terms are unclear until a deliberate integration is reviewed.
+
+## Florida Business Intelligence Rule
+
+Florida Local Business Intelligence is research, scoring, learning, and drafting only. It may label lead source type, classify digital presence, audit one public homepage, evaluate no-website opportunities, generate offers, draft outreach, record outcomes, and update learning memory. It may not contact businesses, send messages, post content, buy data, use paid APIs, or scrape aggressively.
+
+Website audits must stay homepage-only in this phase. Social media audits must not access private, login-required, or restricted content.

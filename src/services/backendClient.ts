@@ -1,4 +1,14 @@
-import type { ActivityLogEntry, BusinessLead } from "../types/mission";
+import type {
+  ActivityLogEntry,
+  BusinessLead,
+  DigitalPresenceAudit,
+  LearningMemory,
+  LocalMarketProfile,
+  MarketOpportunity,
+  Mission,
+  TrendItem,
+  WebsiteAudit,
+} from "../types/mission";
 
 const BACKEND_BASE_URL = "http://127.0.0.1:8765";
 
@@ -50,4 +60,107 @@ export async function runBackendLocalBusinessScan(): Promise<BackendWorkflowRun>
 
 export async function fetchBackendLeads(): Promise<BusinessLead[]> {
   return request<BusinessLead[]>("/leads");
+}
+
+export async function runBackendMarketTrendsScan(): Promise<{
+  id: string;
+  logs: ActivityLogEntry[];
+  trendItemIds: string[];
+  opportunityIds: string[];
+}> {
+  return request("/workflows/market-trends-scan", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function fetchBackendTrends(): Promise<TrendItem[]> {
+  return request<TrendItem[]>("/trends");
+}
+
+export async function fetchBackendOpportunities(): Promise<MarketOpportunity[]> {
+  return request<MarketOpportunity[]>("/opportunities");
+}
+
+export async function generateBackendMissionsFromOpportunities(): Promise<Mission[]> {
+  return request<Mission[]>("/opportunities/generate-missions", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function runBackendLocalBusinessScout(input: {
+  niche: string;
+  location: string;
+  sourceMode: "placeholder" | "manual" | "live_researched";
+}): Promise<{ id: string; logs: ActivityLogEntry[]; createdLeadIds: string[] }> {
+  return request("/workflows/local-business-scout", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function runFloridaBusinessIntelligenceScan(input: {
+  city: "Jacksonville" | "Tallahassee" | "Orlando" | "Tampa" | "all";
+  category?: string;
+  opportunityType?: string;
+  maxLeads?: number;
+  mode: "placeholder" | "manual" | "imported" | "live_researched";
+}): Promise<BackendWorkflowRun> {
+  return request<BackendWorkflowRun>("/workflows/florida-business-intelligence-scan", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function runDigitalPresenceAudit(leadId: string): Promise<DigitalPresenceAudit> {
+  return request<DigitalPresenceAudit>(`/leads/${leadId}/digital-presence-audit`, { method: "POST" });
+}
+
+export async function runWebsiteAudit(leadId: string): Promise<WebsiteAudit> {
+  return request<WebsiteAudit>(`/leads/${leadId}/audit-website`, { method: "POST" });
+}
+
+export async function runNoWebsiteOpportunity(leadId: string): Promise<unknown> {
+  return request(`/leads/${leadId}/no-website-opportunity`, { method: "POST" });
+}
+
+export async function generateLeadOffer(leadId: string): Promise<BusinessLead> {
+  return request<BusinessLead>(`/leads/${leadId}/generate-offer`, { method: "POST" });
+}
+
+export async function draftLeadOutreach(leadId: string): Promise<BusinessLead> {
+  return request<BusinessLead>(`/leads/${leadId}/draft-outreach`, { method: "POST" });
+}
+
+export async function recordLeadOutcome(
+  leadId: string,
+  input: { status: string; outcomeType: string; notes: string },
+): Promise<unknown> {
+  return request(`/leads/${leadId}/record-outcome`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchWebsiteAudits(): Promise<WebsiteAudit[]> {
+  return request<WebsiteAudit[]>("/website-audits");
+}
+
+export async function fetchLearningMemory(): Promise<LearningMemory[]> {
+  return request<LearningMemory[]>("/learning-memory");
+}
+
+export async function summarizeLearningLessons(): Promise<LearningMemory[]> {
+  return request<LearningMemory[]>("/learning-memory/summarize-lessons", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function generateMarketProfiles(): Promise<LocalMarketProfile[]> {
+  return request<LocalMarketProfile[]>("/market-profiles/generate", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
 }

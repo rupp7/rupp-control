@@ -13,20 +13,42 @@ import { OperatorConsole } from "./components/operator/OperatorConsole";
 import { GuardrailsPanel } from "./components/system/GuardrailsPanel";
 import { IntegrationsPanel } from "./components/system/IntegrationsPanel";
 import { SystemStatusPanel } from "./components/system/SystemStatusPanel";
+import { MarketTrendsPanel } from "./components/trends/MarketTrendsPanel";
 import { createSampleBusinessLeads } from "./data/sampleBusinessLeads";
 import { seedAgents } from "./data/seedAgents";
 import { getIntegrationHealth } from "./services";
 import { checkBackendHealth, fetchBackendLeads, runBackendLocalBusinessScan } from "./services/backendClient";
+import {
+  fetchBackendOpportunities,
+  fetchBackendTrends,
+  fetchLearningMemory,
+  fetchWebsiteAudits,
+  draftLeadOutreach,
+  generateBackendMissionsFromOpportunities,
+  generateLeadOffer,
+  recordLeadOutcome,
+  runDigitalPresenceAudit,
+  runBackendLocalBusinessScout,
+  runBackendMarketTrendsScan,
+  runFloridaBusinessIntelligenceScan,
+  runNoWebsiteOpportunity,
+  runWebsiteAudit,
+  summarizeLearningLessons,
+} from "./services/backendClient";
 import type { ServiceHealth } from "./services";
 import type {
   ActivityLogEntry,
   Agent,
   AgentStatus,
   BusinessLead,
+  LearningMemory,
+  MarketOpportunity,
   MemoryNote,
   Mission,
   MissionStatus,
   OperatorAssessment,
+  TrendItem,
+  WebsiteAudit,
 } from "./types/mission";
 import {
   clearMissionControlStorage,
@@ -84,11 +106,20 @@ function createLog(message: string, tone: ActivityLogEntry["tone"] = "info"): Ac
   };
 }
 
+function mergeById<T extends { id: string }>(incoming: T[], current: T[]): T[] {
+  const incomingIds = new Set(incoming.map((item) => item.id));
+  return [...incoming, ...current.filter((item) => !incomingIds.has(item.id))];
+}
+
 function App() {
   const [missions, setMissions] = useState<Mission[]>(() => loadMissions());
   const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>(() => loadActivityLog(createInitialLog()));
   const [memoryNotes, setMemoryNotes] = useState<MemoryNote[]>(() => loadMemoryNotes(createInitialMemory()));
   const [businessLeads, setBusinessLeads] = useState<BusinessLead[]>(() => loadBusinessLeads());
+  const [websiteAudits, setWebsiteAudits] = useState<WebsiteAudit[]>([]);
+  const [learningMemory, setLearningMemory] = useState<LearningMemory[]>([]);
+  const [trendItems, setTrendItems] = useState<TrendItem[]>([]);
+  const [marketOpportunities, setMarketOpportunities] = useState<MarketOpportunity[]>([]);
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
     loadOperatorAssessments(),
   );
@@ -360,6 +391,181 @@ function App() {
     }
   }
 
+  async function runMarketTrendsScan() {
+    try {
+      const researchRun = await runBackendMarketTrendsScan();
+      const [trends, opportunities] = await Promise.all([fetchBackendTrends(), fetchBackendOpportunities()]);
+      setTrendItems(trends);
+      setMarketOpportunities(opportunities);
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "connected",
+        detail: "FastAPI backend responded on 127.0.0.1:8765",
+      });
+      setActivityLog((current) => [
+        ...researchRun.logs.map((log) => ({ ...log, message: `[Backend] ${log.message}` })),
+        createLog("Market Trends Agent scan completed. Opportunities are research-only.", "success"),
+        ...current,
+      ]);
+    } catch {
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "disconnected",
+        detail: "FastAPI backend is offline or unreachable at 127.0.0.1:8765",
+      });
+      setActivityLog((current) => [
+        createLog("Market Trends scan could not run because the backend is offline.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
+  async function generateMissionsFromOpportunities() {
+    try {
+      const backendMissions = await generateBackendMissionsFromOpportunities();
+      setMissions((current) => {
+        const currentIds = new Set(current.map((mission) => mission.id));
+        return [...backendMissions.filter((mission) => !currentIds.has(mission.id)), ...current];
+      });
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "connected",
+        detail: "FastAPI backend responded on 127.0.0.1:8765",
+      });
+      setActivityLog((current) => [
+        createLog(
+          `Boss Agent reviewed opportunities and generated ${backendMissions.length} research-only missions.`,
+          "success",
+        ),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [
+        createLog("Could not generate missions from opportunities because the backend is offline.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
+  async function runLocalBusinessScout() {
+    try {
+      const scoutTask = await runBackendLocalBusinessScout({
+        niche: "web services and social media marketing",
+        location: "local market",
+        sourceMode: "placeholder",
+      });
+      const backendLeads = await fetchBackendLeads();
+      setBusinessLeads((current) => {
+        const currentIds = new Set(current.map((lead) => lead.id));
+        return [...backendLeads.filter((lead) => !currentIds.has(lead.id)), ...current];
+      });
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "connected",
+        detail: "FastAPI backend responded on 127.0.0.1:8765",
+      });
+      setActivityLog((current) => [
+        ...scoutTask.logs.map((log) => ({ ...log, message: `[Backend] ${log.message}` })),
+        createLog("Local Business Scout research task completed with placeholder leads.", "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [
+        createLog("Local Business Scout backend workflow could not run. Existing local lead scanner remains available.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
+  async function runFloridaScan(city: "all" | "Jacksonville" | "Tallahassee" | "Orlando" | "Tampa") {
+    try {
+      const workflowRun = await runFloridaBusinessIntelligenceScan({
+        city,
+        maxLeads: 8,
+        mode: "placeholder",
+      });
+      const [backendLeads, audits, memories] = await Promise.all([
+        fetchBackendLeads(),
+        fetchWebsiteAudits(),
+        fetchLearningMemory(),
+      ]);
+      setBusinessLeads((current) => mergeById(backendLeads, current));
+      setWebsiteAudits(audits);
+      setLearningMemory(memories);
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "connected",
+        detail: "FastAPI backend responded on 127.0.0.1:8765",
+      });
+      setActivityLog((current) => [
+        ...workflowRun.logs.map((log) => ({ ...log, message: `[Backend] ${log.message}` })),
+        createLog("Florida Business Intelligence scan completed. Outreach remains blocked pending approval.", "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [
+        createLog("Florida Business Intelligence scan could not run because the backend is offline.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
+  async function refreshBackendLeadData(message: string) {
+    const [backendLeads, audits, memories] = await Promise.all([
+      fetchBackendLeads(),
+      fetchWebsiteAudits(),
+      fetchLearningMemory(),
+    ]);
+    setBusinessLeads((current) => mergeById(backendLeads, current));
+    setWebsiteAudits(audits);
+    setLearningMemory(memories);
+    setActivityLog((current) => [createLog(message, "success"), ...current]);
+  }
+
+  async function runLeadAction(leadId: string, action: "presence" | "website" | "noWebsite" | "offer" | "draft") {
+    try {
+      if (action === "presence") await runDigitalPresenceAudit(leadId);
+      if (action === "website") await runWebsiteAudit(leadId);
+      if (action === "noWebsite") await runNoWebsiteOpportunity(leadId);
+      if (action === "offer") await generateLeadOffer(leadId);
+      if (action === "draft") await draftLeadOutreach(leadId);
+      await refreshBackendLeadData(`Lead ${action} action completed locally through backend.`);
+    } catch {
+      setActivityLog((current) => [
+        createLog(`Lead ${action} action could not run. Backend may be offline.`, "warning"),
+        ...current,
+      ]);
+    }
+  }
+
+  async function recordOutcome(leadId: string, outcomeType: "approved" | "rejected" | "archived") {
+    try {
+      await recordLeadOutcome(leadId, {
+        outcomeType,
+        status: outcomeType === "archived" ? "archived" : outcomeType === "approved" ? "approved_to_contact" : "rejected",
+        notes: `User marked lead outcome as ${outcomeType}.`,
+      });
+      await refreshBackendLeadData(`Lead outcome recorded: ${outcomeType}.`);
+    } catch {
+      setActivityLog((current) => [createLog("Could not record lead outcome because backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function summarizeLearning() {
+    try {
+      const memories = await summarizeLearningLessons();
+      setLearningMemory((current) => mergeById(memories, current));
+      setActivityLog((current) => [createLog("Learning Memory Engine summarized current Florida patterns.", "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Learning summary could not run because backend is offline.", "warning"), ...current]);
+    }
+  }
+
   function createOutreachDraft(leadId: string) {
     const now = timestamp();
     const lead = businessLeads.find((candidate) => candidate.id === leadId);
@@ -436,9 +642,25 @@ function App() {
         <MissionCreator agents={agents} onCreateMission={addMission} />
         <BusinessOpportunitiesPanel
           leads={businessLeads}
+          websiteAudits={websiteAudits}
+          learningMemory={learningMemory}
           onCreateScannerMission={createLocalBusinessScanMission}
           onTriggerBackendScan={triggerBackendBusinessScan}
+          onRunFloridaScan={runFloridaScan}
           onCreateOutreachDraft={createOutreachDraft}
+          onDigitalPresenceAudit={(leadId) => runLeadAction(leadId, "presence")}
+          onWebsiteAudit={(leadId) => runLeadAction(leadId, "website")}
+          onNoWebsiteOpportunity={(leadId) => runLeadAction(leadId, "noWebsite")}
+          onGenerateOffer={(leadId) => runLeadAction(leadId, "offer")}
+          onRecordOutcome={recordOutcome}
+          onSummarizeLearning={summarizeLearning}
+        />
+        <MarketTrendsPanel
+          trends={trendItems}
+          opportunities={marketOpportunities}
+          onRunTrendScan={runMarketTrendsScan}
+          onGenerateMissions={generateMissionsFromOpportunities}
+          onRunScout={runLocalBusinessScout}
         />
         <AgentRegistry agents={agents} />
         <ApprovalPanel

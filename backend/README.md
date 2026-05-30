@@ -2,7 +2,9 @@
 
 Local FastAPI backend foundation for Mission Control.
 
-This server is intentionally local-only right now. It does not call paid APIs, scrape websites, send emails, execute trades, post listings, or publish content.
+This server is intentionally local-first and guarded. It does not call paid APIs, send emails, execute trades, post listings, or publish content. The Market Trends Agent can attempt conservative public RSS reads with a timeout and falls back to deterministic local placeholder trend items if fetching is unavailable.
+
+The Florida Business Intelligence Engine is research-only. It can create local Florida lead records, classify digital presence, audit one public homepage with a timeout, evaluate no-website opportunities, generate offers, draft outreach, score leads, and store learning notes. It cannot contact businesses.
 
 ## Setup
 
@@ -38,7 +40,47 @@ curl http://127.0.0.1:8765/health
 - `POST /missions`
 - `GET /leads`
 - `POST /leads`
+- `GET /leads/{leadId}`
+- `PATCH /leads/{leadId}`
+- `POST /leads/{leadId}/digital-presence-audit`
+- `POST /leads/{leadId}/audit-website`
+- `POST /leads/{leadId}/no-website-opportunity`
+- `POST /leads/{leadId}/generate-offer`
+- `POST /leads/{leadId}/draft-outreach`
+- `POST /leads/{leadId}/record-outcome`
+- `GET /website-audits`
+- `POST /website-audits`
+- `GET /website-audits/{auditId}`
+- `GET /digital-presence-audits`
+- `POST /digital-presence-audits`
+- `GET /market-profiles`
+- `POST /market-profiles/generate`
+- `GET /learning-memory`
+- `POST /learning-memory`
+- `POST /learning-memory/summarize-lessons`
+- `GET /trends`
+- `POST /trends/research`
+- `GET /opportunities`
+- `POST /opportunities/generate-missions`
+- `POST /workflows/market-trends-scan`
 - `POST /workflows/local-business-scan`
+- `POST /workflows/local-business-scout`
+- `POST /workflows/florida-business-intelligence-scan`
+
+## Research Services
+
+- `Market Trends Agent`: fetches safe RSS/fallback trend items, classifies market opportunities, scores them from 1-100, and creates research-only suggested missions for Boss Agent review.
+- `Local Business Scout`: accepts a niche/category and location, creates lead research tasks, and stores placeholder/manual/live-researched lead records.
+- `ResearchSource`: source abstraction for RSS/manual/placeholder sources so future integrations can be swapped in cleanly.
+- `Florida Local Business Scout`: creates Florida lead candidates for Jacksonville, Tallahassee, Orlando, and Tampa with clear source labels.
+- `Digital Presence Detective`: classifies website, social, Google Business, contact funnel, booking, and brand consistency status from available data.
+- `Website Audit Agent`: fetches one homepage with timeout, analyzes basic SEO/conversion/contact/trust signals, and never crawls beyond the homepage in this phase.
+- `No-Website Opportunity Agent`: scores businesses with missing or unknown websites and recommends starter offers.
+- `Offer Strategy Agent`: turns weaknesses into website, SEO, social, review, funnel, chatbot, or maintenance offers.
+- `Outreach Draft Agent`: creates draft-only outreach that requires approval before contact.
+- `Learning Memory Engine`: stores outcome patterns, city/category lessons, agent notes, and scoring insights.
+
+This phase is research-only and draft-only. Website Audit Agent is limited to one public homepage with a timeout. Social Media Audit Agent stores public-status data only; no live social scraping is active yet.
 
 ## Persistence
 
@@ -49,5 +91,5 @@ The backend uses SQLite at `backend/mission_control_backend.sqlite3`. The storag
 - No emails/messages are sent.
 - No trades are executed.
 - No paid APIs are called.
-- No Shopify, Etsy, Printify, social media, Google, or Yelp integrations are connected.
-- Local business scan produces placeholder leads only when explicitly triggered.
+- No Shopify, Etsy, Printify, social media posting, Google, or Yelp integrations are connected.
+- Local business workflows produce placeholder or manually entered leads unless a future live-researched source is explicitly added.

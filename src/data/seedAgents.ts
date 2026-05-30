@@ -77,11 +77,19 @@ export const seedAgents: Agent[] = [
   },
   {
     id: "local-business-scout",
-    name: "Local Business Scout",
-    role: "Finds local businesses that may need social media marketing, web design, local SEO, automation, or web services.",
+    name: "Florida Local Business Scout",
+    role: "Finds and organizes business opportunities in Jacksonville, Tallahassee, Orlando, and Tampa.",
     status: "idle",
     lastActivity: now,
-    capabilityTags: ["local leads", "niche filtering", "opportunity scoring", "public info"],
+    capabilityTags: ["Florida leads", "niche filtering", "opportunity scoring", "source labels"],
+  },
+  {
+    id: "digital-presence",
+    name: "Digital Presence Detective",
+    role: "Classifies website, social, Google Business, contact funnel, booking, and brand consistency signals.",
+    status: "idle",
+    lastActivity: now,
+    capabilityTags: ["presence audit", "website status", "social status", "lead funnel"],
   },
   {
     id: "web-audit",
@@ -90,6 +98,14 @@ export const seedAgents: Agent[] = [
     status: "idle",
     lastActivity: now,
     capabilityTags: ["web audit", "mobile UX", "SEO basics", "conversion"],
+  },
+  {
+    id: "no-website",
+    name: "No-Website Opportunity Agent",
+    role: "Scores businesses with missing or unknown websites and recommends starter digital presence offers.",
+    status: "idle",
+    lastActivity: now,
+    capabilityTags: ["starter website", "landing page", "local SEO", "uncertainty"],
   },
   {
     id: "social-audit",
@@ -130,5 +146,13 @@ export const seedAgents: Agent[] = [
     status: "idle",
     lastActivity: now,
     capabilityTags: ["trends", "niches", "competitors", "demand"],
+  },
+  {
+    id: "learning-memory",
+    name: "Learning Memory Engine",
+    role: "Stores lead outcomes, city/category patterns, agent lessons, and scoring improvements over time.",
+    status: "idle",
+    lastActivity: now,
+    capabilityTags: ["learning", "outcomes", "patterns", "scoring"],
   },
 ];
