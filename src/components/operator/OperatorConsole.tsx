@@ -1,11 +1,15 @@
 import { SendHorizontal, Terminal } from "lucide-react";
 import { useState } from "react";
-import type { Agent, OperatorAssessment } from "../../types/mission";
-import { assessOperatorCommand } from "../../utils/operator";
+import { assessOperatorCommand } from "../../services/operator";
+import type { ServiceHealth } from "../../services";
+import type { Agent, MemoryNote, Mission, OperatorAssessment } from "../../types/mission";
 import { OperatorAssessmentCard } from "./OperatorAssessmentCard";
 
 interface OperatorConsoleProps {
   agents: Agent[];
+  missions: Mission[];
+  memoryNotes: MemoryNote[];
+  systemStatus: ServiceHealth[];
   latestAssessment?: OperatorAssessment;
   onAssessment: (assessment: OperatorAssessment) => void;
   onAddSuggestedMission: (assessment: OperatorAssessment) => void;
@@ -13,6 +17,9 @@ interface OperatorConsoleProps {
 
 export function OperatorConsole({
   agents,
+  missions,
+  memoryNotes,
+  systemStatus,
   latestAssessment,
   onAssessment,
   onAddSuggestedMission,
@@ -22,7 +29,15 @@ export function OperatorConsole({
   function submitCommand(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!command.trim()) return;
-    onAssessment(assessOperatorCommand(command, agents));
+    onAssessment(
+      assessOperatorCommand({
+        userCommand: command,
+        currentMissions: missions,
+        currentAgents: agents,
+        memoryNotes,
+        systemStatus,
+      }),
+    );
     setCommand("");
   }
 
@@ -31,7 +46,7 @@ export function OperatorConsole({
       <div className="operator-header">
         <div>
           <span className="eyebrow">Boss Console</span>
-          <h2>The Operator</h2>
+          <h2>Alfonzo</h2>
         </div>
         <p>Direct. Skeptical. Execution-focused. Profit-aware. Does not agree by default.</p>
       </div>
@@ -40,7 +55,7 @@ export function OperatorConsole({
         <input
           value={command}
           onChange={(event) => setCommand(event.target.value)}
-          placeholder="State the objective. The Operator will convert it into a local mission draft."
+          placeholder="State the objective. Alfonzo will convert it into local missions and delegate."
         />
         <button aria-label="Submit command" type="submit">
           <SendHorizontal size={18} />
@@ -54,7 +69,7 @@ export function OperatorConsole({
         />
       ) : (
         <div className="operator-standby">
-          Awaiting command. No external AI is connected; assessments are local rule-based triage.
+          Awaiting command. No external AI is connected; Alfonzo is running local rule-based triage.
         </div>
       )}
     </section>

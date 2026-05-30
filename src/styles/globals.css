@@ -204,6 +204,10 @@ h3 {
   grid-row: span 2;
 }
 
+.business-panel {
+  grid-column: span 2;
+}
+
 .operator-command,
 .memory-form {
   gap: 10px;
@@ -258,6 +262,7 @@ textarea:focus {
 .operator-command button,
 .memory-form button,
 .primary-button,
+.secondary-button,
 .mission-actions button,
 .approval-actions button,
 .assessment-footer button {
@@ -416,9 +421,17 @@ textarea:focus {
 
 .mission-actions button,
 .approval-actions button,
-.assessment-footer button {
+.assessment-footer button,
+.secondary-button {
   padding: 0 10px;
   font-size: 0.78rem;
+}
+
+.secondary-button {
+  justify-self: start;
+  min-height: 34px;
+  color: #d7faff;
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .danger-button,
@@ -525,6 +538,30 @@ textarea:focus {
   background: rgba(95, 234, 255, 0.06);
 }
 
+.assessment-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.assessment-tags span {
+  border: 1px solid rgba(117, 235, 255, 0.14);
+  border-radius: 999px;
+  padding: 3px 7px;
+  color: #a8dce8;
+  background: rgba(0, 0, 0, 0.2);
+  font-size: 0.68rem;
+}
+
+.assessment-blockers {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(117, 235, 255, 0.12);
+}
+
 .operator-standby,
 .empty-state {
   margin: 12px;
@@ -601,6 +638,130 @@ textarea:focus {
   font-size: 0.84rem;
 }
 
+.business-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.business-heading .primary-button {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.78rem;
+}
+
+.business-guardrail {
+  margin: 12px 12px 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 211, 122, 0.22);
+  border-radius: 8px;
+  color: #ffdca0;
+  background: rgba(255, 211, 122, 0.06);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.lead-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+
+.lead-card {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid rgba(117, 235, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.lead-score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 34px;
+  border: 1px solid rgba(101, 255, 184, 0.28);
+  border-radius: 8px;
+  color: #65ffb8;
+  background: rgba(101, 255, 184, 0.08);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.82rem;
+}
+
+.lead-section {
+  display: grid;
+  gap: 4px;
+}
+
+.lead-section p,
+.outreach-preview p {
+  color: #a9bdc8;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.lead-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  color: #8aa7b5;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.outreach-preview {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid rgba(255, 211, 122, 0.18);
+  border-radius: 8px;
+  background: rgba(255, 211, 122, 0.06);
+}
+
+.outreach-preview strong {
+  color: #ffdfa8;
+  font-size: 0.84rem;
+}
+
+.doctrine-list {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.doctrine-item {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid rgba(117, 235, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.doctrine-item div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #dffcff;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.78rem;
+}
+
+.doctrine-item svg {
+  color: #7eeeff;
+}
+
+.doctrine-item p {
+  color: #9cb4bf;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
 .local-data-reset {
   display: grid;
   gap: 12px;
@@ -649,6 +810,7 @@ textarea:focus {
   }
 
   .operator-panel,
+  .business-panel,
   .registry-panel,
   .mission-panel {
     grid-column: span 1;
@@ -674,7 +836,14 @@ textarea:focus {
   .dashboard-grid,
   .form-grid,
   .assessment-card dl,
-  .mission-actions {
+  .mission-actions,
+  .lead-list,
+  .lead-meta-grid {
     grid-template-columns: 1fr;
+  }
+
+  .business-heading {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }

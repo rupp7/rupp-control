@@ -1,0 +1,115 @@
+# AGENTS.md
+
+Instructions for Codex and future coding agents working in this repository.
+
+## Project Vision
+
+Mission Control is a local desktop AI command center for supervised autonomous workflows. It is not a toy chatbot and should not become fake demo theater. The product goal is a Jarvis-style cockpit with Alfonzo as the operational head, specialized sub-agents, local memory, mission queues, approvals, logs, service health, guarded execution, and future local backend orchestration.
+
+The current app is a Tauri + React + TypeScript macOS desktop app. The UI is local-first today and will later connect to a local backend agent server that brokers tools, long-running jobs, credentials, local models, browser/computer control, automations, commerce workflows, local business lead workflows, news monitoring, finance monitoring, and Codex-powered build tasks.
+
+## Current Architecture
+
+- Desktop shell: Tauri v2.
+- Frontend: React + TypeScript + Vite.
+- Styling: CSS with Tailwind v4 imported through `src/styles/globals.css`.
+- State: React state in `src/App.tsx`.
+- Persistence: browser `localStorage` via `src/utils/storage.ts`.
+- Domain types: `src/types/mission.ts`.
+- Agents: seed registry in `src/data/seedAgents.ts`.
+- Service stubs: `src/services/*`.
+- Doctrine docs: `docs/*`.
+
+Future architecture should add a local backend agent server instead of calling external APIs directly from React.
+
+## Development Commands
+
+Run the desktop app:
+
+```bash
+npm run tauri dev
+```
+
+Run the frontend dev server only:
+
+```bash
+npm run dev
+```
+
+Build and type-check:
+
+```bash
+npm run build
+```
+
+Preview the built frontend:
+
+```bash
+npm run preview
+```
+
+Validate before handoff:
+
+```bash
+npm run build
+npm run tauri dev
+```
+
+There is no dedicated test script yet. When tests are added, keep focused unit tests around mission state transitions, persistence, service adapters, Alfonzo decision logic, and local business lead workflows.
+
+## Development Rules
+
+- Do not remove existing functionality unless explicitly asked.
+- Preserve local state behavior, mission workflows, approvals, logs, memory, Alfonzo assessments, service health, system status, guardrails, business opportunity scanning, and integration panels.
+- Keep all irreversible, external-facing, reputation-impacting, paid, destructive, legally sensitive, or financially sensitive actions behind approval gates.
+- Do not connect real external APIs unless explicitly requested.
+- Do not place secrets or credentials in React state, source files, or localStorage.
+- Keep service integrations behind typed adapter modules in `src/services`.
+- Prefer adding focused modules over growing `App.tsx` indefinitely.
+- Keep TypeScript strictness clean. Do not bypass errors with broad `any`.
+- Keep UI state deterministic and inspectable.
+- Keep the UI impressive but operationally honest: if an integration is not connected, say so.
+- Do not fake live execution. Use local mock or seed data only when it clarifies the interface before real integrations exist.
+
+## Coding Standards
+
+- Use TypeScript interfaces and union types for domain concepts.
+- Keep mission status transitions explicit.
+- Every mission action should produce a timestamped activity log entry.
+- Use small React components with clear props.
+- Keep dangerous actions visually and functionally separated.
+- Prefer service health values of `connected`, `disconnected`, or `not_configured`.
+- New integrations should start with health/status and only later add execution methods.
+- Keep local persistence backward-compatible when possible.
+
+## Guardrails
+
+Explicit user approval is required before:
+
+- Executing trades.
+- Posting e-commerce listings.
+- Sending emails or messages.
+- Spending money.
+- Deleting files.
+- Changing production settings.
+- Publishing content.
+- Using paid APIs.
+- Making purchases.
+
+Low-risk actions may be autonomous when local-only:
+
+- Drafting missions.
+- Summarizing local or fetched information.
+- Classifying tasks.
+- Updating local logs.
+- Creating draft plans.
+- Preparing content without sending, publishing, buying, deleting, or executing.
+- Creating outreach drafts that cannot be sent without approval.
+
+## Local Business Opportunity Scanner
+
+The local business scanner workflow is a future revenue workflow. Alfonzo should break a high-level goal into missions for Local Business Scout, Web Audit Agent, Social Media Audit Agent, Offer Strategy Agent, Outreach Agent, and Mail Agent. Mail Agent may draft and queue, but it may not send emails or messages without explicit approval.
+
+## Future Integration Direction
+
+When adding real autonomy, route all execution through a local backend agent server. The backend should own credentials, tool execution, filesystem boundaries, queue workers, audit events, approval enforcement, email send queues, lead discovery integrations, and marketplace/finance controls. The React app should remain the cockpit: command intake, mission review, approvals, logs, memory, leads, and status.

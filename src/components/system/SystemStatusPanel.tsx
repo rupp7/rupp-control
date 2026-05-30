@@ -1,14 +1,15 @@
 import { Server } from "lucide-react";
-import { getIntegrationHealth } from "../../services";
-import type { ServiceConnectionStatus } from "../../services";
+import type { ServiceConnectionStatus, ServiceHealth } from "../../services";
 
 function formatStatus(status: ServiceConnectionStatus): string {
   return status.replace("_", " ");
 }
 
-export function SystemStatusPanel() {
-  const serviceHealth = getIntegrationHealth();
+interface SystemStatusPanelProps {
+  serviceHealth: ServiceHealth[];
+}
 
+export function SystemStatusPanel({ serviceHealth }: SystemStatusPanelProps) {
   return (
     <section className="panel system-panel">
       <div className="section-heading">

@@ -1,10 +1,11 @@
-import type { ActivityLogEntry, MemoryNote, Mission, OperatorAssessment } from "../types/mission";
+import type { ActivityLogEntry, BusinessLead, MemoryNote, Mission, OperatorAssessment } from "../types/mission";
 
 const STORAGE_KEYS = {
   missions: "mission-control.missions",
   activityLog: "mission-control.activityLog",
   memoryNotes: "mission-control.memoryNotes",
   operatorAssessments: "mission-control.operatorAssessments",
+  businessLeads: "mission-control.businessLeads",
 } as const;
 
 function readJson<T>(key: string, fallback: T): T {
@@ -51,6 +52,14 @@ export function loadOperatorAssessments(): OperatorAssessment[] {
 
 export function saveOperatorAssessments(assessments: OperatorAssessment[]): void {
   writeJson(STORAGE_KEYS.operatorAssessments, assessments);
+}
+
+export function loadBusinessLeads(): BusinessLead[] {
+  return readJson<BusinessLead[]>(STORAGE_KEYS.businessLeads, []);
+}
+
+export function saveBusinessLeads(leads: BusinessLead[]): void {
+  writeJson(STORAGE_KEYS.businessLeads, leads);
 }
 
 export function clearMissionControlStorage(): void {

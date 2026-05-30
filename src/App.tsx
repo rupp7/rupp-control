@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { AgentRegistry } from "./components/agents/AgentRegistry";
 import { ApprovalPanel } from "./components/approvals/ApprovalPanel";
+import { BusinessOpportunitiesPanel } from "./components/business/BusinessOpportunitiesPanel";
+import { DoctrinePanel } from "./components/doctrine/DoctrinePanel";
 import { DashboardGrid } from "./components/layout/DashboardGrid";
 import { TopStatusBar } from "./components/layout/TopStatusBar";
 import { ActivityLog } from "./components/logs/ActivityLog";
@@ -11,11 +13,14 @@ import { OperatorConsole } from "./components/operator/OperatorConsole";
 import { GuardrailsPanel } from "./components/system/GuardrailsPanel";
 import { IntegrationsPanel } from "./components/system/IntegrationsPanel";
 import { SystemStatusPanel } from "./components/system/SystemStatusPanel";
+import { createSampleBusinessLeads } from "./data/sampleBusinessLeads";
 import { seedAgents } from "./data/seedAgents";
+import { getIntegrationHealth } from "./services";
 import type {
   ActivityLogEntry,
   Agent,
   AgentStatus,
+  BusinessLead,
   MemoryNote,
   Mission,
   MissionStatus,
@@ -24,10 +29,12 @@ import type {
 import {
   clearMissionControlStorage,
   loadActivityLog,
+  loadBusinessLeads,
   loadMemoryNotes,
   loadMissions,
   loadOperatorAssessments,
   saveActivityLog,
+  saveBusinessLeads,
   saveMemoryNotes,
   saveMissions,
   saveOperatorAssessments,
@@ -79,6 +86,7 @@ function App() {
   const [missions, setMissions] = useState<Mission[]>(() => loadMissions());
   const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>(() => loadActivityLog(createInitialLog()));
   const [memoryNotes, setMemoryNotes] = useState<MemoryNote[]>(() => loadMemoryNotes(createInitialMemory()));
+  const [businessLeads, setBusinessLeads] = useState<BusinessLead[]>(() => loadBusinessLeads());
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
     loadOperatorAssessments(),
   );
@@ -86,6 +94,7 @@ function App() {
   const [currentTime, setCurrentTime] = useState(new Date());
 
   const latestAssessment = operatorAssessments[0];
+  const systemStatus = useMemo(() => getIntegrationHealth(), []);
 
   useEffect(() => {
     const interval = window.setInterval(() => setCurrentTime(new Date()), 1000);
@@ -103,6 +112,10 @@ function App() {
   useEffect(() => {
     saveMemoryNotes(memoryNotes);
   }, [memoryNotes]);
+
+  useEffect(() => {
+    saveBusinessLeads(businessLeads);
+  }, [businessLeads]);
 
   useEffect(() => {
     saveOperatorAssessments(operatorAssessments);
@@ -196,13 +209,111 @@ function App() {
   function handleAssessment(assessment: OperatorAssessment) {
     setOperatorAssessments((current) => [assessment, ...current]);
     setActivityLog((current) => [
-      createLog(`The Operator assessed command: "${assessment.command}".`, "info"),
+      createLog(`Alfonzo assessed command: "${assessment.command}".`, "info"),
       ...current,
     ]);
   }
 
   function addSuggestedMission(assessment: OperatorAssessment) {
-    addMission(assessment.suggestedMission, "Operator suggestion");
+    addMission(assessment.suggestedMission, "Alfonzo suggestion");
+  }
+
+  function createLocalBusinessScanMission() {
+    const now = timestamp();
+    const workflowMissions: MissionInput[] = [
+      {
+        title: "Scout local businesses for web and social opportunities",
+        description: "Find local businesses that may need social media marketing, web design, local SEO, automation, or web services.",
+        priority: "high",
+        assignedAgentId: "local-business-scout",
+        category: "local_business",
+        requiresApproval: false,
+      },
+      {
+        title: "Audit lead websites for conversion and SEO weaknesses",
+        description: "Review sample lead websites for outdated design, missing calls to action, weak mobile experience, poor SEO basics, and unclear services.",
+        priority: "medium",
+        assignedAgentId: "web-audit",
+        category: "local_business",
+        requiresApproval: false,
+      },
+      {
+        title: "Audit public social presence for lead quality",
+        description: "Review public social signals for posting consistency, branding quality, engagement weakness, missing platforms, and poor content strategy.",
+        priority: "medium",
+        assignedAgentId: "social-audit",
+        category: "local_business",
+        requiresApproval: false,
+      },
+      {
+        title: "Convert weaknesses into service offers",
+        description: "Create practical offers such as website refresh, social media package, local SEO package, automation package, review funnel, or lead capture funnel.",
+        priority: "medium",
+        assignedAgentId: "offer-strategy",
+        category: "local_business",
+        requiresApproval: false,
+      },
+      {
+        title: "Draft personalized outreach for qualified leads",
+        description: "Draft email or DM outreach only. Do not send, schedule, or queue external messages without explicit approval.",
+        priority: "medium",
+        assignedAgentId: "outreach",
+        category: "local_business",
+        requiresApproval: false,
+      },
+      {
+        title: "Approval gate before Mail Agent sends outreach",
+        description: "Human approval is required before Mail Agent sends any email or message to a lead.",
+        priority: "critical",
+        assignedAgentId: "mail",
+        category: "local_business",
+        requiresApproval: true,
+      },
+    ];
+
+    workflowMissions.forEach((mission) => addMission(mission, "Alfonzo workflow"));
+    setBusinessLeads((current) => {
+      if (current.length > 0) return current;
+      return createSampleBusinessLeads(now);
+    });
+    setActivityLog((current) => [
+      createLog("Local Business Opportunity Scanner staged sample leads for local review.", "success"),
+      ...current,
+    ]);
+  }
+
+  function createOutreachDraft(leadId: string) {
+    const now = timestamp();
+    const lead = businessLeads.find((candidate) => candidate.id === leadId);
+    if (!lead) return;
+
+    setBusinessLeads((current) =>
+      current.map((candidate) =>
+        candidate.id === leadId
+          ? {
+              ...candidate,
+              status: "outreach_drafted",
+              assignedAgent: "Outreach Agent",
+              approvalRequirement: "approval_required_before_contact",
+              updatedAt: now,
+              outreachDraft: {
+                id: crypto.randomUUID(),
+                leadId,
+                subject: `Quick idea for ${candidate.businessName}`,
+                body: `Hi ${candidate.businessName} team - I noticed a few opportunities around ${candidate.weaknesses[0].toLowerCase()}. A practical first step would be ${candidate.suggestedOffer.toLowerCase()} This is a draft only and cannot be sent without approval.`,
+                status: "awaiting_approval",
+                approvalRequirement: "approval_required_before_contact",
+                createdAt: now,
+                updatedAt: now,
+              },
+            }
+          : candidate,
+      ),
+    );
+    setActivityLog((current) => [
+      createLog(`Outreach draft created locally for "${lead.businessName}". Sending remains approval-gated.`, "warning"),
+      ...current,
+    ]);
   }
 
   function resetLocalData() {
@@ -210,6 +321,7 @@ function App() {
     setMissions([]);
     setSelectedMissionId(undefined);
     setOperatorAssessments([]);
+    setBusinessLeads([]);
     setMemoryNotes(createInitialMemory());
     setActivityLog([
       createLog("Local Mission Control data was cleared. Fresh local state initialized.", "warning"),
@@ -228,6 +340,9 @@ function App() {
       <DashboardGrid>
         <OperatorConsole
           agents={agents}
+          missions={missions}
+          memoryNotes={memoryNotes}
+          systemStatus={systemStatus}
           latestAssessment={latestAssessment}
           onAssessment={handleAssessment}
           onAddSuggestedMission={addSuggestedMission}
@@ -241,6 +356,11 @@ function App() {
           onDeleteMission={deleteMission}
         />
         <MissionCreator agents={agents} onCreateMission={addMission} />
+        <BusinessOpportunitiesPanel
+          leads={businessLeads}
+          onCreateScannerMission={createLocalBusinessScanMission}
+          onCreateOutreachDraft={createOutreachDraft}
+        />
         <AgentRegistry agents={agents} />
         <ApprovalPanel
           missions={missions}
@@ -250,8 +370,9 @@ function App() {
         />
         <ActivityLog entries={activityLog} />
         <MemoryPanel notes={memoryNotes} onAddNote={addMemoryNote} />
-        <SystemStatusPanel />
+        <SystemStatusPanel serviceHealth={systemStatus} />
         <GuardrailsPanel onResetLocalData={resetLocalData} />
+        <DoctrinePanel />
         <IntegrationsPanel />
       </DashboardGrid>
     </div>

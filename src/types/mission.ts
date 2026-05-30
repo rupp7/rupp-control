@@ -25,6 +25,7 @@ export type MissionCategory =
   | "finance"
   | "news"
   | "automation"
+  | "local_business"
   | "planning"
   | "other";
 
@@ -71,9 +72,96 @@ export interface OperatorAssessment {
   command: string;
   createdAt: string;
   brutalAssessment: string;
-  bestNextMove: string;
-  suggestedAgentId: string;
+  objective: string;
+  recommendedMission: string;
+  assignedAgent: string;
+  priority: MissionPriority;
   riskLevel: RiskLevel;
   approvalRequired: boolean;
+  requiredTools: string[];
+  blockers: string[];
+  nextAction: string;
+  reason: string;
   suggestedMission: Omit<Mission, "id" | "createdAt" | "updatedAt" | "status">;
+}
+
+export type BusinessCategory =
+  | "restaurant"
+  | "fitness"
+  | "home_services"
+  | "beauty"
+  | "medical"
+  | "professional_services"
+  | "retail"
+  | "other";
+
+export type LeadOpportunityScore = 1 | 2 | 3 | 4 | 5;
+
+export type LeadSource =
+  | "sample"
+  | "manual"
+  | "public_website"
+  | "public_social"
+  | "local_directory"
+  | "referral";
+
+export type LeadStatus =
+  | "discovered"
+  | "researching"
+  | "audited"
+  | "offer_ready"
+  | "outreach_drafted"
+  | "awaiting_approval"
+  | "approved_to_contact"
+  | "contacted"
+  | "replied"
+  | "rejected"
+  | "archived";
+
+export type ApprovalRequirement =
+  | "none"
+  | "draft_only"
+  | "approval_required_before_contact"
+  | "approval_required_before_spend";
+
+export interface BusinessAudit {
+  id: string;
+  leadId: string;
+  websiteFindings: string[];
+  socialFindings: string[];
+  seoFindings: string[];
+  recommendedOffer: string;
+  createdAt: string;
+}
+
+export interface OutreachDraft {
+  id: string;
+  leadId: string;
+  subject: string;
+  body: string;
+  status: "draft" | "awaiting_approval" | "approved" | "sent_placeholder";
+  approvalRequirement: ApprovalRequirement;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BusinessLead {
+  id: string;
+  businessName: string;
+  category: BusinessCategory;
+  location: string;
+  websiteUrl?: string;
+  socialUrls: string[];
+  contactEmail?: string;
+  phone?: string;
+  source: LeadSource;
+  weaknesses: string[];
+  suggestedOffer: string;
+  opportunityScore: LeadOpportunityScore;
+  status: LeadStatus;
+  assignedAgent: string;
+  outreachDraft?: OutreachDraft;
+  approvalRequirement: ApprovalRequirement;
+  createdAt: string;
+  updatedAt: string;
 }

@@ -15,7 +15,7 @@ interface GuardrailsPanelProps {
 export function GuardrailsPanel({ onResetLocalData }: GuardrailsPanelProps) {
   function confirmReset() {
     const confirmed = window.confirm(
-      "Clear all local Mission Control data? This removes missions, logs, memory notes, and Operator assessments from localStorage.",
+      "Clear all local Mission Control data? This removes missions, logs, memory notes, Alfonzo assessments, and business leads from localStorage.",
     );
 
     if (confirmed) {
@@ -40,7 +40,7 @@ export function GuardrailsPanel({ onResetLocalData }: GuardrailsPanelProps) {
       <div className="local-data-reset">
         <div>
           <span className="eyebrow">Local Storage</span>
-          <p>Clear persisted missions, logs, memory notes, and Operator assessments.</p>
+          <p>Clear persisted missions, logs, memory notes, Alfonzo assessments, and business leads.</p>
         </div>
         <button className="danger-button reset-data-button" onClick={confirmReset} type="button">
           <Trash2 size={15} />

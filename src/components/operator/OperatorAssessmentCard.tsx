@@ -9,12 +9,16 @@ interface OperatorAssessmentCardProps {
 }
 
 export function OperatorAssessmentCard({ assessment, agents, onAddMission }: OperatorAssessmentCardProps) {
-  const agent = agents.find((candidate) => candidate.id === assessment.suggestedAgentId);
+  const requiredTools = assessment.requiredTools ?? [];
+  const blockers = assessment.blockers ?? [];
+  const agent =
+    agents.find((candidate) => candidate.name === assessment.assignedAgent) ??
+    agents.find((candidate) => candidate.id === assessment.suggestedMission.assignedAgentId);
 
   return (
     <article className="assessment-card">
       <div className="card-title-row">
-        <h3>Operator Assessment</h3>
+        <h3>Alfonzo Assessment</h3>
         <span className={`priority priority-${assessment.riskLevel}`}>{assessment.riskLevel} risk</span>
       </div>
       <dl>
@@ -23,12 +27,12 @@ export function OperatorAssessmentCard({ assessment, agents, onAddMission }: Ope
           <dd>{assessment.brutalAssessment}</dd>
         </div>
         <div>
-          <dt>Best next move</dt>
-          <dd>{assessment.bestNextMove}</dd>
+          <dt>Objective</dt>
+          <dd>{assessment.objective ?? "Convert the command into a concrete mission."}</dd>
         </div>
         <div>
-          <dt>Suggested agent</dt>
-          <dd>{agent?.name ?? "Operator Agent"}</dd>
+          <dt>Assigned agent</dt>
+          <dd>{agent?.name ?? assessment.assignedAgent}</dd>
         </div>
         <div>
           <dt>Approval</dt>
@@ -37,11 +41,32 @@ export function OperatorAssessmentCard({ assessment, agents, onAddMission }: Ope
             {assessment.approvalRequired ? "Required" : "Not required"}
           </dd>
         </div>
+        <div>
+          <dt>Next action</dt>
+          <dd>{assessment.nextAction ?? "Create a scoped local mission."}</dd>
+        </div>
+        <div>
+          <dt>Reason</dt>
+          <dd>{assessment.reason ?? "Local deterministic Alfonzo assessment."}</dd>
+        </div>
       </dl>
       <div className="suggested-mission">
         <span className="eyebrow">Suggested mission</span>
-        <strong>{assessment.suggestedMission.title}</strong>
+        <strong>{assessment.recommendedMission ?? assessment.suggestedMission.title}</strong>
         <p>{assessment.suggestedMission.description}</p>
+        <div className="assessment-tags">
+          {requiredTools.map((tool) => (
+            <span key={tool}>{tool}</span>
+          ))}
+        </div>
+        {blockers.length > 0 && (
+          <div className="assessment-blockers">
+            <span className="eyebrow">Blockers</span>
+            {blockers.map((blocker) => (
+              <p key={blocker}>{blocker}</p>
+            ))}
+          </div>
+        )}
       </div>
       <div className="assessment-footer">
         <span>{formatDateTime(assessment.createdAt)}</span>

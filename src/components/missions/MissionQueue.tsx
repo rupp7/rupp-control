@@ -34,7 +34,7 @@ export function MissionQueue({
       />
       <div className="mission-list">
         {missions.length === 0 ? (
-          <div className="empty-state">No missions queued. Give The Operator a target.</div>
+          <div className="empty-state">No missions queued. Give Alfonzo a target.</div>
         ) : (
           missions.map((mission) => (
             <MissionCard

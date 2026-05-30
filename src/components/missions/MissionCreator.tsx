@@ -21,6 +21,7 @@ const categories: MissionCategory[] = [
   "finance",
   "news",
   "automation",
+  "local_business",
   "planning",
   "other",
 ];
