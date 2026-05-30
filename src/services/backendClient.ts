@@ -1,19 +1,32 @@
 import type {
   ActivityLogEntry,
   AgentRuntimeProfile,
+  AgentFeedback,
+  AgentFeedbackRating,
+  AgentPerformanceSummary,
   BusinessLead,
   DigitalPresenceAudit,
   Division,
   LearningMemory,
+  LearningInsight,
+  LeadFeedback,
+  LeadFeedbackType,
   LocalMarketProfile,
   MarketOpportunity,
   ModelProvider,
   ModelRouteDecision,
   Mission,
+  MissionFeedback,
+  MissionFeedbackRating,
   MissionPlan,
   MissionPlanDetail,
   ApprovalGate,
   OrchestratorRun,
+  RecommendationDecision,
+  RecommendationFeedback,
+  RouteFeedback,
+  RouteFeedbackRating,
+  ScoringAdjustment,
   TrendItem,
   WebsiteAudit,
 } from "../types/mission";
@@ -235,4 +248,100 @@ export async function routeModel(input: {
 
 export async function fetchModelRouteDecisions(): Promise<ModelRouteDecision[]> {
   return request<ModelRouteDecision[]>("/model-router/decisions");
+}
+
+export async function submitAgentFeedback(input: {
+  agentName: string;
+  division: string;
+  missionPlanId?: string;
+  missionStepId?: string;
+  relatedLeadId?: string;
+  relatedRouteDecisionId?: string;
+  rating: AgentFeedbackRating;
+  feedbackText?: string;
+}): Promise<AgentFeedback> {
+  return request<AgentFeedback>("/feedback/agent", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function fetchAgentFeedback(): Promise<AgentFeedback[]> {
+  return request<AgentFeedback[]>("/feedback/agent");
+}
+
+export async function submitMissionFeedback(input: {
+  missionPlanId: string;
+  rating: MissionFeedbackRating;
+  feedbackText?: string;
+}): Promise<MissionFeedback> {
+  return request<MissionFeedback>("/feedback/mission", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function fetchMissionFeedback(): Promise<MissionFeedback[]> {
+  return request<MissionFeedback[]>("/feedback/mission");
+}
+
+export async function submitLeadFeedback(input: {
+  leadId: string;
+  feedbackType: LeadFeedbackType;
+  notes?: string;
+}): Promise<LeadFeedback> {
+  return request<LeadFeedback>("/feedback/lead", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function fetchLeadFeedback(): Promise<LeadFeedback[]> {
+  return request<LeadFeedback[]>("/feedback/lead");
+}
+
+export async function submitRecommendationFeedback(input: {
+  recommendationText: string;
+  userDecision: RecommendationDecision;
+  relatedLeadId?: string;
+  relatedMissionPlanId?: string;
+  relatedOpportunityId?: string;
+  reason?: string;
+}): Promise<RecommendationFeedback> {
+  return request<RecommendationFeedback>("/feedback/recommendation", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function fetchRecommendationFeedback(): Promise<RecommendationFeedback[]> {
+  return request<RecommendationFeedback[]>("/feedback/recommendation");
+}
+
+export async function submitRouteFeedback(input: {
+  routeDecisionId: string;
+  agentName: string;
+  selectedProvider: string;
+  selectedModel: string;
+  taskType: string;
+  rating: RouteFeedbackRating;
+  notes?: string;
+}): Promise<RouteFeedback> {
+  return request<RouteFeedback>("/feedback/route", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function fetchRouteFeedback(): Promise<RouteFeedback[]> {
+  return request<RouteFeedback[]>("/feedback/route");
+}
+
+export async function fetchLearningInsights(): Promise<LearningInsight[]> {
+  return request<LearningInsight[]>("/learning/insights");
+}
+
+export async function generateLearningInsights(): Promise<LearningInsight[]> {
+  return request<LearningInsight[]>("/learning/insights/generate", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function fetchScoringAdjustments(): Promise<ScoringAdjustment[]> {
+  return request<ScoringAdjustment[]>("/learning/scoring-adjustments");
+}
+
+export async function recalculateScoringAdjustments(): Promise<ScoringAdjustment[]> {
+  return request<ScoringAdjustment[]>("/learning/scoring-adjustments/recalculate", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function fetchAgentPerformance(): Promise<AgentPerformanceSummary[]> {
+  return request<AgentPerformanceSummary[]>("/learning/agent-performance");
+}
+
+export async function recalculateAgentPerformance(): Promise<AgentPerformanceSummary[]> {
+  return request<AgentPerformanceSummary[]>("/learning/agent-performance/recalculate", { method: "POST", body: JSON.stringify({}) });
 }

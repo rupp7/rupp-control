@@ -38,6 +38,8 @@ The system may autonomously perform low-risk local actions:
 - Running Florida Business Intelligence scans that create local lead, audit, scoring, learning, and draft records only.
 - Running Autonomous Mission Orchestrator safe steps: planning, sub-agent assignment, local research, local scoring, homepage-only audit, draft-only outreach, ranking, learning memory updates, and logging.
 - Routing agent tasks through configured runtime profiles and deterministic provider stubs.
+- Recording user feedback on missions, agents, leads, recommendations, and route decisions.
+- Generating learning insights, scoring adjustments, and agent performance summaries from local records.
 - Fetching one public homepage for a website audit with timeout and no crawling.
 - Drafting outreach messages that cannot be sent without approval.
 - Scoring opportunities using local placeholder data.
@@ -146,3 +148,16 @@ Approval gates must record the requested action, reason, status, creation time, 
 ## Model Provider Rule
 
 The Model Router may select configured providers or deterministic local fallback. It must not make real paid/cloud model calls unless the provider is explicitly configured, enabled, and allowed by user approval and cost guardrails. Missing providers must be labeled `not_configured` or `disconnected`; the system must not pretend external AI is connected.
+
+## Feedback and Learning Rule
+
+The feedback loop may change local ranking, routing preference, scoring adjustments, and recommendation priority. It may not authorize external action by itself.
+
+Learning-derived recommendations must remain explainable:
+
+- Store the feedback or outcome source.
+- Store the scoring adjustment reason.
+- Show whether an adjustment boosted or reduced a score.
+- Keep outreach, paid APIs, publishing, trades, purchases, deletion, and production changes behind explicit approval even when learning confidence is high.
+
+Learning insights should be concrete and operational. The system must not imply consciousness, hidden external data access, or autonomous authority beyond these guardrails.

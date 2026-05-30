@@ -13,14 +13,22 @@ from .models import (
     AgentRuntimeProfile,
     AgentRuntimeProfileCreate,
     AgentRuntimeProfilePatch,
+    AgentFeedback,
+    AgentFeedbackCreate,
+    AgentPerformanceSummary,
     Division,
     LeadOutcome,
+    LeadFeedback,
+    LeadFeedbackCreate,
+    LearningInsight,
     LeadResearchTask,
     LearningMemory,
     LocalMarketProfile,
     MarketOpportunity,
     Mission,
     MissionCreate,
+    MissionFeedback,
+    MissionFeedbackCreate,
     MissionPlan,
     MissionStep,
     NoWebsiteOpportunity,
@@ -30,7 +38,13 @@ from .models import (
     ModelProvider,
     ModelProviderPatch,
     ModelRouteDecision,
+    RecommendationFeedback,
+    RecommendationFeedbackCreate,
     ResearchRun,
+    RouteFeedback,
+    RouteFeedbackCreate,
+    ScoringAdjustment,
+    ScoringAdjustmentPatch,
     TrendItem,
     WebsiteAudit,
     WorkflowRun,
@@ -77,6 +91,14 @@ class SQLiteStore:
                 "model_providers",
                 "model_route_decisions",
                 "divisions",
+                "agent_feedback",
+                "mission_feedback",
+                "lead_feedback",
+                "recommendation_feedback",
+                "route_feedback",
+                "learning_insights",
+                "scoring_adjustments",
+                "agent_performance_summaries",
             ]:
                 connection.execute(
                     f"""
@@ -401,6 +423,80 @@ class SQLiteStore:
 
     def list_model_route_decisions(self) -> List[ModelRouteDecision]:
         return [ModelRouteDecision(**json.loads(row["payload"])) for row in self._list_rows("model_route_decisions")]
+
+    def create_agent_feedback(self, payload: AgentFeedbackCreate) -> AgentFeedback:
+        feedback = AgentFeedback(**payload.model_dump(), id=new_id(), createdAt=now_iso())
+        self._insert_payload("agent_feedback", feedback.id, feedback.model_dump(), feedback.createdAt, replace=True)
+        return feedback
+
+    def list_agent_feedback(self) -> List[AgentFeedback]:
+        return [AgentFeedback(**json.loads(row["payload"])) for row in self._list_rows("agent_feedback")]
+
+    def create_mission_feedback(self, payload: MissionFeedbackCreate) -> MissionFeedback:
+        feedback = MissionFeedback(**payload.model_dump(), id=new_id(), createdAt=now_iso())
+        self._insert_payload("mission_feedback", feedback.id, feedback.model_dump(), feedback.createdAt, replace=True)
+        return feedback
+
+    def list_mission_feedback(self) -> List[MissionFeedback]:
+        return [MissionFeedback(**json.loads(row["payload"])) for row in self._list_rows("mission_feedback")]
+
+    def create_lead_feedback(self, payload: LeadFeedbackCreate) -> LeadFeedback:
+        feedback = LeadFeedback(**payload.model_dump(), id=new_id(), createdAt=now_iso())
+        self._insert_payload("lead_feedback", feedback.id, feedback.model_dump(), feedback.createdAt, replace=True)
+        return feedback
+
+    def list_lead_feedback(self) -> List[LeadFeedback]:
+        return [LeadFeedback(**json.loads(row["payload"])) for row in self._list_rows("lead_feedback")]
+
+    def create_recommendation_feedback(self, payload: RecommendationFeedbackCreate) -> RecommendationFeedback:
+        feedback = RecommendationFeedback(**payload.model_dump(), id=new_id(), createdAt=now_iso())
+        self._insert_payload("recommendation_feedback", feedback.id, feedback.model_dump(), feedback.createdAt, replace=True)
+        return feedback
+
+    def list_recommendation_feedback(self) -> List[RecommendationFeedback]:
+        return [RecommendationFeedback(**json.loads(row["payload"])) for row in self._list_rows("recommendation_feedback")]
+
+    def create_route_feedback(self, payload: RouteFeedbackCreate) -> RouteFeedback:
+        feedback = RouteFeedback(**payload.model_dump(), id=new_id(), createdAt=now_iso())
+        self._insert_payload("route_feedback", feedback.id, feedback.model_dump(), feedback.createdAt, replace=True)
+        return feedback
+
+    def list_route_feedback(self) -> List[RouteFeedback]:
+        return [RouteFeedback(**json.loads(row["payload"])) for row in self._list_rows("route_feedback")]
+
+    def save_learning_insight(self, insight: LearningInsight) -> LearningInsight:
+        self._insert_payload("learning_insights", insight.id, insight.model_dump(), insight.createdAt, replace=True)
+        return insight
+
+    def list_learning_insights(self) -> List[LearningInsight]:
+        return [LearningInsight(**json.loads(row["payload"])) for row in self._list_rows("learning_insights")]
+
+    def save_scoring_adjustment(self, adjustment: ScoringAdjustment) -> ScoringAdjustment:
+        self._insert_payload("scoring_adjustments", adjustment.id, adjustment.model_dump(), adjustment.createdAt, replace=True)
+        return adjustment
+
+    def list_scoring_adjustments(self) -> List[ScoringAdjustment]:
+        return [ScoringAdjustment(**json.loads(row["payload"])) for row in self._list_rows("scoring_adjustments")]
+
+    def get_scoring_adjustment(self, adjustment_id: str) -> ScoringAdjustment | None:
+        row = self._get_row("scoring_adjustments", adjustment_id)
+        return ScoringAdjustment(**json.loads(row["payload"])) if row else None
+
+    def update_scoring_adjustment(self, adjustment_id: str, patch: ScoringAdjustmentPatch) -> ScoringAdjustment | None:
+        current = self.get_scoring_adjustment(adjustment_id)
+        if current is None:
+            return None
+        data = current.model_dump()
+        data.update(patch.model_dump(exclude_none=True))
+        data["updatedAt"] = now_iso()
+        return self.save_scoring_adjustment(ScoringAdjustment(**data))
+
+    def save_agent_performance_summary(self, summary: AgentPerformanceSummary) -> AgentPerformanceSummary:
+        self._insert_payload("agent_performance_summaries", summary.id, summary.model_dump(), summary.updatedAt, replace=True)
+        return summary
+
+    def list_agent_performance_summaries(self) -> List[AgentPerformanceSummary]:
+        return [AgentPerformanceSummary(**json.loads(row["payload"])) for row in self._list_rows("agent_performance_summaries")]
 
     def _list_rows(self, table: str) -> List[sqlite3.Row]:
         with self._connect() as connection:

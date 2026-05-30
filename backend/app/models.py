@@ -69,6 +69,12 @@ CostSensitivity = Literal["low", "medium", "high"]
 ModelProviderType = Literal["local", "cloud", "coding_agent", "workflow_engine"]
 ProviderStatus = Literal["connected", "disconnected", "not_configured"]
 DivisionStatus = Literal["active", "idle", "needs_setup", "disabled"]
+AgentFeedbackRating = Literal["excellent", "useful", "not_useful", "wrong", "risky", "low_quality"]
+MissionFeedbackRating = Literal["excellent", "useful", "not_useful", "failed", "too_manual", "too_risky"]
+LeadFeedbackType = Literal["good_lead", "bad_lead", "contact_later", "high_potential", "low_budget", "bad_fit", "wrong_category", "duplicate", "too_risky", "not_enough_info"]
+RecommendationDecision = Literal["accepted", "rejected", "modified", "ignored"]
+RouteFeedbackRating = Literal["good_route", "bad_route", "too_expensive", "too_weak", "too_slow", "failed"]
+LearningSourceType = Literal["feedback", "lead_outcomes", "mission_results", "agent_performance", "route_performance", "scoring_pattern", "boss_agent_review"]
 
 
 class Agent(BaseModel):
@@ -564,4 +570,124 @@ class Division(BaseModel):
     completedMissionCount: int = 0
     requiresSetup: bool = False
     createdAt: str
+    updatedAt: str
+
+
+class AgentFeedbackCreate(BaseModel):
+    agentName: str
+    division: str
+    missionPlanId: Optional[str] = None
+    missionStepId: Optional[str] = None
+    relatedLeadId: Optional[str] = None
+    relatedRouteDecisionId: Optional[str] = None
+    rating: AgentFeedbackRating
+    feedbackText: Optional[str] = None
+
+
+class AgentFeedback(AgentFeedbackCreate):
+    id: str
+    createdAt: str
+
+
+class MissionFeedbackCreate(BaseModel):
+    missionPlanId: str
+    rating: MissionFeedbackRating
+    feedbackText: Optional[str] = None
+
+
+class MissionFeedback(MissionFeedbackCreate):
+    id: str
+    createdAt: str
+
+
+class LeadFeedbackCreate(BaseModel):
+    leadId: str
+    feedbackType: LeadFeedbackType
+    notes: Optional[str] = None
+
+
+class LeadFeedback(LeadFeedbackCreate):
+    id: str
+    createdAt: str
+
+
+class RecommendationFeedbackCreate(BaseModel):
+    recommendationText: str
+    userDecision: RecommendationDecision
+    relatedLeadId: Optional[str] = None
+    relatedMissionPlanId: Optional[str] = None
+    relatedOpportunityId: Optional[str] = None
+    reason: Optional[str] = None
+
+
+class RecommendationFeedback(RecommendationFeedbackCreate):
+    id: str
+    createdAt: str
+
+
+class RouteFeedbackCreate(BaseModel):
+    routeDecisionId: str
+    agentName: str
+    selectedProvider: str
+    selectedModel: str
+    taskType: str
+    rating: RouteFeedbackRating
+    notes: Optional[str] = None
+
+
+class RouteFeedback(RouteFeedbackCreate):
+    id: str
+    createdAt: str
+
+
+class LearningInsight(BaseModel):
+    id: str
+    title: str
+    insight: str
+    relatedDivision: Optional[str] = None
+    relatedAgent: Optional[str] = None
+    relatedCity: Optional[str] = None
+    relatedCategory: Optional[str] = None
+    sourceType: LearningSourceType
+    confidence: int = Field(ge=1, le=100)
+    impactScore: int = Field(ge=1, le=100)
+    recommendedAction: str
+    createdAt: str
+
+
+class ScoringAdjustmentPatch(BaseModel):
+    active: Optional[bool] = None
+    adjustmentValue: Optional[int] = None
+    reason: Optional[str] = None
+    confidence: Optional[int] = Field(default=None, ge=1, le=100)
+
+
+class ScoringAdjustment(BaseModel):
+    id: str
+    division: Optional[str] = None
+    city: Optional[str] = None
+    category: Optional[str] = None
+    agentName: Optional[str] = None
+    factorName: str
+    adjustmentValue: int
+    reason: str
+    confidence: int = Field(ge=1, le=100)
+    active: bool = True
+    createdAt: str
+    updatedAt: str
+
+
+class AgentPerformanceSummary(BaseModel):
+    id: str
+    agentName: str
+    division: str
+    totalTasks: int
+    successfulTasks: int
+    failedTasks: int
+    usefulFeedbackCount: int
+    negativeFeedbackCount: int
+    averageQualityScore: int = Field(ge=1, le=100)
+    commonIssues: List[str]
+    strengths: List[str]
+    recommendedChanges: List[str]
     updatedAt: str

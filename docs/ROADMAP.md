@@ -80,36 +80,38 @@
 
 ## v0.6 - Feedback + Learning Loop
 
-- Use user approvals, rejections, lead outcomes, and completed workflows to adjust future scoring weights.
-- Expand Learning Memory Engine summaries into practical targeting rules.
-- Add agent performance records and review surfaces.
+- Current milestone.
+- Add structured feedback for mission plans, mission steps, leads, Boss Agent recommendations, and model route decisions.
+- Generate concrete LearningInsight records from feedback, lead outcomes, mission results, agent performance, route performance, scoring patterns, and Boss Agent review.
+- Recalculate explainable ScoringAdjustment records and apply them to opportunity scoring.
+- Recalculate AgentPerformanceSummary records for sub-agent quality review.
+- Let Alfonzo, the orchestrator, Model Router, and scoring engine use feedback without making paid/cloud model calls.
+- Add the frontend Learning Center with insight, scoring, performance, route feedback, and recent feedback surfaces.
 
 ## v0.7 - SQLite Persistence + Migrations
 
 - Replace ad hoc SQLite table creation with explicit migrations.
 - Add versioned schema upgrades and seed data migrations.
 
-## v0.8 - Real Website/Social Audit Improvements
-
-- Add rate-limited website crawling.
-- Add public social audit integrations without private/login scraping.
-- Add real Google Business/search provider integration after review.
-
-## v0.9 - E-Commerce Division Foundation
+## v0.8 - E-Commerce Division Foundation
 
 - Add product research, listing drafts, pricing drafts, compliance checks, and marketplace guardrails.
 
-## v1.0 - Content Creation Division Foundation
+## v0.9 - Content Creation Division Foundation
 
 - Add content strategy, draft workflows, repurposing, and publishing approval gates.
+
+## v1.0 - Scheduler for Recurring Autonomous Operations
+
+- Add recurring autonomous scans and review queues.
 
 ## v1.1 - Mail Draft Integration
 
 - Add Gmail/mail draft creation and reply classification. Sending remains approval-gated.
 
-## v1.2 - Scheduler
+## v1.2 - Real Integrations in Draft/Sandbox Mode
 
-- Add recurring autonomous scans and review queues.
+- Add real website/social audit improvements, Google Business/search provider integration, store draft providers, and sandbox-only workflow providers after review.
 
 ## v1.3 - Agent Hubs / Gamification
 

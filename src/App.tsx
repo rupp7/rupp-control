@@ -7,6 +7,7 @@ import { DashboardGrid } from "./components/layout/DashboardGrid";
 import { TopStatusBar } from "./components/layout/TopStatusBar";
 import { ActivityLog } from "./components/logs/ActivityLog";
 import { MemoryPanel } from "./components/memory/MemoryPanel";
+import { LearningCenterPanel } from "./components/learning/LearningCenterPanel";
 import { MissionCreator } from "./components/missions/MissionCreator";
 import { MissionQueue } from "./components/missions/MissionQueue";
 import { OperatorConsole } from "./components/operator/OperatorConsole";
@@ -37,6 +38,17 @@ import {
   fetchModelProviders,
   fetchModelRouteDecisions,
   fetchOrchestratorRuns,
+  fetchAgentFeedback,
+  fetchAgentPerformance,
+  fetchLeadFeedback,
+  fetchLearningInsights,
+  fetchMissionFeedback,
+  fetchRecommendationFeedback,
+  fetchRouteFeedback,
+  fetchScoringAdjustments,
+  generateLearningInsights,
+  recalculateAgentPerformance,
+  recalculateScoringAdjustments,
   rejectApprovalGate,
   recordLeadOutcome,
   runDigitalPresenceAudit,
@@ -47,16 +59,27 @@ import {
   runWebsiteAudit,
   runOrchestratorPlan,
   summarizeLearningLessons,
+  submitAgentFeedback,
+  submitLeadFeedback,
+  submitMissionFeedback,
+  submitRecommendationFeedback,
+  submitRouteFeedback,
 } from "./services/backendClient";
 import type { ServiceHealth } from "./services";
 import type {
   ActivityLogEntry,
   Agent,
+  AgentFeedback,
+  AgentFeedbackRating,
+  AgentPerformanceSummary,
   AgentStatus,
   ApprovalGate,
   AgentRuntimeProfile,
   BusinessLead,
   Division,
+  LeadFeedback,
+  LeadFeedbackType,
+  LearningInsight,
   LearningMemory,
   MarketOpportunity,
   MemoryNote,
@@ -65,8 +88,15 @@ import type {
   ModelProvider,
   ModelRouteDecision,
   MissionStatus,
+  MissionFeedback,
+  MissionFeedbackRating,
   OperatorAssessment,
   OrchestratorRun,
+  RecommendationDecision,
+  RecommendationFeedback,
+  RouteFeedback,
+  RouteFeedbackRating,
+  ScoringAdjustment,
   TrendItem,
   WebsiteAudit,
 } from "./types/mission";
@@ -147,6 +177,14 @@ function App() {
   const [runtimeProfiles, setRuntimeProfiles] = useState<AgentRuntimeProfile[]>([]);
   const [modelProviders, setModelProviders] = useState<ModelProvider[]>([]);
   const [routeDecisions, setRouteDecisions] = useState<ModelRouteDecision[]>([]);
+  const [agentFeedback, setAgentFeedback] = useState<AgentFeedback[]>([]);
+  const [missionFeedback, setMissionFeedback] = useState<MissionFeedback[]>([]);
+  const [leadFeedback, setLeadFeedback] = useState<LeadFeedback[]>([]);
+  const [recommendationFeedback, setRecommendationFeedback] = useState<RecommendationFeedback[]>([]);
+  const [routeFeedback, setRouteFeedback] = useState<RouteFeedback[]>([]);
+  const [learningInsights, setLearningInsights] = useState<LearningInsight[]>([]);
+  const [scoringAdjustments, setScoringAdjustments] = useState<ScoringAdjustment[]>([]);
+  const [agentPerformance, setAgentPerformance] = useState<AgentPerformanceSummary[]>([]);
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
     loadOperatorAssessments(),
   );
@@ -390,16 +428,45 @@ function App() {
 
   async function refreshRuntimeLayer() {
     try {
-      const [divisionData, profileData, providerData, decisionData] = await Promise.all([
+      const [
+        divisionData,
+        profileData,
+        providerData,
+        decisionData,
+        agentFeedbackData,
+        missionFeedbackData,
+        leadFeedbackData,
+        recommendationFeedbackData,
+        routeFeedbackData,
+        insightsData,
+        adjustmentsData,
+        performanceData,
+      ] = await Promise.all([
         fetchDivisions(),
         fetchAgentRuntimeProfiles(),
         fetchModelProviders(),
         fetchModelRouteDecisions(),
+        fetchAgentFeedback(),
+        fetchMissionFeedback(),
+        fetchLeadFeedback(),
+        fetchRecommendationFeedback(),
+        fetchRouteFeedback(),
+        fetchLearningInsights(),
+        fetchScoringAdjustments(),
+        fetchAgentPerformance(),
       ]);
       setDivisions(divisionData);
       setRuntimeProfiles(profileData);
       setModelProviders(providerData);
       setRouteDecisions(decisionData);
+      setAgentFeedback(agentFeedbackData);
+      setMissionFeedback(missionFeedbackData);
+      setLeadFeedback(leadFeedbackData);
+      setRecommendationFeedback(recommendationFeedbackData);
+      setRouteFeedback(routeFeedbackData);
+      setLearningInsights(insightsData);
+      setScoringAdjustments(adjustmentsData);
+      setAgentPerformance(performanceData);
     } catch {
       // Backend-offline fallback: leave runtime panels empty and keep the rest of the app usable.
     }
@@ -614,6 +681,147 @@ function App() {
     }
   }
 
+  async function submitLeadLearningFeedback(leadId: string, feedbackType: LeadFeedbackType) {
+    try {
+      await submitLeadFeedback({
+        leadId,
+        feedbackType,
+        notes: `User marked lead as ${feedbackType.replace(/_/g, " ")}.`,
+      });
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Lead feedback recorded: ${feedbackType.replace(/_/g, " ")}.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Lead feedback could not be recorded because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function submitMissionLearningFeedback(missionPlanId: string, rating: MissionFeedbackRating) {
+    try {
+      await submitMissionFeedback({
+        missionPlanId,
+        rating,
+        feedbackText: `User rated mission plan as ${rating.replace(/_/g, " ")}.`,
+      });
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Mission feedback recorded: ${rating.replace(/_/g, " ")}.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Mission feedback could not be recorded because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function submitAgentLearningFeedback(
+    step: MissionPlanDetail["steps"][number],
+    rating: AgentFeedbackRating,
+  ) {
+    try {
+      await submitAgentFeedback({
+        agentName: step.assignedAgent,
+        division: step.division,
+        missionPlanId: step.missionPlanId,
+        missionStepId: step.id,
+        rating,
+        feedbackText: `User rated step output as ${rating.replace(/_/g, " ")}.`,
+      });
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Agent feedback recorded for ${step.assignedAgent}: ${rating.replace(/_/g, " ")}.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Agent feedback could not be recorded because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function submitRecommendationLearningFeedback(recommendationText: string, decision: RecommendationDecision) {
+    try {
+      await submitRecommendationFeedback({
+        relatedMissionPlanId: missionPlan?.id,
+        recommendationText,
+        userDecision: decision,
+        reason: `User marked recommendation as ${decision}.`,
+      });
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Boss Agent recommendation feedback recorded: ${decision}.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [
+        createLog("Recommendation feedback could not be recorded because the backend is offline.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
+  async function submitRouteLearningFeedback(decision: ModelRouteDecision, rating: RouteFeedbackRating) {
+    try {
+      await submitRouteFeedback({
+        routeDecisionId: decision.id,
+        agentName: decision.agentName,
+        selectedProvider: decision.selectedProvider,
+        selectedModel: decision.selectedModel,
+        taskType: decision.taskType,
+        rating,
+        notes: `User rated model route as ${rating.replace(/_/g, " ")}.`,
+      });
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Model route feedback recorded for ${decision.agentName}: ${rating.replace(/_/g, " ")}.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Route feedback could not be recorded because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function generateInsights() {
+    try {
+      const insights = await generateLearningInsights();
+      setLearningInsights(insights);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Learning Memory Engine generated ${insights.length} practical insights.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Learning insights could not be generated because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function recalculateScoring() {
+    try {
+      const adjustments = await recalculateScoringAdjustments();
+      setScoringAdjustments(adjustments);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Opportunity scoring adjustments recalculated: ${adjustments.length} active/pending factors.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Scoring adjustments could not be recalculated because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function recalculatePerformance() {
+    try {
+      const summaries = await recalculateAgentPerformance();
+      setAgentPerformance(summaries);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Agent performance summaries recalculated for ${summaries.length} agents.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Agent performance could not be recalculated because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
   async function buildMissionPlan(goal: string) {
     try {
       const plan = await createOrchestratorPlan(goal);
@@ -773,17 +981,22 @@ function App() {
           onRunSafeSteps={runSafeOrchestratorSteps}
           onApproveGate={(gateId) => decideGate(gateId, true)}
           onRejectGate={(gateId) => decideGate(gateId, false)}
+          onMissionFeedback={submitMissionLearningFeedback}
+          onAgentFeedback={submitAgentLearningFeedback}
+          onRecommendationFeedback={submitRecommendationLearningFeedback}
         />
         <RuntimePanels
           divisions={divisions}
           profiles={runtimeProfiles}
           providers={modelProviders}
           routeDecisions={routeDecisions}
+          onRouteFeedback={submitRouteLearningFeedback}
         />
         <BusinessOpportunitiesPanel
           leads={businessLeads}
           websiteAudits={websiteAudits}
           learningMemory={learningMemory}
+          scoringAdjustments={scoringAdjustments}
           onCreateScannerMission={createLocalBusinessScanMission}
           onTriggerBackendScan={triggerBackendBusinessScan}
           onRunFloridaScan={runFloridaScan}
@@ -794,6 +1007,20 @@ function App() {
           onGenerateOffer={(leadId) => runLeadAction(leadId, "offer")}
           onRecordOutcome={recordOutcome}
           onSummarizeLearning={summarizeLearning}
+          onLeadFeedback={submitLeadLearningFeedback}
+        />
+        <LearningCenterPanel
+          insights={learningInsights}
+          scoringAdjustments={scoringAdjustments}
+          performance={agentPerformance}
+          agentFeedback={agentFeedback}
+          missionFeedback={missionFeedback}
+          leadFeedback={leadFeedback}
+          recommendationFeedback={recommendationFeedback}
+          routeFeedback={routeFeedback}
+          onGenerateInsights={generateInsights}
+          onRecalculateScoring={recalculateScoring}
+          onRecalculatePerformance={recalculatePerformance}
         />
         <MarketTrendsPanel
           trends={trendItems}

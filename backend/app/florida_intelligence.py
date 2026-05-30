@@ -448,6 +448,23 @@ def update_scores(store: SQLiteStore, lead_id: str, patch: dict) -> BusinessLead
     data = current.model_dump()
     data.update(patch)
     scored = score_lead(BusinessLead(**data))
+    base_score = scored["opportunityScore"]
+    applied_adjustments = []
+    for adjustment in store.list_scoring_adjustments():
+        if not adjustment.active:
+            continue
+        if adjustment.division and adjustment.division != "Local Business":
+            continue
+        if adjustment.city and adjustment.city != data.get("city"):
+            continue
+        if adjustment.category and adjustment.category != data.get("category"):
+            continue
+        base_score += adjustment.adjustmentValue
+        applied_adjustments.append(f"{adjustment.factorName}: {adjustment.adjustmentValue:+d} ({adjustment.reason})")
+    if applied_adjustments:
+        scored["opportunityScore"] = clamp(base_score)
+        summary = data.get("digitalPresenceSummary") or ""
+        data["digitalPresenceSummary"] = f"{summary} Scoring adjustments applied: {'; '.join(applied_adjustments)}".strip()
     data.update(scored)
     updated = store.update_lead(lead_id, data)
     if updated is None:

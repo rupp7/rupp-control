@@ -21,6 +21,7 @@ The current app is a Tauri + React + TypeScript macOS desktop app. The UI is loc
 - Local backend: `backend/` FastAPI app with SQLite persistence.
 - Autonomous orchestrator: backend mission planning, step assignment, safe-step execution, approval gates, run history, and Boss Agent summaries.
 - Agent Runtime + Model Router: backend divisions, runtime profiles, model provider stubs, route decisions, and no-call deterministic fallbacks.
+- Feedback + Learning Loop: backend feedback records, learning insights, scoring adjustments, agent performance summaries, and route feedback influence.
 - Doctrine docs: `docs/*`.
 
 The local backend agent server is the execution foundation. React must continue to work when it is offline and should not call real external APIs directly.
@@ -76,6 +77,7 @@ There is no dedicated test script yet. When tests are added, keep focused unit t
 - Do not remove existing functionality unless explicitly asked.
 - Preserve local state behavior, mission workflows, approvals, logs, memory, Alfonzo assessments, service health, system status, guardrails, business opportunity scanning, and integration panels.
 - Preserve the distinction between role and persona: user-facing text should show `Alfonzo - Boss Agent` where appropriate. Boss Agent is the role; Alfonzo is the persona.
+- Preserve the feedback and learning loop. Do not remove feedback controls, learning insight generation, scoring adjustments, route feedback, or agent performance summaries.
 - Keep all irreversible, external-facing, reputation-impacting, paid, destructive, legally sensitive, or financially sensitive actions behind approval gates.
 - Do not connect real external APIs unless explicitly requested.
 - The frontend must remain functional if the backend is offline.
@@ -163,6 +165,26 @@ Mission Control is a multi-division operating system. Florida local business int
 Default divisions are Local Business, E-Commerce, Content Creation, Market Intelligence, Builder / Coding, Finance Watcher, Automation, and Memory / Learning, plus Command for Alfonzo and risk review.
 
 Every agent should have a runtime profile that defines its division, preferred provider/model, fallback provider/model, task types, autonomy level, max risk without approval, tool permissions, memory access, cost sensitivity, and enabled state. The Model Router must never silently escalate to paid/cloud providers. If a preferred provider is not connected or configured, route to deterministic local fallback and log the decision.
+
+## Feedback and Learning Loop
+
+v0.6 adds real local improvement mechanics. Future coding agents must keep this practical and auditable.
+
+Feedback surfaces:
+
+- Mission plan feedback: excellent, useful, not useful, failed, too manual, too risky.
+- Mission step / agent feedback: excellent, useful, not useful, wrong, risky, low quality.
+- Lead feedback: good lead, bad lead, contact later, high potential, low budget, bad fit, wrong category, duplicate, too risky, not enough info.
+- Boss Agent recommendation feedback: accepted, rejected, modified, ignored.
+- Model route feedback: good route, bad route, too expensive, too weak, too slow, failed.
+
+Learning outputs:
+
+- `LearningInsight` records must be specific and useful.
+- `ScoringAdjustment` records must explain why a score changed.
+- `AgentPerformanceSummary` records must summarize quality, failures, strengths, common issues, and recommended changes.
+
+Do not claim hidden intelligence. The learning loop uses local records, feedback, outcomes, and deterministic analysis unless a future configured provider is explicitly added behind guardrails.
 
 ## Future Integration Direction
 

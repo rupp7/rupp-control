@@ -10,6 +10,8 @@ The Autonomous Mission Orchestrator lets Alfonzo - Boss Agent create ordered mis
 
 The Agent Runtime Layer and Model Router define divisions, agent runtime profiles, model provider stubs, and route decisions. They do not make real paid/cloud model calls in this phase.
 
+v0.6 adds a Feedback + Learning Loop. The backend stores explicit user feedback on agents, missions, leads, recommendations, and model route decisions. It generates concrete learning insights, recalculates explainable scoring adjustments, and summarizes agent performance without making external model calls.
+
 ## Setup
 
 From the project root:
@@ -58,6 +60,23 @@ curl http://127.0.0.1:8765/health
 - `PATCH /model-providers/{providerId}`
 - `POST /model-router/route`
 - `GET /model-router/decisions`
+- `POST /feedback/agent`
+- `GET /feedback/agent`
+- `POST /feedback/mission`
+- `GET /feedback/mission`
+- `POST /feedback/lead`
+- `GET /feedback/lead`
+- `POST /feedback/recommendation`
+- `GET /feedback/recommendation`
+- `POST /feedback/route`
+- `GET /feedback/route`
+- `GET /learning/insights`
+- `POST /learning/insights/generate`
+- `GET /learning/scoring-adjustments`
+- `POST /learning/scoring-adjustments/recalculate`
+- `PATCH /learning/scoring-adjustments/{adjustmentId}`
+- `GET /learning/agent-performance`
+- `POST /learning/agent-performance/recalculate`
 - `GET /leads`
 - `POST /leads`
 - `GET /leads/{leadId}`
@@ -102,6 +121,7 @@ curl http://127.0.0.1:8765/health
 - `Autonomous Mission Orchestrator`: creates mission plans and runs safe sub-agent steps until completion, failure, or approval gate.
 - `Agent Runtime Layer`: stores divisions and runtime profiles for choosing suitable model/provider strategies per agent.
 - `Model Router`: chooses configured providers or deterministic local fallback and records route decisions.
+- `Feedback + Learning Loop`: stores user feedback, generates specific insights, recalculates scoring adjustments, summarizes agent performance, and lets route feedback influence future provider choices without bypassing cost/provider guardrails.
 
 This phase is research-only and draft-only. Website Audit Agent is limited to one public homepage with a timeout. Social Media Audit Agent stores public-status data only; no live social scraping is active yet.
 
@@ -118,3 +138,4 @@ The backend uses SQLite at `backend/mission_control_backend.sqlite3`. The storag
 - Local business workflows produce placeholder or manually entered leads unless a future live-researched source is explicitly added.
 - Orchestrator runs stop at approval gates before outreach, paid APIs, purchases, external posting, trades, file deletion, or production changes.
 - Model providers remain stubs unless explicitly configured. The router must not silently escalate to paid/cloud model use.
+- Learning insights and scoring adjustments may influence ranking and routing, but they do not authorize external action. Approval gates still control contact, publishing, paid APIs, purchases, trades, deletion, and production changes.

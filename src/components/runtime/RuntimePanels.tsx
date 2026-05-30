@@ -1,14 +1,15 @@
 import { Cpu, GitBranch, Router, ShieldCheck } from "lucide-react";
-import type { AgentRuntimeProfile, Division, ModelProvider, ModelRouteDecision } from "../../types/mission";
+import type { AgentRuntimeProfile, Division, ModelProvider, ModelRouteDecision, RouteFeedbackRating } from "../../types/mission";
 
 interface RuntimePanelsProps {
   divisions: Division[];
   profiles: AgentRuntimeProfile[];
   providers: ModelProvider[];
   routeDecisions: ModelRouteDecision[];
+  onRouteFeedback: (decision: ModelRouteDecision, rating: RouteFeedbackRating) => void;
 }
 
-export function RuntimePanels({ divisions, profiles, providers, routeDecisions }: RuntimePanelsProps) {
+export function RuntimePanels({ divisions, profiles, providers, routeDecisions, onRouteFeedback }: RuntimePanelsProps) {
   return (
     <section className="panel runtime-panel">
       <div className="section-heading runtime-heading">
@@ -93,6 +94,18 @@ export function RuntimePanels({ divisions, profiles, providers, routeDecisions }
                 <span>Fallback: {decision.fallbackUsed ? "yes" : "no"}</span>
                 <span>Cost: {decision.estimatedCostLevel}</span>
                 <span>Risk: {decision.riskLevel}</span>
+              </div>
+              <div className="feedback-row">
+                {[
+                  ["good_route", "Good"],
+                  ["bad_route", "Bad"],
+                  ["too_expensive", "Expensive"],
+                  ["too_weak", "Weak"],
+                  ["too_slow", "Slow"],
+                  ["failed", "Failed"],
+                ].map(([value, label]) => (
+                  <button key={value} onClick={() => onRouteFeedback(decision, value as RouteFeedbackRating)} type="button">{label}</button>
+                ))}
               </div>
             </article>
           ))}

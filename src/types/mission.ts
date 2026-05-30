@@ -405,3 +405,107 @@ export interface ModelRouteDecision {
   riskLevel: RiskLevel;
   createdAt: string;
 }
+
+export type AgentFeedbackRating = "excellent" | "useful" | "not_useful" | "wrong" | "risky" | "low_quality";
+export type MissionFeedbackRating = "excellent" | "useful" | "not_useful" | "failed" | "too_manual" | "too_risky";
+export type LeadFeedbackType = "good_lead" | "bad_lead" | "contact_later" | "high_potential" | "low_budget" | "bad_fit" | "wrong_category" | "duplicate" | "too_risky" | "not_enough_info";
+export type RecommendationDecision = "accepted" | "rejected" | "modified" | "ignored";
+export type RouteFeedbackRating = "good_route" | "bad_route" | "too_expensive" | "too_weak" | "too_slow" | "failed";
+
+export interface AgentFeedback {
+  id: string;
+  agentName: string;
+  division: string;
+  missionPlanId?: string;
+  missionStepId?: string;
+  relatedLeadId?: string;
+  relatedRouteDecisionId?: string;
+  rating: AgentFeedbackRating;
+  feedbackText?: string;
+  createdAt: string;
+}
+
+export interface MissionFeedback {
+  id: string;
+  missionPlanId: string;
+  rating: MissionFeedbackRating;
+  feedbackText?: string;
+  createdAt: string;
+}
+
+export interface LeadFeedback {
+  id: string;
+  leadId: string;
+  feedbackType: LeadFeedbackType;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface RecommendationFeedback {
+  id: string;
+  recommendationText: string;
+  userDecision: RecommendationDecision;
+  relatedLeadId?: string;
+  relatedMissionPlanId?: string;
+  relatedOpportunityId?: string;
+  reason?: string;
+  createdAt: string;
+}
+
+export interface RouteFeedback {
+  id: string;
+  routeDecisionId: string;
+  agentName: string;
+  selectedProvider: string;
+  selectedModel: string;
+  taskType: string;
+  rating: RouteFeedbackRating;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface LearningInsight {
+  id: string;
+  title: string;
+  insight: string;
+  relatedDivision?: string;
+  relatedAgent?: string;
+  relatedCity?: string;
+  relatedCategory?: string;
+  sourceType: "feedback" | "lead_outcomes" | "mission_results" | "agent_performance" | "route_performance" | "scoring_pattern" | "boss_agent_review";
+  confidence: number;
+  impactScore: number;
+  recommendedAction: string;
+  createdAt: string;
+}
+
+export interface ScoringAdjustment {
+  id: string;
+  division?: string;
+  city?: string;
+  category?: string;
+  agentName?: string;
+  factorName: string;
+  adjustmentValue: number;
+  reason: string;
+  confidence: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgentPerformanceSummary {
+  id: string;
+  agentName: string;
+  division: string;
+  totalTasks: number;
+  successfulTasks: number;
+  failedTasks: number;
+  usefulFeedbackCount: number;
+  negativeFeedbackCount: number;
+  averageQualityScore: number;
+  commonIssues: string[];
+  strengths: string[];
+  recommendedChanges: string[];
+  updatedAt: string;
+}

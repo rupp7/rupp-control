@@ -11,6 +11,8 @@ from .models import (
 from .storage import SQLiteStore
 from .utils import new_id, now_iso
 
+NEGATIVE_ROUTE_RATINGS = {"bad_route", "too_expensive", "too_weak", "too_slow", "failed"}
+
 
 def ensure_runtime_defaults(store: SQLiteStore) -> None:
     if not store.list_divisions():
@@ -82,6 +84,18 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
         selected_model = profile.preferredModel
         provider = providers.get(selected_provider)
         reason = f"Preferred runtime for {profile.agentName} in {profile.division}."
+        route_feedback = [
+            feedback for feedback in store.list_route_feedback()
+            if feedback.agentName == request.agentName
+            and feedback.taskType == request.taskType
+            and feedback.selectedProvider == selected_provider
+            and feedback.rating in NEGATIVE_ROUTE_RATINGS
+        ]
+        if route_feedback:
+            fallback_used = True
+            selected_provider = profile.fallbackModelProvider
+            selected_model = profile.fallbackModel
+            reason = "Past route feedback was negative for this provider/task; using fallback unless a stronger provider is explicitly configured."
         if provider is None or provider.status != "connected":
             fallback_used = True
             selected_provider = profile.fallbackModelProvider

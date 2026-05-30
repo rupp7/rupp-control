@@ -1,6 +1,6 @@
 import { BrainCircuit, Check, PauseCircle, Play, ShieldAlert, Workflow } from "lucide-react";
 import { useState } from "react";
-import type { ApprovalGate, MissionPlanDetail, OrchestratorRun } from "../../types/mission";
+import type { AgentFeedbackRating, ApprovalGate, MissionFeedbackRating, MissionPlanDetail, OrchestratorRun, RecommendationDecision } from "../../types/mission";
 import { formatDateTime } from "../../utils/time";
 
 interface AutonomousOperationsPanelProps {
@@ -11,6 +11,9 @@ interface AutonomousOperationsPanelProps {
   onRunSafeSteps: () => void;
   onApproveGate: (gateId: string) => void;
   onRejectGate: (gateId: string) => void;
+  onMissionFeedback: (missionPlanId: string, rating: MissionFeedbackRating) => void;
+  onAgentFeedback: (step: MissionPlanDetail["steps"][number], rating: AgentFeedbackRating) => void;
+  onRecommendationFeedback: (text: string, decision: RecommendationDecision) => void;
 }
 
 const defaultGoal = "Find Florida businesses that could use web services or social media marketing.";
@@ -23,6 +26,9 @@ export function AutonomousOperationsPanel({
   onRunSafeSteps,
   onApproveGate,
   onRejectGate,
+  onMissionFeedback,
+  onAgentFeedback,
+  onRecommendationFeedback,
 }: AutonomousOperationsPanelProps) {
   const [goal, setGoal] = useState(defaultGoal);
   const latestRun = orchestratorRuns[0];
@@ -68,6 +74,28 @@ export function AutonomousOperationsPanel({
               Created by {missionPlan.createdBy}. Safe research, scoring, drafting, ranking, and logging may run automatically.
               External actions pause for approval.
             </p>
+            <div className="feedback-row">
+              {[
+                ["excellent", "Excellent"],
+                ["useful", "Useful"],
+                ["not_useful", "Not Useful"],
+                ["failed", "Failed"],
+                ["too_manual", "Too Manual"],
+                ["too_risky", "Too Risky"],
+              ].map(([value, label]) => (
+                <button key={value} onClick={() => onMissionFeedback(missionPlan.id, value as MissionFeedbackRating)} type="button">{label}</button>
+              ))}
+            </div>
+            <div className="feedback-row">
+              {[
+                ["accepted", "Accept"],
+                ["rejected", "Reject"],
+                ["modified", "Modify"],
+                ["ignored", "Ignore"],
+              ].map(([value, label]) => (
+                <button key={value} onClick={() => onRecommendationFeedback(`${missionPlan.title}: ${latestRun?.summary ?? missionPlan.originalGoal}`, value as RecommendationDecision)} type="button">{label} Recommendation</button>
+              ))}
+            </div>
           </div>
 
           <div className="step-list">
@@ -87,6 +115,18 @@ export function AutonomousOperationsPanel({
                   <span>Dependencies: {step.dependsOnStepIds.length}</span>
                 </div>
                 {step.routeReason && <p>{step.routeReason}</p>}
+                <div className="feedback-row">
+                  {[
+                    ["excellent", "Excellent"],
+                    ["useful", "Useful"],
+                    ["not_useful", "Not Useful"],
+                    ["wrong", "Wrong"],
+                    ["risky", "Risky"],
+                    ["low_quality", "Low Quality"],
+                  ].map(([value, label]) => (
+                    <button key={value} onClick={() => onAgentFeedback(step, value as AgentFeedbackRating)} type="button">{label}</button>
+                  ))}
+                </div>
               </article>
             ))}
           </div>

@@ -1,6 +1,6 @@
 import { Archive, FileSearch, MailPlus, Radar, SearchCheck, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { BusinessLead, LearningMemory, WebsiteAudit } from "../../types/mission";
+import type { BusinessLead, LeadFeedbackType, LearningMemory, ScoringAdjustment, WebsiteAudit } from "../../types/mission";
 import { formatDateTime } from "../../utils/time";
 
 type FloridaCityFilter = "all" | "Jacksonville" | "Tallahassee" | "Orlando" | "Tampa";
@@ -17,6 +17,7 @@ interface BusinessOpportunitiesPanelProps {
   leads: BusinessLead[];
   websiteAudits: WebsiteAudit[];
   learningMemory: LearningMemory[];
+  scoringAdjustments: ScoringAdjustment[];
   onCreateScannerMission: () => void;
   onTriggerBackendScan: () => void;
   onRunFloridaScan: (city: FloridaCityFilter) => void;
@@ -27,12 +28,14 @@ interface BusinessOpportunitiesPanelProps {
   onGenerateOffer: (leadId: string) => void;
   onRecordOutcome: (leadId: string, outcomeType: "approved" | "rejected" | "archived") => void;
   onSummarizeLearning: () => void;
+  onLeadFeedback: (leadId: string, feedbackType: LeadFeedbackType) => void;
 }
 
 export function BusinessOpportunitiesPanel({
   leads,
   websiteAudits,
   learningMemory,
+  scoringAdjustments,
   onCreateScannerMission,
   onTriggerBackendScan,
   onRunFloridaScan,
@@ -43,6 +46,7 @@ export function BusinessOpportunitiesPanel({
   onGenerateOffer,
   onRecordOutcome,
   onSummarizeLearning,
+  onLeadFeedback,
 }: BusinessOpportunitiesPanelProps) {
   const [cityFilter, setCityFilter] = useState<FloridaCityFilter>("all");
   const [leadFilter, setLeadFilter] = useState<LeadFilter>("all");
@@ -70,6 +74,15 @@ export function BusinessOpportunitiesPanel({
     if (source === "sample" || source === "placeholder") return "placeholder";
     if (source === "live_researched") return "live researched";
     return source.replace("_", " ");
+  }
+
+  function matchingAdjustments(lead: BusinessLead): ScoringAdjustment[] {
+    return scoringAdjustments.filter((adjustment) =>
+      adjustment.active &&
+      (!adjustment.city || adjustment.city === lead.city) &&
+      (!adjustment.category || adjustment.category === lead.category) &&
+      (!adjustment.division || adjustment.division === "Local Business")
+    );
   }
 
   return (
@@ -147,6 +160,8 @@ export function BusinessOpportunitiesPanel({
                 <span className="lead-score">{lead.opportunityScore ?? 0}</span>
               </div>
               <div className="lead-meta-grid">
+                <span>Base: local scoring</span>
+                <span>Adjustment: {matchingAdjustments(lead).reduce((total, adjustment) => total + adjustment.adjustmentValue, 0)}</span>
                 <span>Website: {lead.websiteStatus ?? "unknown"}</span>
                 <span>Social: {lead.socialPresenceStatus ?? "unknown"}</span>
                 <span>Confidence: {lead.confidenceScore ?? "unknown"}</span>
@@ -168,6 +183,12 @@ export function BusinessOpportunitiesPanel({
                 <span className="eyebrow">Next recommended action</span>
                 <p>{lead.outreachDraft ? "Review draft and require approval before contact." : "Audit, generate offer, then draft outreach."}</p>
               </div>
+              {matchingAdjustments(lead).length > 0 && (
+                <div className="lead-section">
+                  <span className="eyebrow">Score influence</span>
+                  <p>{matchingAdjustments(lead).map((adjustment) => `${adjustment.factorName} ${adjustment.adjustmentValue > 0 ? "+" : ""}${adjustment.adjustmentValue}: ${adjustment.reason}`).join("; ")}</p>
+                </div>
+              )}
               <div className="lead-action-grid">
                 <button onClick={() => onDigitalPresenceAudit(lead.id)} type="button"><SearchCheck size={14} />Presence</button>
                 <button disabled={!lead.websiteUrl} onClick={() => onWebsiteAudit(lead.id)} type="button"><FileSearch size={14} />Website</button>
@@ -177,6 +198,22 @@ export function BusinessOpportunitiesPanel({
                 <button onClick={() => onRecordOutcome(lead.id, "approved")} type="button">Approve</button>
                 <button onClick={() => onRecordOutcome(lead.id, "rejected")} type="button">Reject</button>
                 <button onClick={() => onRecordOutcome(lead.id, "archived")} type="button"><Archive size={14} />Archive</button>
+              </div>
+              <div className="feedback-row">
+                {[
+                  ["good_lead", "Good Lead"],
+                  ["bad_lead", "Bad Lead"],
+                  ["contact_later", "Contact Later"],
+                  ["high_potential", "High Potential"],
+                  ["low_budget", "Low Budget"],
+                  ["bad_fit", "Bad Fit"],
+                  ["wrong_category", "Wrong Category"],
+                  ["duplicate", "Duplicate"],
+                  ["too_risky", "Too Risky"],
+                  ["not_enough_info", "Not Enough Info"],
+                ].map(([value, label]) => (
+                  <button key={value} onClick={() => onLeadFeedback(lead.id, value as LeadFeedbackType)} type="button">{label}</button>
+                ))}
               </div>
               <span className="meta-line">Updated: {formatDateTime(lead.updatedAt)}</span>
             </article>

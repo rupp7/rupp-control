@@ -10,6 +10,7 @@ from .local_business_scout import run_local_business_scout
 from .market_trends import create_missions_from_opportunities, run_market_trends_research
 from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
 from .runtime import ensure_runtime_defaults, route_model
+from .learning import generate_learning_insights, recalculate_agent_performance, recalculate_scoring_adjustments
 from .florida_intelligence import (
     audit_website,
     audit_website_for_lead,
@@ -46,11 +47,25 @@ from .models import (
     AgentRuntimeProfile,
     AgentRuntimeProfileCreate,
     AgentRuntimeProfilePatch,
+    AgentFeedback,
+    AgentFeedbackCreate,
+    AgentPerformanceSummary,
     Division,
+    LeadFeedback,
+    LeadFeedbackCreate,
+    LearningInsight,
     ModelProvider,
     ModelProviderPatch,
     ModelRouteDecision,
     ModelRouteRequest,
+    MissionFeedback,
+    MissionFeedbackCreate,
+    RecommendationFeedback,
+    RecommendationFeedbackCreate,
+    RouteFeedback,
+    RouteFeedbackCreate,
+    ScoringAdjustment,
+    ScoringAdjustmentPatch,
     WebsiteAudit,
     WebsiteAuditCreate,
     TrendItem,
@@ -208,6 +223,94 @@ def model_router_route(payload: ModelRouteRequest):
 @app.get("/model-router/decisions", response_model=list[ModelRouteDecision])
 def model_router_decisions():
     return store.list_model_route_decisions()
+
+
+@app.post("/feedback/agent", response_model=AgentFeedback)
+def create_agent_feedback(payload: AgentFeedbackCreate):
+    return store.create_agent_feedback(payload)
+
+
+@app.get("/feedback/agent", response_model=list[AgentFeedback])
+def list_agent_feedback():
+    return store.list_agent_feedback()
+
+
+@app.post("/feedback/mission", response_model=MissionFeedback)
+def create_mission_feedback(payload: MissionFeedbackCreate):
+    return store.create_mission_feedback(payload)
+
+
+@app.get("/feedback/mission", response_model=list[MissionFeedback])
+def list_mission_feedback():
+    return store.list_mission_feedback()
+
+
+@app.post("/feedback/lead", response_model=LeadFeedback)
+def create_lead_feedback(payload: LeadFeedbackCreate):
+    return store.create_lead_feedback(payload)
+
+
+@app.get("/feedback/lead", response_model=list[LeadFeedback])
+def list_lead_feedback():
+    return store.list_lead_feedback()
+
+
+@app.post("/feedback/recommendation", response_model=RecommendationFeedback)
+def create_recommendation_feedback(payload: RecommendationFeedbackCreate):
+    return store.create_recommendation_feedback(payload)
+
+
+@app.get("/feedback/recommendation", response_model=list[RecommendationFeedback])
+def list_recommendation_feedback():
+    return store.list_recommendation_feedback()
+
+
+@app.post("/feedback/route", response_model=RouteFeedback)
+def create_route_feedback(payload: RouteFeedbackCreate):
+    return store.create_route_feedback(payload)
+
+
+@app.get("/feedback/route", response_model=list[RouteFeedback])
+def list_route_feedback():
+    return store.list_route_feedback()
+
+
+@app.get("/learning/insights", response_model=list[LearningInsight])
+def list_learning_insights():
+    return store.list_learning_insights()
+
+
+@app.post("/learning/insights/generate", response_model=list[LearningInsight])
+def learning_insights_generate():
+    return generate_learning_insights(store)
+
+
+@app.get("/learning/scoring-adjustments", response_model=list[ScoringAdjustment])
+def list_scoring_adjustments():
+    return store.list_scoring_adjustments()
+
+
+@app.post("/learning/scoring-adjustments/recalculate", response_model=list[ScoringAdjustment])
+def scoring_adjustments_recalculate():
+    return recalculate_scoring_adjustments(store)
+
+
+@app.patch("/learning/scoring-adjustments/{adjustment_id}", response_model=ScoringAdjustment)
+def patch_scoring_adjustment(adjustment_id: str, payload: ScoringAdjustmentPatch):
+    adjustment = store.update_scoring_adjustment(adjustment_id, payload)
+    if adjustment is None:
+        raise HTTPException(status_code=404, detail="Scoring adjustment not found")
+    return adjustment
+
+
+@app.get("/learning/agent-performance", response_model=list[AgentPerformanceSummary])
+def list_agent_performance():
+    return store.list_agent_performance_summaries()
+
+
+@app.post("/learning/agent-performance/recalculate", response_model=list[AgentPerformanceSummary])
+def agent_performance_recalculate():
+    return recalculate_agent_performance(store)
 
 
 @app.get("/leads", response_model=list[BusinessLead])

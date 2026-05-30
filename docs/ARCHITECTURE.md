@@ -76,6 +76,8 @@ The Agent Runtime Layer stores `Division`, `AgentRuntimeProfile`, `ModelProvider
 
 The Model Router accepts agent name, task type, risk level, cost sensitivity, and required capabilities. It returns a selected provider/model and records why. In this phase it only routes to stubs and deterministic fallback. It does not make real paid model calls.
 
+The router may consider route feedback and agent performance summaries when selecting future routes. Negative feedback can lower the priority of a provider/model for a specific agent and task type, but the router still cannot silently escalate to paid/cloud providers unless they are configured and allowed.
+
 Runtime endpoints:
 
 - `GET /divisions`.
@@ -86,6 +88,37 @@ Runtime endpoints:
 - `PATCH /model-providers/{providerId}`.
 - `POST /model-router/route`.
 - `GET /model-router/decisions`.
+
+### Feedback and Learning Loop
+
+v0.6 adds a practical feedback loop across the operating system. It is not a vague "AI is learning" claim. The backend stores explicit feedback and turns it into concrete operational records.
+
+Feedback records:
+
+- `AgentFeedback`: quality feedback on a sub-agent or mission step.
+- `MissionFeedback`: overall plan/run feedback.
+- `LeadFeedback`: lead quality and fit feedback.
+- `RecommendationFeedback`: user decisions on Boss Agent recommendations.
+- `RouteFeedback`: model/provider routing quality feedback.
+
+Learning records:
+
+- `LearningInsight`: specific observations such as repeated strong cities, rejected categories, agent weaknesses, or route problems.
+- `ScoringAdjustment`: explainable score boosts or reductions by division, city, category, or agent pattern.
+- `AgentPerformanceSummary`: task counts, failures, useful feedback, negative feedback, strengths, issues, and recommended changes.
+
+Learning endpoints:
+
+- `POST /feedback/agent`, `GET /feedback/agent`.
+- `POST /feedback/mission`, `GET /feedback/mission`.
+- `POST /feedback/lead`, `GET /feedback/lead`.
+- `POST /feedback/recommendation`, `GET /feedback/recommendation`.
+- `POST /feedback/route`, `GET /feedback/route`.
+- `GET /learning/insights`, `POST /learning/insights/generate`.
+- `GET /learning/scoring-adjustments`, `POST /learning/scoring-adjustments/recalculate`, `PATCH /learning/scoring-adjustments/{adjustmentId}`.
+- `GET /learning/agent-performance`, `POST /learning/agent-performance/recalculate`.
+
+The Opportunity Scoring Engine applies active scoring adjustments with a visible reason. Alfonzo should check learning insights before recommending top actions, deprioritize patterns the user repeatedly rejects, and prefer patterns the user marks useful or high-potential. The frontend Learning Center shows insights, scoring adjustments, agent performance, route feedback, and recent feedback.
 
 ### Sub-Agents
 
