@@ -7,6 +7,7 @@ import type {
   AgentPerformanceSummary,
   BusinessLead,
   BackupResponse,
+  CommandCenterResponse,
   DatabaseStatus,
   DigitalPresenceAudit,
   Division,
@@ -39,6 +40,10 @@ import type {
   RouteFeedbackRating,
   ScoringAdjustment,
   SystemExportResponse,
+  ToolAccessDecision,
+  ToolDefinition,
+  ToolExecutionRecord,
+  ToolPermission,
   TrendItem,
   IntegrityCheckResponse,
   WebsiteAudit,
@@ -90,6 +95,13 @@ export async function assessBossAgentCommand(userCommand: string): Promise<Opera
     method: "POST",
     body: JSON.stringify({ userCommand }),
   }, 70000);
+}
+
+export async function submitCommandCenterCommand(command: string): Promise<CommandCenterResponse> {
+  return request<CommandCenterResponse>("/command-center/submit", {
+    method: "POST",
+    body: JSON.stringify({ command }),
+  }, 90000);
 }
 
 export async function runBackendLocalBusinessScan(): Promise<BackendWorkflowRun> {
@@ -251,6 +263,53 @@ export async function fetchAgentRuntimeProfiles(): Promise<AgentRuntimeProfile[]
 
 export async function fetchModelProviders(): Promise<ModelProvider[]> {
   return request<ModelProvider[]>("/model-providers");
+}
+
+export async function fetchTools(): Promise<ToolDefinition[]> {
+  return request<ToolDefinition[]>("/tools");
+}
+
+export async function fetchToolPermissions(): Promise<ToolPermission[]> {
+  return request<ToolPermission[]>("/tools/permissions");
+}
+
+export async function fetchToolExecutions(): Promise<ToolExecutionRecord[]> {
+  return request<ToolExecutionRecord[]>("/tools/executions");
+}
+
+export async function fetchToolAccessDecisions(): Promise<ToolAccessDecision[]> {
+  return request<ToolAccessDecision[]>("/tools/access-decisions");
+}
+
+export async function checkToolAccess(input: {
+  toolId: string;
+  agentName: string;
+  division: string;
+  requestedAction: string;
+  missionPlanId?: string;
+  missionStepId?: string;
+  riskLevel: "low" | "medium" | "high" | "critical";
+}): Promise<ToolAccessDecision> {
+  return request<ToolAccessDecision>("/tools/check-access", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function executeTool(input: {
+  toolId: string;
+  agentName: string;
+  division: string;
+  requestedAction: string;
+  missionPlanId?: string;
+  missionStepId?: string;
+  riskLevel: "low" | "medium" | "high" | "critical";
+  inputPreview?: string;
+}): Promise<ToolExecutionRecord> {
+  return request<ToolExecutionRecord>("/tools/execute", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 
 export async function fetchOllamaHealth(): Promise<OllamaHealth> {

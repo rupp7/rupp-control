@@ -85,6 +85,10 @@ LeadFeedbackType = Literal["good_lead", "bad_lead", "contact_later", "high_poten
 RecommendationDecision = Literal["accepted", "rejected", "modified", "ignored"]
 RouteFeedbackRating = Literal["good_route", "bad_route", "too_expensive", "too_weak", "too_slow", "failed"]
 LearningSourceType = Literal["feedback", "lead_outcomes", "mission_results", "agent_performance", "route_performance", "scoring_pattern", "boss_agent_review"]
+ToolStatus = Literal["available", "connected", "disconnected", "not_configured", "disabled", "error"]
+ToolAutonomyLevel = Literal["autonomous_safe", "approval_required", "manual_only", "disabled"]
+ToolExecutionStatus = Literal["completed", "failed", "blocked", "approval_required"]
+ToolAccessDecisionValue = Literal["allowed", "blocked", "approval_required"]
 
 
 class Agent(BaseModel):
@@ -464,6 +468,11 @@ class MissionStep(BaseModel):
     durationMs: Optional[int] = None
     timeoutSeconds: Optional[int] = None
     error: Optional[str] = None
+    requiredTools: List[str] = Field(default_factory=list)
+    toolAccessStatus: str = "not_checked"
+    toolExecutionIds: List[str] = Field(default_factory=list)
+    blockedReason: Optional[str] = None
+    approvalGateId: Optional[str] = None
     createdAt: str
     updatedAt: str
 
@@ -509,6 +518,35 @@ class OrchestratorRun(BaseModel):
     completedAt: Optional[str] = None
     summary: str = ""
     logs: List[ActivityLogEntry] = Field(default_factory=list)
+
+
+class CommandCenterRequest(BaseModel):
+    command: str = Field(..., min_length=1)
+
+
+class CommandClassification(BaseModel):
+    detectedDivision: str
+    detectedIntent: str
+    recommendedWorkflow: str
+    requiredAgents: List[str]
+    requiredTools: List[str]
+    riskLevel: RiskLevel
+    approvalRequired: bool
+    canRunNow: bool
+    blockers: List[str]
+    nextAction: str
+
+
+class CommandCenterResponse(BaseModel):
+    id: str
+    command: str
+    createdAt: str
+    assessment: BossAgentAssessment
+    classification: CommandClassification
+    missionPlan: Optional[MissionPlanDetail] = None
+    timeline: List[str]
+    toolWarnings: List[str]
+    recommendedNextActions: List[str]
 
 
 class AgentRuntimeProfileCreate(BaseModel):
@@ -562,6 +600,115 @@ class ModelProvider(BaseModel):
 class ModelProviderPatch(BaseModel):
     status: Optional[ProviderStatus] = None
     notes: Optional[str] = None
+
+
+class ToolDefinition(BaseModel):
+    id: str
+    name: str
+    description: str
+    category: str
+    status: ToolStatus = "not_configured"
+    riskLevel: RiskLevel = "low"
+    autonomyLevel: ToolAutonomyLevel = "manual_only"
+    allowedAgents: List[str] = Field(default_factory=list)
+    allowedDivisions: List[str] = Field(default_factory=list)
+    requiredCapabilities: List[str] = Field(default_factory=list)
+    requiresApprovalForUse: bool = False
+    requiresApprovalForExternalAction: bool = True
+    readOnly: bool = True
+    draftOnly: bool = False
+    writeEnabled: bool = False
+    destructive: bool = False
+    externalFacing: bool = False
+    paidAction: bool = False
+    credentialRequired: bool = False
+    configured: bool = False
+    lastHealthCheckAt: Optional[str] = None
+    notes: str = ""
+    createdAt: str
+    updatedAt: str
+
+
+class ToolDefinitionPatch(BaseModel):
+    status: Optional[ToolStatus] = None
+    autonomyLevel: Optional[ToolAutonomyLevel] = None
+    requiresApprovalForUse: Optional[bool] = None
+    requiresApprovalForExternalAction: Optional[bool] = None
+    configured: Optional[bool] = None
+    notes: Optional[str] = None
+
+
+class ToolPermission(BaseModel):
+    id: str
+    toolId: str
+    agentName: str
+    division: str
+    canUse: bool = True
+    canRead: bool = True
+    canDraft: bool = False
+    canWrite: bool = False
+    canExecute: bool = False
+    requiresApproval: bool = False
+    maxRiskAllowedWithoutApproval: RiskLevel = "low"
+    createdAt: str
+    updatedAt: str
+
+
+class ToolPermissionPatch(BaseModel):
+    canUse: Optional[bool] = None
+    canRead: Optional[bool] = None
+    canDraft: Optional[bool] = None
+    canWrite: Optional[bool] = None
+    canExecute: Optional[bool] = None
+    requiresApproval: Optional[bool] = None
+    maxRiskAllowedWithoutApproval: Optional[RiskLevel] = None
+
+
+class ToolExecutionRecord(BaseModel):
+    id: str
+    toolId: str
+    toolName: str
+    agentName: str
+    division: str
+    missionPlanId: Optional[str] = None
+    missionStepId: Optional[str] = None
+    actionType: str
+    inputPreview: str = ""
+    outputPreview: str = ""
+    status: ToolExecutionStatus
+    riskLevel: RiskLevel
+    approvalRequired: bool
+    approvalGateId: Optional[str] = None
+    error: Optional[str] = None
+    startedAt: str
+    completedAt: Optional[str] = None
+    durationMs: Optional[int] = None
+
+
+class ToolAccessDecision(BaseModel):
+    id: str
+    toolId: str
+    toolName: str
+    agentName: str
+    requestedAction: str
+    decision: ToolAccessDecisionValue
+    reason: str
+    riskLevel: RiskLevel
+    createdAt: str
+
+
+class ToolAccessCheckRequest(BaseModel):
+    toolId: str
+    agentName: str
+    division: str
+    requestedAction: str = "read"
+    missionPlanId: Optional[str] = None
+    missionStepId: Optional[str] = None
+    riskLevel: RiskLevel = "low"
+
+
+class ToolExecutionRequest(ToolAccessCheckRequest):
+    inputPreview: str = ""
 
 
 class ModelRouteRequest(BaseModel):
@@ -693,6 +840,10 @@ class SystemExportResponse(BaseModel):
     divisions: List["Division"] = Field(default_factory=list)
     runtimeProfiles: List["AgentRuntimeProfile"] = Field(default_factory=list)
     modelProviders: List["ModelProvider"] = Field(default_factory=list)
+    tools: List["ToolDefinition"] = Field(default_factory=list)
+    toolPermissions: List["ToolPermission"] = Field(default_factory=list)
+    toolExecutions: List["ToolExecutionRecord"] = Field(default_factory=list)
+    toolAccessDecisions: List["ToolAccessDecision"] = Field(default_factory=list)
     executionSettings: Optional["ExecutionSettings"] = None
     executionRecommendations: List["ExecutionOptimizationRecommendation"] = Field(default_factory=list)
     modelBenchmarkResults: List["OllamaBenchmarkResult"] = Field(default_factory=list)

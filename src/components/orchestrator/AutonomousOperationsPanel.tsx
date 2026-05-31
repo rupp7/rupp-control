@@ -117,7 +117,12 @@ export function AutonomousOperationsPanel({
                   <span>Risk: {step.riskLevel}</span>
                   <span>Approval: {step.approvalRequired ? "required" : "not required"}</span>
                   <span>Dependencies: {step.dependsOnStepIds.length}</span>
+                  <span>Tools: {step.requiredTools.length ? step.requiredTools.join(", ") : "none"}</span>
+                  <span>Tool access: {step.toolAccessStatus.replace(/_/g, " ")}</span>
+                  <span>Tool records: {step.toolExecutionIds.length}</span>
                 </div>
+                {step.blockedReason && <p>{step.blockedReason}</p>}
+                {step.approvalGateId && <p>Approval gate: {step.approvalGateId}</p>}
                 {step.routeReason && <p>{step.routeReason}</p>}
                 {step.settingInfluence && <p>{step.settingInfluence}</p>}
                 {step.fallbackReason && <p>{step.fallbackReason}</p>}

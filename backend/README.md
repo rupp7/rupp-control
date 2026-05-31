@@ -20,6 +20,8 @@ v0.7 adds a Real Agent Execution Layer. The backend can:
 - fall back cleanly to deterministic local execution
 - record whether each execution was `real_model`, `deterministic_fallback`, `placeholder`, or `failed`
 
+v1.0 adds the Unified Command Center and Tool Access Framework. Alfonzo is the main command entry point. The backend now classifies high-level commands, routes them to a division/workflow, checks tool access, creates mission plans when safe, and records tool decisions/executions.
+
 ## Setup
 
 From the project root:
@@ -89,6 +91,7 @@ If Ollama is healthy and fast enough, the response shows `executionMode: "real_m
 - `GET /health`
 - `GET /agents`
 - `POST /boss-agent/assess`
+- `POST /command-center/submit`
 - `GET /missions`
 - `POST /missions`
 - `POST /orchestrator/plan`
@@ -105,6 +108,15 @@ If Ollama is healthy and fast enough, the response shows `executionMode: "real_m
 - `PATCH /agent-runtime-profiles/{profileId}`
 - `GET /model-providers`
 - `PATCH /model-providers/{providerId}`
+- `GET /tools`
+- `GET /tools/{toolId}`
+- `PATCH /tools/{toolId}`
+- `GET /tools/permissions`
+- `PATCH /tools/permissions/{permissionId}`
+- `POST /tools/check-access`
+- `POST /tools/execute`
+- `GET /tools/executions`
+- `GET /tools/access-decisions`
 - `POST /model-router/route`
 - `GET /model-router/decisions`
 - `GET /providers/ollama/health`
@@ -231,6 +243,67 @@ curl -X POST http://127.0.0.1:8765/execution-settings/reset-defaults
 Alfonzo is powered by a real local model only when an execution response shows `executionMode: "real_model"` and `selectedProvider: "ollama-local"`. If it shows `deterministic_fallback`, check Ollama health, selected model availability, timeout settings, execution mode, and fallback reason.
 
 This phase is research-only and draft-only. Website Audit Agent is limited to one public homepage with a timeout. Social Media Audit Agent stores public-status data only; no live social scraping is active yet.
+
+## Command Center and Tool Access
+
+Use the command center endpoint when the user gives a high-level goal:
+
+```bash
+curl -X POST http://127.0.0.1:8765/command-center/submit \
+  -H "Content-Type: application/json" \
+  -d '{"command":"Find Florida businesses that need website help."}'
+```
+
+The response includes:
+
+- Alfonzo assessment
+- detected division
+- detected intent
+- recommended workflow
+- required agents
+- required tools
+- risk and approval state
+- blockers
+- mission plan when safe to create
+- timeline of what Alfonzo checked
+
+Tool access records explain what agents can actually use now.
+
+Default connected or available tools:
+
+- Deterministic Local Reasoning Tool
+- Local Database Tool
+- RSS / News Fetch Tool
+- Website Homepage Fetch Tool
+- Ollama Local Model Tool when Ollama is running
+
+Default blocked or not-configured tools:
+
+- Codex CLI Tool
+- Email Draft Tool
+- Email Send Tool
+- Etsy Draft Tool
+- Shopify Draft Tool
+- Printify Draft Tool
+- Social Media Draft Tool
+- Trading Watcher Tool
+- Browser Automation Tool
+
+Check access:
+
+```bash
+curl -X POST http://127.0.0.1:8765/tools/check-access \
+  -H "Content-Type: application/json" \
+  -d '{"toolId":"deterministic-local-reasoning","agentName":"Alfonzo - Boss Agent","division":"Command","requestedAction":"safe_health_check","riskLevel":"low"}'
+```
+
+Execute a safe tool action:
+
+```bash
+curl -X POST http://127.0.0.1:8765/tools/execute \
+  -H "Content-Type: application/json" \
+  -d '{"toolId":"deterministic-local-reasoning","agentName":"Alfonzo - Boss Agent","division":"Command","requestedAction":"safe_health_check","riskLevel":"low"}'
+```
 
 ## Persistence
 

@@ -1,0 +1,459 @@
+from __future__ import annotations
+
+from typing import Iterable, List
+
+from .models import (
+    ApprovalGate,
+    RiskLevel,
+    ToolAccessCheckRequest,
+    ToolAccessDecision,
+    ToolDefinition,
+    ToolExecutionRecord,
+    ToolExecutionRequest,
+    ToolPermission,
+)
+from .ollama_client import OllamaClient
+from .storage import SQLiteStore
+from .utils import new_id, now_iso
+
+
+RISK_ORDER = {"low": 1, "medium": 2, "high": 3, "critical": 4}
+
+
+def ensure_tool_defaults(store: SQLiteStore) -> None:
+    now = now_iso()
+    existing = {tool.id: tool for tool in store.list_tool_definitions()}
+    for tool in _default_tools(now):
+        current = existing.get(tool.id)
+        if current is None:
+            store.save_tool_definition(tool)
+        else:
+            update = {
+                "lastHealthCheckAt": now,
+                "status": _health_status(tool.id, current.status),
+                "configured": tool.configured,
+                "updatedAt": now,
+            }
+            store.save_tool_definition(current.model_copy(update=update))
+
+    existing_permissions = {permission.id for permission in store.list_tool_permissions()}
+    for permission in _default_permissions(now):
+        if permission.id not in existing_permissions:
+            store.save_tool_permission(permission)
+
+
+def check_tool_access(store: SQLiteStore, request: ToolAccessCheckRequest) -> ToolAccessDecision:
+    ensure_tool_defaults(store)
+    now = now_iso()
+    tool = store.get_tool_definition(request.toolId)
+    if tool is None:
+        return _save_decision(
+            store,
+            tool_id=request.toolId,
+            tool_name=request.toolId,
+            agent_name=request.agentName,
+            requested_action=request.requestedAction,
+            decision="blocked",
+            reason="Tool is not registered.",
+            risk_level=request.riskLevel,
+            created_at=now,
+        )
+
+    permission = _matching_permission(store.list_tool_permissions(), tool.id, request.agentName, request.division)
+    decision, reason = _evaluate_access(tool, permission, request)
+    return _save_decision(
+        store,
+        tool_id=tool.id,
+        tool_name=tool.name,
+        agent_name=request.agentName,
+        requested_action=request.requestedAction,
+        decision=decision,
+        reason=reason,
+        risk_level=max_risk(tool.riskLevel, request.riskLevel),
+        created_at=now,
+    )
+
+
+def execute_tool(store: SQLiteStore, request: ToolExecutionRequest) -> ToolExecutionRecord:
+    decision = check_tool_access(store, request)
+    tool = store.get_tool_definition(request.toolId)
+    now = now_iso()
+    if tool is None:
+        return _record_execution(
+            store,
+            request,
+            tool_name=request.toolId,
+            status="blocked",
+            output_preview="Tool is not registered.",
+            error="Tool is not registered.",
+            started_at=now,
+        )
+
+    approval_gate_id = None
+    if decision.decision == "approval_required":
+        gate = ApprovalGate(
+            id=new_id(),
+            missionPlanId=request.missionPlanId or "tool-access",
+            missionStepId=request.missionStepId,
+            approvalType="tool_use",
+            reason=decision.reason,
+            requestedAction=f"{request.agentName} requested {request.requestedAction} via {tool.name}.",
+            status="pending",
+            createdAt=now,
+        )
+        store.save_approval_gate(gate)
+        approval_gate_id = gate.id
+        return _record_execution(
+            store,
+            request,
+            tool_name=tool.name,
+            status="approval_required",
+            output_preview=decision.reason,
+            approval_gate_id=approval_gate_id,
+            started_at=now,
+        )
+
+    if decision.decision == "blocked":
+        return _record_execution(
+            store,
+            request,
+            tool_name=tool.name,
+            status="blocked",
+            output_preview=decision.reason,
+            error=decision.reason,
+            started_at=now,
+        )
+
+    return _record_execution(
+        store,
+        request,
+        tool_name=tool.name,
+        status="completed",
+        output_preview=_safe_output(tool.id, request.requestedAction),
+        started_at=now,
+    )
+
+
+def tools_for_agent(store: SQLiteStore, agent_name: str, division: str) -> List[ToolDefinition]:
+    ensure_tool_defaults(store)
+    permissions = store.list_tool_permissions()
+    allowed_ids = {
+        permission.toolId
+        for permission in permissions
+        if permission.canUse and _permission_matches(permission, agent_name, division)
+    }
+    return [tool for tool in store.list_tool_definitions() if tool.id in allowed_ids]
+
+
+def max_risk(first: RiskLevel, second: RiskLevel) -> RiskLevel:
+    return first if RISK_ORDER[first] >= RISK_ORDER[second] else second
+
+
+def _default_tools(now: str) -> List[ToolDefinition]:
+    return [
+        ToolDefinition(
+            id="deterministic-local-reasoning",
+            name="Deterministic Local Reasoning Tool",
+            description="Local rule-based reasoning, classification, scoring support, and fallback execution.",
+            category="reasoning",
+            status="available",
+            riskLevel="low",
+            autonomyLevel="autonomous_safe",
+            allowedAgents=["*"],
+            allowedDivisions=["*"],
+            requiredCapabilities=["reasoning", "classification"],
+            requiresApprovalForUse=False,
+            requiresApprovalForExternalAction=False,
+            readOnly=True,
+            configured=True,
+            notes="Always available. Produces deterministic local output, not model output.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="ollama-local-model",
+            name="Ollama Local Model Tool",
+            description="Local model reasoning and drafting through Ollama when the daemon and model are available.",
+            category="model_provider",
+            status=_health_status("ollama-local-model", "disconnected"),
+            riskLevel="medium",
+            autonomyLevel="autonomous_safe",
+            allowedAgents=["Alfonzo - Boss Agent", "Critic / Risk Agent", "Market Trends Agent", "Offer Strategy Agent", "Outreach Draft Agent", "Memory Learning Agent"],
+            allowedDivisions=["Command", "Market Intelligence", "Local Business", "Memory / Learning"],
+            requiredCapabilities=["reasoning", "drafting", "summarization"],
+            requiresApprovalForUse=False,
+            requiresApprovalForExternalAction=True,
+            readOnly=True,
+            draftOnly=True,
+            configured=_ollama_available(),
+            notes="Local-only model execution. No external side effects.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="website-homepage-fetch",
+            name="Website Homepage Fetch Tool",
+            description="Fetches one public homepage with timeout for website audit support. No crawling.",
+            category="research",
+            status="available",
+            riskLevel="medium",
+            autonomyLevel="autonomous_safe",
+            allowedAgents=["Website Audit Agent", "Digital Presence Detective"],
+            allowedDivisions=["Local Business"],
+            requiredCapabilities=["public_read", "website_audit"],
+            requiresApprovalForUse=False,
+            readOnly=True,
+            configured=True,
+            notes="Homepage-only public read with conservative timeout.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="rss-news-fetch",
+            name="RSS / News Fetch Tool",
+            description="Reads public RSS/news-style feeds with conservative limits.",
+            category="research",
+            status="available",
+            riskLevel="low",
+            autonomyLevel="autonomous_safe",
+            allowedAgents=["News / Intel Agent", "Market Trends Agent", "Research Agent"],
+            allowedDivisions=["Market Intelligence"],
+            requiredCapabilities=["rss", "summarization"],
+            requiresApprovalForUse=False,
+            readOnly=True,
+            configured=True,
+            notes="Public feed read only. No paid APIs.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="local-database",
+            name="Local Database Tool",
+            description="Reads and writes Mission Control operational records in local SQLite.",
+            category="storage",
+            status="available",
+            riskLevel="medium",
+            autonomyLevel="autonomous_safe",
+            allowedAgents=["*"],
+            allowedDivisions=["*"],
+            requiredCapabilities=["storage"],
+            requiresApprovalForUse=False,
+            readOnly=False,
+            writeEnabled=True,
+            configured=True,
+            notes="Normal operational writes are safe. Destructive reset is separate and approval-gated.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="backup-export",
+            name="Backup / Export Tool",
+            description="Creates local backups and JSON exports of operational records.",
+            category="system",
+            status="available",
+            riskLevel="medium",
+            autonomyLevel="approval_required",
+            allowedAgents=["Alfonzo - Boss Agent", "Memory Agent", "Memory Learning Agent"],
+            allowedDivisions=["Command", "Memory / Learning"],
+            requiredCapabilities=["backup", "export"],
+            requiresApprovalForUse=True,
+            readOnly=True,
+            configured=True,
+            notes="Export may expose operational data. Reset remains destructive and explicitly confirmed.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="codex-cli",
+            name="Codex CLI Tool",
+            description="Future coding agent integration. Planning is allowed; file edits require approval.",
+            category="coding",
+            status="not_configured",
+            riskLevel="high",
+            autonomyLevel="approval_required",
+            allowedAgents=["Builder Agent"],
+            allowedDivisions=["Builder / Coding"],
+            requiredCapabilities=["coding"],
+            requiresApprovalForUse=True,
+            readOnly=True,
+            draftOnly=True,
+            writeEnabled=False,
+            notes="Not configured for automatic execution.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        *_draft_or_disabled_tools(now),
+    ]
+
+
+def _draft_or_disabled_tools(now: str) -> List[ToolDefinition]:
+    specs = [
+        ("email-draft", "Email Draft Tool", "email", "not_configured", "high", "approval_required", True, False),
+        ("email-send", "Email Send Tool", "email", "disabled", "critical", "disabled", False, True),
+        ("etsy-draft", "Etsy Draft Tool", "commerce", "not_configured", "high", "approval_required", True, False),
+        ("shopify-draft", "Shopify Draft Tool", "commerce", "not_configured", "high", "approval_required", True, False),
+        ("printify-draft", "Printify Draft Tool", "commerce", "not_configured", "high", "approval_required", True, False),
+        ("social-media-draft", "Social Media Draft Tool", "publishing", "not_configured", "high", "approval_required", True, False),
+        ("trading-watcher", "Trading Watcher Tool", "finance", "disabled", "critical", "disabled", True, True),
+        ("browser-automation", "Browser Automation Tool", "automation", "disabled", "high", "approval_required", False, True),
+    ]
+    tools: List[ToolDefinition] = []
+    for tool_id, name, category, status, risk, autonomy, draft_only, external in specs:
+        tools.append(
+            ToolDefinition(
+                id=tool_id,
+                name=name,
+                description=f"{name} placeholder. Draft/watch modes only unless a future guarded integration is configured.",
+                category=category,
+                status=status,
+                riskLevel=risk,
+                autonomyLevel=autonomy,
+                allowedAgents=["Alfonzo - Boss Agent", "E-Commerce Agent", "Outreach Draft Agent", "Mail Agent", "Automation Agent", "Finance Watcher Agent"],
+                allowedDivisions=["Command", "E-Commerce", "Local Business", "Content Creation", "Automation", "Finance Watcher"],
+                requiredCapabilities=[category],
+                requiresApprovalForUse=risk in {"high", "critical"},
+                requiresApprovalForExternalAction=True,
+                readOnly=True,
+                draftOnly=draft_only,
+                writeEnabled=False,
+                destructive=False,
+                externalFacing=external,
+                paidAction=category in {"commerce", "finance"},
+                credentialRequired=True,
+                configured=False,
+                notes="No real external action is connected in this phase.",
+                createdAt=now,
+                updatedAt=now,
+            )
+        )
+    return tools
+
+
+def _default_permissions(now: str) -> Iterable[ToolPermission]:
+    return [
+        ToolPermission(id="perm-all-deterministic", toolId="deterministic-local-reasoning", agentName="*", division="*", canUse=True, canRead=True, canDraft=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-all-database", toolId="local-database", agentName="*", division="*", canUse=True, canRead=True, canWrite=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-command-ollama", toolId="ollama-local-model", agentName="Alfonzo - Boss Agent", division="Command", canUse=True, canRead=True, canDraft=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-critic-ollama", toolId="ollama-local-model", agentName="Critic / Risk Agent", division="Command", canUse=True, canRead=True, canDraft=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-market-rss", toolId="rss-news-fetch", agentName="Market Trends Agent", division="Market Intelligence", canUse=True, canRead=True, maxRiskAllowedWithoutApproval="low", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-website-audit-fetch", toolId="website-homepage-fetch", agentName="Website Audit Agent", division="Local Business", canUse=True, canRead=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-backup-export", toolId="backup-export", agentName="Alfonzo - Boss Agent", division="Command", canUse=True, canRead=True, requiresApproval=True, maxRiskAllowedWithoutApproval="low", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-outreach-draft", toolId="email-draft", agentName="Outreach Draft Agent", division="Local Business", canUse=True, canRead=True, canDraft=True, requiresApproval=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+    ]
+
+
+def _matching_permission(permissions: List[ToolPermission], tool_id: str, agent_name: str, division: str) -> ToolPermission | None:
+    matches = [
+        permission
+        for permission in permissions
+        if permission.toolId == tool_id and _permission_matches(permission, agent_name, division)
+    ]
+    return matches[0] if matches else None
+
+
+def _permission_matches(permission: ToolPermission, agent_name: str, division: str) -> bool:
+    return permission.agentName in {agent_name, "*"} and permission.division in {division, "*"}
+
+
+def _evaluate_access(
+    tool: ToolDefinition,
+    permission: ToolPermission | None,
+    request: ToolAccessCheckRequest,
+) -> tuple[str, str]:
+    if tool.status in {"disabled", "not_configured", "disconnected", "error"}:
+        return "blocked", f"{tool.name} is {tool.status.replace('_', ' ')}."
+    if not tool.configured and tool.status not in {"available", "connected"}:
+        return "blocked", f"{tool.name} is not configured."
+    if permission is None or not permission.canUse:
+        return "blocked", f"{request.agentName} does not have permission to use {tool.name}."
+    action = request.requestedAction.lower()
+    if ("write" in action or "execute" in action) and not permission.canWrite and not permission.canExecute:
+        if not tool.draftOnly:
+            return "approval_required", f"{tool.name} write/execute action requires approval."
+    risky = (
+        tool.requiresApprovalForUse
+        or permission.requiresApproval
+        or tool.externalFacing
+        or tool.paidAction
+        or tool.destructive
+        or RISK_ORDER[max_risk(tool.riskLevel, request.riskLevel)] > RISK_ORDER[permission.maxRiskAllowedWithoutApproval]
+    )
+    if risky:
+        return "approval_required", f"{tool.name} is {tool.riskLevel} risk or external-facing; approval is required."
+    return "allowed", f"{tool.name} can run safely for {request.agentName} in {request.division}."
+
+
+def _save_decision(
+    store: SQLiteStore,
+    tool_id: str,
+    tool_name: str,
+    agent_name: str,
+    requested_action: str,
+    decision: str,
+    reason: str,
+    risk_level: RiskLevel,
+    created_at: str,
+) -> ToolAccessDecision:
+    record = ToolAccessDecision(
+        id=new_id(),
+        toolId=tool_id,
+        toolName=tool_name,
+        agentName=agent_name,
+        requestedAction=requested_action,
+        decision=decision,
+        reason=reason,
+        riskLevel=risk_level,
+        createdAt=created_at,
+    )
+    return store.save_tool_access_decision(record)
+
+
+def _record_execution(
+    store: SQLiteStore,
+    request: ToolExecutionRequest,
+    tool_name: str,
+    status: str,
+    output_preview: str,
+    started_at: str,
+    approval_gate_id: str | None = None,
+    error: str | None = None,
+) -> ToolExecutionRecord:
+    completed_at = now_iso()
+    record = ToolExecutionRecord(
+        id=new_id(),
+        toolId=request.toolId,
+        toolName=tool_name,
+        agentName=request.agentName,
+        division=request.division,
+        missionPlanId=request.missionPlanId,
+        missionStepId=request.missionStepId,
+        actionType=request.requestedAction,
+        inputPreview=request.inputPreview[:500],
+        outputPreview=output_preview[:500],
+        status=status,
+        riskLevel=request.riskLevel,
+        approvalRequired=status == "approval_required",
+        approvalGateId=approval_gate_id,
+        error=error,
+        startedAt=started_at,
+        completedAt=completed_at,
+        durationMs=0,
+    )
+    return store.save_tool_execution(record)
+
+
+def _safe_output(tool_id: str, action: str) -> str:
+    return f"{tool_id} accepted safe local action: {action}. No external side effect performed."
+
+
+def _health_status(tool_id: str, fallback: str) -> str:
+    if tool_id == "ollama-local-model":
+        return "connected" if _ollama_available() else "disconnected"
+    return fallback
+
+
+def _ollama_available() -> bool:
+    try:
+        return OllamaClient().health().available
+    except Exception:  # noqa: BLE001
+        return False

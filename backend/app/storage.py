@@ -60,6 +60,12 @@ from .models import (
     ScoringAdjustmentPatch,
     SystemExportResponse,
     TrendItem,
+    ToolAccessDecision,
+    ToolDefinition,
+    ToolDefinitionPatch,
+    ToolExecutionRecord,
+    ToolPermission,
+    ToolPermissionPatch,
     WebsiteAudit,
     WorkflowRun,
 )
@@ -374,6 +380,60 @@ class SQLiteStore:
         data.update(patch.model_dump(exclude_none=True))
         return self.save_model_provider(ModelProvider(**data))
 
+    def save_tool_definition(self, tool: ToolDefinition) -> ToolDefinition:
+        self._insert_payload("tool_definitions", tool.id, tool.model_dump(), tool.createdAt, replace=True)
+        return tool
+
+    def list_tool_definitions(self) -> List[ToolDefinition]:
+        return [ToolDefinition(**json.loads(row["payload"])) for row in self._list_rows("tool_definitions")]
+
+    def get_tool_definition(self, tool_id: str) -> ToolDefinition | None:
+        row = self._get_row("tool_definitions", tool_id)
+        return ToolDefinition(**json.loads(row["payload"])) if row else None
+
+    def update_tool_definition(self, tool_id: str, patch: ToolDefinitionPatch) -> ToolDefinition | None:
+        current = self.get_tool_definition(tool_id)
+        if current is None:
+            return None
+        data = current.model_dump()
+        data.update(patch.model_dump(exclude_none=True))
+        data["updatedAt"] = now_iso()
+        return self.save_tool_definition(ToolDefinition(**data))
+
+    def save_tool_permission(self, permission: ToolPermission) -> ToolPermission:
+        self._insert_payload("tool_permissions", permission.id, permission.model_dump(), permission.createdAt, replace=True)
+        return permission
+
+    def list_tool_permissions(self) -> List[ToolPermission]:
+        return [ToolPermission(**json.loads(row["payload"])) for row in self._list_rows("tool_permissions")]
+
+    def get_tool_permission(self, permission_id: str) -> ToolPermission | None:
+        row = self._get_row("tool_permissions", permission_id)
+        return ToolPermission(**json.loads(row["payload"])) if row else None
+
+    def update_tool_permission(self, permission_id: str, patch: ToolPermissionPatch) -> ToolPermission | None:
+        current = self.get_tool_permission(permission_id)
+        if current is None:
+            return None
+        data = current.model_dump()
+        data.update(patch.model_dump(exclude_none=True))
+        data["updatedAt"] = now_iso()
+        return self.save_tool_permission(ToolPermission(**data))
+
+    def save_tool_execution(self, execution: ToolExecutionRecord) -> ToolExecutionRecord:
+        self._insert_payload("tool_executions", execution.id, execution.model_dump(), execution.startedAt, replace=True)
+        return execution
+
+    def list_tool_executions(self) -> List[ToolExecutionRecord]:
+        return [ToolExecutionRecord(**json.loads(row["payload"])) for row in self._list_rows("tool_executions")]
+
+    def save_tool_access_decision(self, decision: ToolAccessDecision) -> ToolAccessDecision:
+        self._insert_payload("tool_access_decisions", decision.id, decision.model_dump(), decision.createdAt, replace=True)
+        return decision
+
+    def list_tool_access_decisions(self) -> List[ToolAccessDecision]:
+        return [ToolAccessDecision(**json.loads(row["payload"])) for row in self._list_rows("tool_access_decisions")]
+
     def save_model_route_decision(self, decision: ModelRouteDecision) -> ModelRouteDecision:
         self._insert_payload("model_route_decisions", decision.id, decision.model_dump(), decision.createdAt, replace=True)
         return decision
@@ -555,6 +615,10 @@ class SQLiteStore:
             divisions=self.list_divisions(),
             runtimeProfiles=self.list_runtime_profiles(),
             modelProviders=self.list_model_providers(),
+            tools=self.list_tool_definitions(),
+            toolPermissions=self.list_tool_permissions(),
+            toolExecutions=self.list_tool_executions(),
+            toolAccessDecisions=self.list_tool_access_decisions(),
             executionSettings=self.get_execution_settings(),
             executionRecommendations=self.list_execution_recommendations(),
             modelBenchmarkResults=self.list_model_benchmark_results(),
@@ -705,6 +769,7 @@ class SQLiteStore:
                 "divisions": "SELECT id, COUNT(*) AS count FROM divisions GROUP BY id HAVING count > 1",
                 "model_providers": "SELECT id, COUNT(*) AS count FROM model_providers GROUP BY id HAVING count > 1",
                 "agent_runtime_profiles": "SELECT json_extract(payload, '$.agentName') AS name, COUNT(*) AS count FROM agent_runtime_profiles GROUP BY name HAVING count > 1",
+                "tool_definitions": "SELECT id, COUNT(*) AS count FROM tool_definitions GROUP BY id HAVING count > 1",
             }
             for table, query in duplicate_checks.items():
                 rows = connection.execute(query).fetchall()
@@ -725,4 +790,6 @@ class SQLiteStore:
             missing.append("model_providers")
         if self.get_execution_settings() is None:
             missing.append("execution_settings")
+        if not self.list_tool_definitions():
+            missing.append("tool_definitions")
         return missing

@@ -2,6 +2,19 @@
 
 Mission Control is a local-first desktop cockpit for supervised agent workflows.
 
+## Operating Model
+
+Alfonzo Command Center is the main entry point. The user should primarily state outcomes to Alfonzo. Alfonzo classifies intent, selects a division, chooses a workflow, checks tool access, creates a mission plan when useful, delegates to sub-agents, runs safe local steps, and stops at approval gates.
+
+The top-level UI is organized as:
+
+- Command Center: primary Alfonzo intake, routing, recommendations, pending approvals, and timeline.
+- Operations: mission plans, steps, approval gates, run history, manual missions, and logs.
+- Divisions: specialized business areas and their workflows.
+- Tools & Access: tool registry, model/provider status, execution controls, model router, and agent runtime profiles.
+- Learning: feedback, learning insights, scoring adjustments, route feedback, and memory.
+- System: database, backups, integrity, guardrails, docs, integrations, and settings.
+
 ## System Components
 
 ### Tauri Desktop App
@@ -151,6 +164,33 @@ Runtime endpoints:
 - `POST /model-router/route`.
 - `GET /model-router/decisions`.
 
+### Tool Access Framework
+
+The Tool Access Framework answers what an agent can actually do right now. It is separate from model routing: choosing a model does not grant access to email, commerce, browser automation, trades, or destructive actions.
+
+Core records:
+
+- `ToolDefinition`: tool status, risk, autonomy level, allowed agents/divisions, approval rules, and whether the tool is read-only, draft-only, write-enabled, destructive, external-facing, paid, credential-required, and configured.
+- `ToolPermission`: per-agent/division permissions for read, draft, write, execute, approval, and max risk without approval.
+- `ToolAccessDecision`: the explicit allowed/blocked/approval-required decision and reason.
+- `ToolExecutionRecord`: the attempted local tool action, status, previews, risk, approval gate, error, and timing.
+
+Default safe tools include deterministic local reasoning, SQLite operational storage, public RSS/news fetch, homepage-only website fetch, and Ollama local model execution when available. Draft or future tools for email, Etsy, Shopify, Printify, social media, trading, browser automation, and Codex remain not configured, disabled, or approval-required until deliberately enabled.
+
+Tool endpoints:
+
+- `GET /tools`.
+- `GET /tools/{toolId}`.
+- `PATCH /tools/{toolId}`.
+- `GET /tools/permissions`.
+- `PATCH /tools/permissions/{permissionId}`.
+- `POST /tools/check-access`.
+- `POST /tools/execute`.
+- `GET /tools/executions`.
+- `GET /tools/access-decisions`.
+
+Before orchestrator safe steps run, required tools are checked and recorded. Missing, disabled, or approval-required tools block or pause the step. The system must never pretend an unavailable tool ran.
+
 ### Feedback and Learning Loop
 
 v0.6 adds a practical feedback loop across the operating system. It is not a vague "AI is learning" claim. The backend stores explicit feedback and turns it into concrete operational records.
@@ -233,14 +273,14 @@ Approval gates protect irreversible, costly, public, regulated, reputation-impac
 
 ## Mission Flow
 
-1. User command: the user gives Alfonzo a high-level goal.
-2. Alfonzo assessment: Alfonzo evaluates objective, risk, approval requirements, likely agent, blockers, and next action.
-3. Mission creation: Alfonzo or the user creates missions in local state.
-4. Assignment: missions are assigned to sub-agents.
-5. Approval check: the system checks whether approval is required before execution.
-6. Execution: current implementation is local-only; future execution routes through the local backend.
-7. Logging: every mission action creates a timestamped activity log entry.
-8. Completion/review: completed, failed, rejected, or blocked missions remain visible for review.
+1. User command: the user gives Alfonzo a high-level goal in Command Center.
+2. Classification: Alfonzo detects division, intent, workflow, required agents, required tools, risk, approval requirements, blockers, and next action.
+3. Tool check: the backend records tool access decisions before running work.
+4. Mission creation: Alfonzo creates a mission plan when useful and safe.
+5. Assignment: steps are assigned to sub-agents with runtime/model routing and tool requirements.
+6. Approval check: the system creates approval gates before risky or external-facing execution.
+7. Execution: safe local planning, research, scoring, drafting, ranking, and logging run through the backend.
+8. Completion/review: completed, failed, rejected, blocked, or approval-paused work remains visible for review.
 
 ## Local Business Opportunity Scanner Flow
 

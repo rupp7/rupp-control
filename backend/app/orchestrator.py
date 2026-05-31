@@ -16,14 +16,17 @@ from .models import (
     ModelRouteRequest,
     OrchestratorPlanRequest,
     OrchestratorRun,
+    ToolExecutionRequest,
 )
 from .runtime import ensure_runtime_defaults, route_model
 from .storage import SQLiteStore
+from .tools import ensure_tool_defaults, execute_tool
 from .utils import make_log, new_id, now_iso
 
 
 def create_mission_plan(store: SQLiteStore, payload: OrchestratorPlanRequest) -> MissionPlanDetail:
     ensure_runtime_defaults(store)
+    ensure_tool_defaults(store)
     now = now_iso()
     goal = payload.goal.strip()
     is_florida_business_goal = _is_florida_business_goal(goal)
@@ -71,6 +74,7 @@ def create_mission_plan(store: SQLiteStore, payload: OrchestratorPlanRequest) ->
         )
         step = step.model_copy(
             update={
+                "requiredTools": step.requiredTools or _required_tools_for_step(step),
                 "selectedProvider": route.selectedProvider,
                 "selectedModel": route.selectedModel,
                 "executionMode": route.executionMode,
@@ -95,6 +99,7 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
     if plan is None:
         raise ValueError(f"Mission plan not found: {mission_plan_id}")
 
+    ensure_tool_defaults(store)
     started_at = now_iso()
     logs = [make_log(f"Alfonzo - Boss Agent started orchestrator run for '{plan.title}'.")]
     plan = plan.model_copy(update={"status": "running", "updatedAt": started_at})
@@ -104,6 +109,7 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
     context: dict = {}
     run_status = "completed"
     execution_counts = {"real_model": 0, "deterministic_fallback": 0, "placeholder": 0, "failed": 0, "paused": 0}
+    tool_counts = {"used": 0, "blocked": 0, "approval_required": 0}
 
     for step in steps:
         if step.approvalRequired or step.riskLevel in {"high", "critical"}:
@@ -119,6 +125,39 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
             logs.append(make_log(f"Step {step.stepNumber} blocked because dependencies are incomplete.", "warning"))
             run_status = "failed"
             break
+
+        tool_result = _check_and_record_step_tools(store, plan.id, step)
+        if tool_result["status"] == "approval_required":
+            step = _update_step(
+                store,
+                step,
+                status="awaiting_approval",
+                toolAccessStatus="approval_required",
+                toolExecutionIds=tool_result["executionIds"],
+                approvalGateId=tool_result.get("approvalGateId"),
+                blockedReason=tool_result["reason"],
+                output={"toolAccess": tool_result},
+            )
+            logs.append(make_log(f"Step {step.stepNumber} paused by tool approval: {tool_result['reason']}", "warning"))
+            tool_counts["approval_required"] += 1
+            execution_counts["paused"] += 1
+            run_status = "paused_for_approval"
+            break
+        if tool_result["status"] == "blocked":
+            step = _update_step(
+                store,
+                step,
+                status="blocked",
+                toolAccessStatus="blocked",
+                toolExecutionIds=tool_result["executionIds"],
+                blockedReason=tool_result["reason"],
+                error=tool_result["reason"],
+            )
+            logs.append(make_log(f"Step {step.stepNumber} blocked by tool access: {tool_result['reason']}", "warning"))
+            tool_counts["blocked"] += 1
+            run_status = "failed"
+            break
+        tool_counts["used"] += len(tool_result["executionIds"])
 
         route = route_model(
             store,
@@ -167,6 +206,7 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
             )
             output = {
                 "artifacts": artifacts,
+                "toolAccess": tool_result,
                 "executionResultId": execution.id,
                 "executionText": execution.output.get("text"),
                 "executionPreview": execution.output.get("preview"),
@@ -211,6 +251,8 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
                 settingInfluence=execution.settingInfluence,
                 durationMs=execution.durationMs,
                 timeoutSeconds=execution.timeoutSeconds,
+                toolAccessStatus="allowed",
+                toolExecutionIds=tool_result["executionIds"],
                 error=execution.error,
             )
             logs.append(
@@ -235,7 +277,9 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
     summary = (
         f"{summary} Runtime: {execution_counts['real_model']} real-model step(s), "
         f"{execution_counts['deterministic_fallback']} fallback step(s), "
-        f"{execution_counts['failed']} failed, {execution_counts['paused']} approval-paused."
+        f"{execution_counts['failed']} failed, {execution_counts['paused']} approval-paused. "
+        f"Tools: {tool_counts['used']} used, {tool_counts['blocked']} blocked, "
+        f"{tool_counts['approval_required']} approval-required."
     )
     logs.append(make_log(summary, "warning" if run_status == "paused_for_approval" else "success"))
     run = OrchestratorRun(
@@ -310,9 +354,54 @@ def _florida_business_steps(plan_id: str, now: str) -> List[MissionStep]:
 
 def _general_steps(plan_id: str, goal: str, now: str) -> List[MissionStep]:
     return [
-        MissionStep(id=new_id(), missionPlanId=plan_id, stepNumber=1, title="Clarify objective", description=f"Convert '{goal}' into a concrete local mission.", division="Command", assignedAgent="Alfonzo - Boss Agent", riskLevel="low", createdAt=now, updatedAt=now),
-        MissionStep(id=new_id(), missionPlanId=plan_id, stepNumber=2, title="Risk review", description="Identify approval gates before any external action.", division="Command", assignedAgent="Critic / Risk Agent", riskLevel="low", createdAt=now, updatedAt=now),
+        MissionStep(id=new_id(), missionPlanId=plan_id, stepNumber=1, title="Clarify objective", description=f"Convert '{goal}' into a concrete local mission.", division="Command", assignedAgent="Alfonzo - Boss Agent", riskLevel="low", requiredTools=["deterministic-local-reasoning", "local-database"], createdAt=now, updatedAt=now),
+        MissionStep(id=new_id(), missionPlanId=plan_id, stepNumber=2, title="Risk review", description="Identify approval gates before any external action.", division="Command", assignedAgent="Critic / Risk Agent", riskLevel="low", requiredTools=["deterministic-local-reasoning", "local-database"], createdAt=now, updatedAt=now),
     ]
+
+
+def _required_tools_for_step(step: MissionStep) -> List[str]:
+    tools = ["deterministic-local-reasoning", "local-database"]
+    if step.title == "Identify Florida niches":
+        tools.append("rss-news-fetch")
+    if step.title == "Audit websites":
+        tools.append("website-homepage-fetch")
+    if step.title == "Approval before contact":
+        tools.append("email-send")
+    return tools
+
+
+def _check_and_record_step_tools(store: SQLiteStore, plan_id: str, step: MissionStep) -> dict:
+    execution_ids: List[str] = []
+    required_tools = step.requiredTools or _required_tools_for_step(step)
+    for tool_id in required_tools:
+        execution = execute_tool(
+            store,
+            ToolExecutionRequest(
+                toolId=tool_id,
+                agentName=step.assignedAgent,
+                division=step.division,
+                requestedAction=f"safe_step:{step.title}",
+                missionPlanId=plan_id,
+                missionStepId=step.id,
+                riskLevel=step.riskLevel,
+                inputPreview=step.description,
+            ),
+        )
+        execution_ids.append(execution.id)
+        if execution.status == "approval_required":
+            return {
+                "status": "approval_required",
+                "executionIds": execution_ids,
+                "approvalGateId": execution.approvalGateId,
+                "reason": execution.outputPreview,
+            }
+        if execution.status in {"blocked", "failed"}:
+            return {
+                "status": "blocked",
+                "executionIds": execution_ids,
+                "reason": execution.error or execution.outputPreview,
+            }
+    return {"status": "allowed", "executionIds": execution_ids, "reason": "Required tools are available for safe local use."}
 
 
 def _run_step_artifacts(store: SQLiteStore, step: MissionStep, context: dict) -> dict:

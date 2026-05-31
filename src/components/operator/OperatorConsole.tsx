@@ -35,8 +35,8 @@ export function OperatorConsole({
     <section className="panel operator-panel">
       <div className="operator-header">
         <div>
-          <span className="eyebrow">Boss Console</span>
-          <h2>Alfonzo - Boss Agent</h2>
+          <span className="eyebrow">Operations / Dev Console</span>
+          <h2>Alfonzo Local Triage</h2>
         </div>
         <div>
           <p>Direct. Skeptical. Execution-focused. Profit-aware. Does not agree by default.</p>
@@ -48,7 +48,7 @@ export function OperatorConsole({
         <input
           value={command}
           onChange={(event) => setCommand(event.target.value)}
-          placeholder="State the objective. Alfonzo will convert it into local missions and delegate."
+          placeholder="Secondary local triage. Use Command Center for the main Alfonzo workflow."
         />
         <button aria-label="Submit command" type="submit">
           <SendHorizontal size={18} />

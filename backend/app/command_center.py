@@ -1,0 +1,185 @@
+from __future__ import annotations
+
+from .boss_agent import assess_command_with_execution
+from .models import CommandCenterRequest, CommandCenterResponse, CommandClassification
+from .orchestrator import create_mission_plan
+from .storage import SQLiteStore
+from .tools import check_tool_access, ensure_tool_defaults
+from .models import OrchestratorPlanRequest, ToolAccessCheckRequest
+from .utils import new_id, now_iso
+
+
+def handle_command_center_request(store: SQLiteStore, payload: CommandCenterRequest) -> CommandCenterResponse:
+    ensure_tool_defaults(store)
+    command = " ".join(payload.command.strip().split())
+    assessment = assess_command_with_execution(store, command)
+    classification = classify_command(command, assessment.approvalRequired)
+    timeline = [
+        "Command received by Alfonzo.",
+        f"Intent classified as {classification.detectedIntent}.",
+        f"Division selected: {classification.detectedDivision}.",
+        f"Workflow selected: {classification.recommendedWorkflow}.",
+        f"Agents assigned: {', '.join(classification.requiredAgents)}.",
+    ]
+
+    tool_warnings: list[str] = []
+    for tool_id in classification.requiredTools:
+        agent_name = _agent_for_tool(tool_id, classification.requiredAgents)
+        decision = check_tool_access(
+            store,
+            ToolAccessCheckRequest(
+                toolId=tool_id,
+                agentName=agent_name,
+                division=_division_for_tool(tool_id, classification.detectedDivision),
+                requestedAction="safe_local_use",
+                riskLevel=_risk_for_tool(tool_id, classification.riskLevel),
+            ),
+        )
+        timeline.append(f"Tool checked: {decision.toolName} -> {decision.decision}.")
+        if decision.decision != "allowed":
+            tool_warnings.append(decision.reason)
+
+    can_plan = classification.canRunNow and classification.detectedIntent not in {"capability_check", "approval_review", "system_status"}
+    mission_plan = create_mission_plan(store, OrchestratorPlanRequest(goal=command)) if can_plan else None
+    if mission_plan is not None:
+        timeline.append(f"Mission plan created with {len(mission_plan.steps)} step(s).")
+    if classification.approvalRequired:
+        timeline.append("Approval required before any external-facing or high-risk action.")
+    else:
+        timeline.append("Safe local steps may run automatically.")
+
+    return CommandCenterResponse(
+        id=new_id(),
+        command=command,
+        createdAt=now_iso(),
+        assessment=assessment,
+        classification=classification,
+        missionPlan=mission_plan,
+        timeline=timeline,
+        toolWarnings=tool_warnings,
+        recommendedNextActions=_recommended_actions(classification, bool(mission_plan)),
+    )
+
+
+def classify_command(command: str, approval_required: bool) -> CommandClassification:
+    text = command.lower()
+    division = "Command"
+    intent = "planning"
+    workflow = "General supervised mission plan"
+    agents = ["Alfonzo - Boss Agent", "Critic / Risk Agent"]
+    tools = ["deterministic-local-reasoning", "local-database"]
+    risk = "low"
+    blockers: list[str] = []
+
+    if any(term in text for term in ["florida", "local business", "businesses", "website help", "web services", "social media marketing", "lead"]):
+        division = "Local Business"
+        intent = "local_business_research"
+        workflow = "Florida Business Intelligence Scan"
+        agents = [
+            "Alfonzo - Boss Agent",
+            "Market Trends Agent",
+            "Florida Local Business Scout",
+            "Digital Presence Detective",
+            "Website Audit Agent",
+            "Offer Strategy Agent",
+            "Outreach Draft Agent",
+            "Critic / Risk Agent",
+        ]
+        tools = ["deterministic-local-reasoning", "local-database", "rss-news-fetch", "website-homepage-fetch", "email-draft"]
+        risk = "medium"
+    elif any(term in text for term in ["etsy", "shopify", "printify", "product", "listing", "e-commerce", "ecommerce"]):
+        division = "E-Commerce"
+        intent = "ecommerce_draft"
+        workflow = "E-Commerce draft workflow"
+        agents = ["Alfonzo - Boss Agent", "E-Commerce Agent", "Critic / Risk Agent"]
+        tools = ["deterministic-local-reasoning", "local-database", "etsy-draft", "shopify-draft", "printify-draft"]
+        risk = "high"
+        blockers.append("Marketplace draft tools are not configured for real store access.")
+    elif any(term in text for term in ["content", "brand", "post ideas", "content plan"]):
+        division = "Content Creation"
+        intent = "content_strategy"
+        workflow = "Content draft planning"
+        agents = ["Alfonzo - Boss Agent", "Content Strategy Agent", "Critic / Risk Agent"]
+        tools = ["deterministic-local-reasoning", "local-database", "social-media-draft"]
+        risk = "medium"
+    elif any(term in text for term in ["market scan", "news", "rss", "trends", "research"]):
+        division = "Market Intelligence"
+        intent = "market_scan"
+        workflow = "Market Trends Scan"
+        agents = ["Alfonzo - Boss Agent", "Market Trends Agent", "Research Agent"]
+        tools = ["deterministic-local-reasoning", "local-database", "rss-news-fetch"]
+        risk = "low"
+    elif any(term in text for term in ["capable", "capability", "what can", "agents do"]):
+        intent = "capability_check"
+        workflow = "System capability review"
+        agents = ["Alfonzo - Boss Agent"]
+        tools = ["deterministic-local-reasoning", "local-database"]
+    elif any(term in text for term in ["approval", "approve", "needs approval"]):
+        intent = "approval_review"
+        workflow = "Approval queue review"
+        agents = ["Alfonzo - Boss Agent", "Critic / Risk Agent"]
+        tools = ["deterministic-local-reasoning", "local-database"]
+        risk = "medium"
+    elif any(term in text for term in ["trade", "trading", "stock", "crypto", "finance"]):
+        division = "Finance Watcher"
+        intent = "finance_watch"
+        workflow = "Finance watcher brief"
+        agents = ["Alfonzo - Boss Agent", "Finance Watcher Agent", "Critic / Risk Agent"]
+        tools = ["deterministic-local-reasoning", "local-database", "trading-watcher"]
+        risk = "critical"
+        blockers.append("Trading execution is disabled.")
+
+    external_terms = ["send", "publish", "post", "buy", "purchase", "trade", "delete", "spend", "email", "dm"]
+    requires_approval = approval_required or any(term in text for term in external_terms) or risk in {"high", "critical"}
+    can_run_now = not requires_approval and not any("not configured" in blocker.lower() or "disabled" in blocker.lower() for blocker in blockers)
+    if requires_approval:
+        blockers.append("Approval required before external-facing, paid, destructive, legal, financial, or reputation-impacting action.")
+
+    return CommandClassification(
+        detectedDivision=division,
+        detectedIntent=intent,
+        recommendedWorkflow=workflow,
+        requiredAgents=agents,
+        requiredTools=tools,
+        riskLevel=risk,
+        approvalRequired=requires_approval,
+        canRunNow=can_run_now,
+        blockers=blockers,
+        nextAction="Run safe local planning/research steps." if can_run_now else "Review blockers and approve only the specific action you want executed.",
+    )
+
+
+def _recommended_actions(classification: CommandClassification, has_plan: bool) -> list[str]:
+    if classification.detectedIntent == "capability_check":
+        return ["Review Tools & Access.", "Check agent capability cards.", "Use fallback_only mode for fast UI validation."]
+    if classification.detectedIntent == "approval_review":
+        return ["Open Operations approval gates.", "Approve only specific actions with clear targets.", "Reject vague or external-facing requests."]
+    if has_plan:
+        return ["Run Safe Steps.", "Review generated outputs.", "Approve only external actions after evidence review."]
+    return [classification.nextAction, "Check Tools & Access for missing configuration.", "Keep external actions blocked until explicit approval."]
+
+
+def _agent_for_tool(tool_id: str, agents: list[str]) -> str:
+    if tool_id == "rss-news-fetch":
+        return "Market Trends Agent"
+    if tool_id == "website-homepage-fetch":
+        return "Website Audit Agent"
+    if tool_id == "email-draft":
+        return "Outreach Draft Agent"
+    return agents[0] if agents else "Alfonzo - Boss Agent"
+
+
+def _division_for_tool(tool_id: str, detected_division: str) -> str:
+    if tool_id == "rss-news-fetch":
+        return "Market Intelligence"
+    if tool_id in {"website-homepage-fetch", "email-draft"}:
+        return "Local Business"
+    return detected_division
+
+
+def _risk_for_tool(tool_id: str, fallback: str) -> str:
+    if tool_id in {"deterministic-local-reasoning", "local-database", "rss-news-fetch"}:
+        return "low"
+    if tool_id == "website-homepage-fetch":
+        return "medium"
+    return fallback

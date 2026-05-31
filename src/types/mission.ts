@@ -91,6 +91,31 @@ export interface OperatorAssessment {
   routeReason?: string;
 }
 
+export interface CommandClassification {
+  detectedDivision: string;
+  detectedIntent: string;
+  recommendedWorkflow: string;
+  requiredAgents: string[];
+  requiredTools: string[];
+  riskLevel: RiskLevel;
+  approvalRequired: boolean;
+  canRunNow: boolean;
+  blockers: string[];
+  nextAction: string;
+}
+
+export interface CommandCenterResponse {
+  id: string;
+  command: string;
+  createdAt: string;
+  assessment: OperatorAssessment;
+  classification: CommandClassification;
+  missionPlan?: MissionPlanDetail;
+  timeline: string[];
+  toolWarnings: string[];
+  recommendedNextActions: string[];
+}
+
 export type BusinessCategory =
   | "restaurant"
   | "fitness"
@@ -314,6 +339,11 @@ export interface MissionStep {
   durationMs?: number;
   timeoutSeconds?: number;
   error?: string;
+  requiredTools: string[];
+  toolAccessStatus: string;
+  toolExecutionIds: string[];
+  blockedReason?: string;
+  approvalGateId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -404,6 +434,87 @@ export interface ModelProvider {
   supportsVision: boolean;
   supportsCodeExecution: boolean;
   notes: string;
+}
+
+export type ToolStatus = "available" | "connected" | "disconnected" | "not_configured" | "disabled" | "error";
+export type ToolAutonomyLevel = "autonomous_safe" | "approval_required" | "manual_only" | "disabled";
+export type ToolExecutionStatus = "completed" | "failed" | "blocked" | "approval_required";
+export type ToolAccessDecisionValue = "allowed" | "blocked" | "approval_required";
+
+export interface ToolDefinition {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  status: ToolStatus;
+  riskLevel: RiskLevel;
+  autonomyLevel: ToolAutonomyLevel;
+  allowedAgents: string[];
+  allowedDivisions: string[];
+  requiredCapabilities: string[];
+  requiresApprovalForUse: boolean;
+  requiresApprovalForExternalAction: boolean;
+  readOnly: boolean;
+  draftOnly: boolean;
+  writeEnabled: boolean;
+  destructive: boolean;
+  externalFacing: boolean;
+  paidAction: boolean;
+  credentialRequired: boolean;
+  configured: boolean;
+  lastHealthCheckAt?: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ToolPermission {
+  id: string;
+  toolId: string;
+  agentName: string;
+  division: string;
+  canUse: boolean;
+  canRead: boolean;
+  canDraft: boolean;
+  canWrite: boolean;
+  canExecute: boolean;
+  requiresApproval: boolean;
+  maxRiskAllowedWithoutApproval: RiskLevel;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ToolExecutionRecord {
+  id: string;
+  toolId: string;
+  toolName: string;
+  agentName: string;
+  division: string;
+  missionPlanId?: string;
+  missionStepId?: string;
+  actionType: string;
+  inputPreview: string;
+  outputPreview: string;
+  status: ToolExecutionStatus;
+  riskLevel: RiskLevel;
+  approvalRequired: boolean;
+  approvalGateId?: string;
+  error?: string;
+  startedAt: string;
+  completedAt?: string;
+  durationMs?: number;
+}
+
+export interface ToolAccessDecision {
+  id: string;
+  toolId: string;
+  toolName: string;
+  agentName: string;
+  requestedAction: string;
+  decision: ToolAccessDecisionValue;
+  reason: string;
+  riskLevel: RiskLevel;
+  createdAt: string;
 }
 
 export interface ModelRouteDecision {

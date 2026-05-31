@@ -256,3 +256,21 @@ Do not claim hidden intelligence. The learning loop uses local records, feedback
 When adding real autonomy, route all execution through the local backend agent server. The backend should own credentials, tool execution, filesystem boundaries, queue workers, audit events, approval enforcement, email send queues, lead discovery integrations, and marketplace/finance controls. The React app should remain the cockpit: command intake, mission review, approvals, logs, memory, leads, and status.
 
 Future optional autostart/open-at-login support should use the official Tauri autostart plugin. Autostart must be optional, user-controlled from settings, and disabled by default.
+
+## Unified Command Center and Tools
+
+v1.0 makes Alfonzo Command Center the primary entry point. Future coding agents should keep this operating model:
+
+- The user starts with Alfonzo, not scattered workflow buttons.
+- Alfonzo classifies intent, chooses a division, selects a workflow, checks tool access, creates a mission plan when appropriate, and asks for approval only when required.
+- Existing panels remain available, but they are grouped under Command Center, Operations, Divisions, Tools & Access, Learning, and System.
+- Duplicate command inputs must be clearly labeled as secondary/testing/dev surfaces.
+
+The Tool Access Framework is the backend authority for what agents can actually use. Preserve these concepts:
+
+- `ToolDefinition`: what the tool is, risk, status, approval rules, and whether it is read-only, draft-only, external-facing, paid, destructive, or credential-gated.
+- `ToolPermission`: which agent/division can read, draft, write, or execute with the tool.
+- `ToolAccessDecision`: why a request was allowed, blocked, or approval-required.
+- `ToolExecutionRecord`: what tool action was attempted and how it ended.
+
+Agents may use deterministic local reasoning, SQLite, safe RSS reads, homepage-only website fetches, and local Ollama when configured. Agents may draft outreach, content, and commerce assets only as local drafts. Email sending, social posting, marketplace publishing, trading execution, paid API use, purchases, destructive actions, and production changes remain blocked or approval-gated.

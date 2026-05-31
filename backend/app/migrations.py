@@ -52,6 +52,10 @@ PAYLOAD_TABLES = [
     "outreach_drafts",
     "app_settings",
     "backend_status_snapshots",
+    "tool_definitions",
+    "tool_permissions",
+    "tool_executions",
+    "tool_access_decisions",
 ]
 
 
@@ -75,7 +79,29 @@ def _create_indexes(connection) -> None:
         )
 
 
+def _create_tool_access_tables(connection) -> None:
+    for table in [
+        "tool_definitions",
+        "tool_permissions",
+        "tool_executions",
+        "tool_access_decisions",
+    ]:
+        connection.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {table} (
+                id TEXT PRIMARY KEY,
+                payload TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            f"CREATE INDEX IF NOT EXISTS idx_{table}_created_at ON {table} (created_at DESC)"
+        )
+
+
 MIGRATIONS = [
     Migration(version=1, name="create_payload_tables", apply=_create_payload_tables),
     Migration(version=2, name="create_payload_indexes", apply=_create_indexes),
+    Migration(version=3, name="create_tool_access_tables", apply=_create_tool_access_tables),
 ]

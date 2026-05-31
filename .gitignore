@@ -22,3 +22,32 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Node / Tauri
+node_modules/
+dist/
+src-tauri/target/
+
+# Mission Control local runtime data
+backend/data/*.db
+backend/data/*.sqlite
+backend/data/*.db-*
+backend/data/backups/*
+!backend/data/.gitkeep
+!backend/data/backups/.gitkeep
+
+# Local env/secrets
+.env
+.env.*
+!.env.example
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/

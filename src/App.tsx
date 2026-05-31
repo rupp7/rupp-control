@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AgentRegistry } from "./components/agents/AgentRegistry";
 import { ApprovalPanel } from "./components/approvals/ApprovalPanel";
 import { BusinessOpportunitiesPanel } from "./components/business/BusinessOpportunitiesPanel";
+import { AlfonzoCommandCenter } from "./components/command/AlfonzoCommandCenter";
 import { DoctrinePanel } from "./components/doctrine/DoctrinePanel";
 import { ExecutionControlCenter } from "./components/execution/ExecutionControlCenter";
 import { DashboardGrid } from "./components/layout/DashboardGrid";
@@ -18,6 +19,7 @@ import { GuardrailsPanel } from "./components/system/GuardrailsPanel";
 import { IntegrationsPanel } from "./components/system/IntegrationsPanel";
 import { SystemDataPanel } from "./components/system/SystemDataPanel";
 import { SystemStatusPanel } from "./components/system/SystemStatusPanel";
+import { ToolAccessCenter } from "./components/tools/ToolAccessCenter";
 import { MarketTrendsPanel } from "./components/trends/MarketTrendsPanel";
 import { createSampleBusinessLeads } from "./data/sampleBusinessLeads";
 import { seedAgents } from "./data/seedAgents";
@@ -28,6 +30,7 @@ import {
   benchmarkAllOllamaModels,
   benchmarkOllamaModel,
   executeAgent,
+  executeTool,
   fetchBackendOpportunities,
   fetchBackendTrends,
   fetchAgentExecutions,
@@ -48,6 +51,10 @@ import {
   fetchMissionPlan,
   fetchModelProviders,
   fetchModelRouteDecisions,
+  fetchToolAccessDecisions,
+  fetchToolExecutions,
+  fetchToolPermissions,
+  fetchTools,
   fetchOrchestratorRuns,
   fetchAgentFeedback,
   fetchAgentPerformance,
@@ -84,6 +91,7 @@ import {
   submitMissionFeedback,
   submitRecommendationFeedback,
   submitRouteFeedback,
+  submitCommandCenterCommand,
   exportSystemData,
 } from "./services/backendClient";
 import type { ServiceHealth } from "./services";
@@ -100,6 +108,7 @@ import type {
   AgentRuntimeProfile,
   BusinessLead,
   BackupResponse,
+  CommandCenterResponse,
   DatabaseStatus,
   Division,
   ExecutionOptimizationRecommendation,
@@ -131,6 +140,10 @@ import type {
   RouteFeedbackRating,
   ScoringAdjustment,
   TrendItem,
+  ToolAccessDecision,
+  ToolDefinition,
+  ToolExecutionRecord,
+  ToolPermission,
   WebsiteAudit,
 } from "./types/mission";
 import {
@@ -150,6 +163,7 @@ import { timestamp } from "./utils/time";
 import "./styles/globals.css";
 
 type MissionInput = Omit<Mission, "id" | "createdAt" | "updatedAt" | "status">;
+type AppSection = "command" | "operations" | "divisions" | "tools" | "learning" | "system";
 
 const terminalStatuses: MissionStatus[] = ["completed", "failed", "rejected"];
 
@@ -226,6 +240,11 @@ function App() {
   const [databaseStatus, setDatabaseStatus] = useState<DatabaseStatus>();
   const [integrityCheck, setIntegrityCheck] = useState<IntegrityCheckResponse>();
   const [lastBackup, setLastBackup] = useState<BackupResponse>();
+  const [toolDefinitions, setToolDefinitions] = useState<ToolDefinition[]>([]);
+  const [toolPermissions, setToolPermissions] = useState<ToolPermission[]>([]);
+  const [toolExecutions, setToolExecutions] = useState<ToolExecutionRecord[]>([]);
+  const [toolAccessDecisions, setToolAccessDecisions] = useState<ToolAccessDecision[]>([]);
+  const [latestCommandResponse, setLatestCommandResponse] = useState<CommandCenterResponse>();
   const [ollamaHealth, setOllamaHealth] = useState<OllamaHealth>();
   const [ollamaModels, setOllamaModels] = useState<OllamaModelInfo[]>([]);
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
@@ -239,6 +258,7 @@ function App() {
   });
   const [selectedMissionId, setSelectedMissionId] = useState<string>();
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [activeSection, setActiveSection] = useState<AppSection>("command");
 
   const latestAssessment = operatorAssessments[0];
   const latestExecution = agentExecutions[0];
@@ -433,6 +453,39 @@ function App() {
     }
   }
 
+  async function submitUnifiedCommand(command: string) {
+    try {
+      const response = await submitCommandCenterCommand(command);
+      setLatestCommandResponse(response);
+      handleAssessment(response.assessment);
+      if (response.missionPlan) {
+        setMissionPlan(response.missionPlan);
+        setActiveSection("command");
+      }
+      await refreshRuntimeLayer();
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "connected",
+        detail: "FastAPI backend responded on 127.0.0.1:8765",
+      });
+      setActivityLog((current) => [
+        createLog(
+          `Alfonzo routed command to ${response.classification.detectedDivision}: ${response.classification.recommendedWorkflow}.`,
+          response.classification.canRunNow ? "success" : "warning",
+        ),
+        ...response.timeline.map((event) => createLog(`[Command Center] ${event}`, "info")),
+        ...current,
+      ]);
+    } catch {
+      await submitOperatorCommand(command);
+      setActivityLog((current) => [
+        createLog("Unified Command Center backend route failed. Alfonzo browser-local fallback handled the command.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
   async function testAlfonzo() {
     try {
       const execution = await executeAgent({
@@ -581,6 +634,10 @@ function App() {
         executionStatusData,
         databaseStatusData,
         integrityCheckData,
+        toolData,
+        permissionData,
+        toolExecutionData,
+        accessDecisionData,
       ] = await Promise.all([
         fetchDivisions(),
         fetchAgentRuntimeProfiles(),
@@ -609,6 +666,10 @@ function App() {
         fetchExecutionStatus(),
         getDatabaseStatus(),
         runIntegrityCheck(),
+        fetchTools(),
+        fetchToolPermissions(),
+        fetchToolExecutions(),
+        fetchToolAccessDecisions(),
       ]);
       setDivisions(divisionData);
       setRuntimeProfiles(profileData);
@@ -630,6 +691,10 @@ function App() {
       setDatabaseStatus(databaseStatusData);
       setIntegrityCheck(integrityCheckData);
       setLastBackup(databaseStatusData.lastBackup);
+      setToolDefinitions(toolData);
+      setToolPermissions(permissionData);
+      setToolExecutions(toolExecutionData);
+      setToolAccessDecisions(accessDecisionData);
     } catch {
       // Backend-offline fallback: leave runtime panels empty and keep the rest of the app usable.
     }
@@ -1168,6 +1233,29 @@ function App() {
     }
   }
 
+  async function testSafeTool(toolId: string) {
+    try {
+      const execution = await executeTool({
+        toolId,
+        agentName: "Alfonzo - Boss Agent",
+        division: "Command",
+        requestedAction: "safe_health_check",
+        riskLevel: "low",
+        inputPreview: "User requested safe tool-access health check from Tool Access Center.",
+      });
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(
+          `Tool ${execution.toolName} test returned ${execution.status.replace(/_/g, " ")}.`,
+          execution.status === "completed" ? "success" : "warning",
+        ),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Tool test failed because the backend is offline or tool access was blocked.", "warning"), ...current]);
+    }
+  }
+
   async function buildMissionPlan(goal: string) {
     try {
       const plan = await createOrchestratorPlan(goal);
@@ -1294,6 +1382,24 @@ function App() {
     ]);
   }
 
+  const sectionPurpose: Record<AppSection, string> = {
+    command: "Tell Alfonzo what outcome you want. He routes divisions, tools, agents, plans, and approvals.",
+    operations: "Watch mission plans, steps, approvals, run history, manual missions, and logs.",
+    divisions: "Inspect specialized business areas and the workflows each division owns.",
+    tools: "See what agents can actually use, what is connected, and what remains blocked.",
+    learning: "Teach the system what is useful through feedback, insights, scoring, and memory.",
+    system: "Backups, database status, guardrails, docs, integrations, and local app settings.",
+  };
+
+  const sections: { id: AppSection; label: string }[] = [
+    { id: "command", label: "Command Center" },
+    { id: "operations", label: "Operations" },
+    { id: "divisions", label: "Divisions" },
+    { id: "tools", label: "Tools & Access" },
+    { id: "learning", label: "Learning" },
+    { id: "system", label: "System" },
+  ];
+
   return (
     <div className="app-shell">
       <TopStatusBar
@@ -1302,122 +1408,186 @@ function App() {
         runningCount={runningCount}
         currentTime={currentTime}
       />
+      <nav className="mission-nav" aria-label="Mission Control sections">
+        {sections.map((section) => (
+          <button
+            className={activeSection === section.id ? "active" : ""}
+            key={section.id}
+            onClick={() => setActiveSection(section.id)}
+            type="button"
+          >
+            {section.label}
+          </button>
+        ))}
+      </nav>
+      <div className="section-purpose active-section-purpose">{sectionPurpose[activeSection]}</div>
       <DashboardGrid>
-        <OperatorConsole
-          agents={agents}
-          latestAssessment={latestAssessment}
-          alfonzoStatusLabel={alfonzoStatusLabel}
-          alfonzoRouteDetail={alfonzoRouteDetail}
-          onSubmitCommand={submitOperatorCommand}
-          onTestAlfonzo={testAlfonzo}
-          onAddSuggestedMission={addSuggestedMission}
-        />
-        <MissionQueue
-          missions={missions}
-          agents={agents}
-          selectedMissionId={selectedMissionId}
-          onSelectMission={setSelectedMissionId}
-          onStatusChange={updateMissionStatus}
-          onDeleteMission={deleteMission}
-        />
-        <MissionCreator agents={agents} onCreateMission={addMission} />
-        <AutonomousOperationsPanel
-          missionPlan={missionPlan}
-          approvalGates={approvalGates}
-          orchestratorRuns={orchestratorRuns}
-          onCreatePlan={buildMissionPlan}
-          onRunSafeSteps={runSafeOrchestratorSteps}
-          onApproveGate={(gateId) => decideGate(gateId, true)}
-          onRejectGate={(gateId) => decideGate(gateId, false)}
-          onMissionFeedback={submitMissionLearningFeedback}
-          onAgentFeedback={submitAgentLearningFeedback}
-          onRecommendationFeedback={submitRecommendationLearningFeedback}
-        />
-        <RuntimePanels
-          divisions={divisions}
-          profiles={runtimeProfiles}
-          providers={modelProviders}
-          routeDecisions={routeDecisions}
-          ollamaHealth={ollamaHealth}
-          ollamaModels={ollamaModels}
-          latestExecution={latestExecution}
-          onRouteFeedback={submitRouteLearningFeedback}
-          onRefreshOllama={refreshOllamaRuntime}
-          onTestOllama={testOllamaRuntime}
-          onExecuteAgent={runAgentExecutionTest}
-        />
-        <ExecutionControlCenter
-          settings={executionSettings}
-          status={executionStatus}
-          ollamaModels={executionStatus?.availableOllamaModels ?? ollamaModels}
-          recommendations={executionRecommendations}
-          benchmarkResults={benchmarkResults}
-          onPatchSettings={updateExecutionSettings}
-          onResetDefaults={resetExecutionDefaults}
-          onOptimizeForMachine={optimizeExecutionSettings}
-          onGenerateRecommendations={generateExecutionRecommendations}
-          onBenchmarkModel={runModelBenchmark}
-          onBenchmarkAll={runAllModelBenchmarks}
-        />
-        <BusinessOpportunitiesPanel
-          leads={businessLeads}
-          websiteAudits={websiteAudits}
-          learningMemory={learningMemory}
-          scoringAdjustments={scoringAdjustments}
-          onCreateScannerMission={createLocalBusinessScanMission}
-          onTriggerBackendScan={triggerBackendBusinessScan}
-          onRunFloridaScan={runFloridaScan}
-          onCreateOutreachDraft={createOutreachDraft}
-          onDigitalPresenceAudit={(leadId) => runLeadAction(leadId, "presence")}
-          onWebsiteAudit={(leadId) => runLeadAction(leadId, "website")}
-          onNoWebsiteOpportunity={(leadId) => runLeadAction(leadId, "noWebsite")}
-          onGenerateOffer={(leadId) => runLeadAction(leadId, "offer")}
-          onRecordOutcome={recordOutcome}
-          onSummarizeLearning={summarizeLearning}
-          onLeadFeedback={submitLeadLearningFeedback}
-        />
-        <LearningCenterPanel
-          insights={learningInsights}
-          scoringAdjustments={scoringAdjustments}
-          performance={agentPerformance}
-          agentFeedback={agentFeedback}
-          missionFeedback={missionFeedback}
-          leadFeedback={leadFeedback}
-          recommendationFeedback={recommendationFeedback}
-          routeFeedback={routeFeedback}
-          onGenerateInsights={generateInsights}
-          onRecalculateScoring={recalculateScoring}
-          onRecalculatePerformance={recalculatePerformance}
-        />
-        <MarketTrendsPanel
-          trends={trendItems}
-          opportunities={marketOpportunities}
-          onRunTrendScan={runMarketTrendsScan}
-          onGenerateMissions={generateMissionsFromOpportunities}
-          onRunScout={runLocalBusinessScout}
-        />
-        <AgentRegistry agents={agents} />
-        <ApprovalPanel
-          missions={missions}
-          agents={agents}
-          onApprove={(missionId) => updateMissionStatus(missionId, "approved")}
-          onReject={(missionId) => updateMissionStatus(missionId, "rejected")}
-        />
-        <ActivityLog entries={activityLog} />
-        <MemoryPanel notes={memoryNotes} onAddNote={addMemoryNote} />
-        <SystemStatusPanel serviceHealth={systemStatus} onCheckBackend={testBackendHealth} />
-        <SystemDataPanel
-          databaseStatus={databaseStatus}
-          integrityCheck={integrityCheck}
-          lastBackup={lastBackup}
-          onRefresh={refreshDatabaseSystem}
-          onExport={exportPersistenceData}
-          onBackup={createDatabaseBackup}
-          onReset={resetBackendPersistence}
-        />
-        <GuardrailsPanel onResetLocalData={resetLocalData} />
-        <DoctrinePanel />
-        <IntegrationsPanel />
+        {activeSection === "command" && (
+          <AlfonzoCommandCenter
+            latestResponse={latestCommandResponse}
+            missionPlan={missionPlan}
+            approvalGates={approvalGates}
+            recentActivity={activityLog}
+            activeMissionCount={activeMissions}
+            pendingApprovalCount={approvalCount + approvalGates.filter((gate) => gate.status === "pending").length}
+            executionSettings={executionSettings}
+            executionStatus={executionStatus}
+            alfonzoStatusLabel={alfonzoStatusLabel}
+            onSubmitCommand={submitUnifiedCommand}
+            onRunSafeSteps={runSafeOrchestratorSteps}
+          />
+        )}
+
+        {activeSection === "operations" && (
+          <>
+            <AutonomousOperationsPanel
+              missionPlan={missionPlan}
+              approvalGates={approvalGates}
+              orchestratorRuns={orchestratorRuns}
+              onCreatePlan={buildMissionPlan}
+              onRunSafeSteps={runSafeOrchestratorSteps}
+              onApproveGate={(gateId) => decideGate(gateId, true)}
+              onRejectGate={(gateId) => decideGate(gateId, false)}
+              onMissionFeedback={submitMissionLearningFeedback}
+              onAgentFeedback={submitAgentLearningFeedback}
+              onRecommendationFeedback={submitRecommendationLearningFeedback}
+            />
+            <MissionQueue
+              missions={missions}
+              agents={agents}
+              selectedMissionId={selectedMissionId}
+              onSelectMission={setSelectedMissionId}
+              onStatusChange={updateMissionStatus}
+              onDeleteMission={deleteMission}
+            />
+            <MissionCreator agents={agents} onCreateMission={addMission} />
+            <OperatorConsole
+              agents={agents}
+              latestAssessment={latestAssessment}
+              alfonzoStatusLabel={alfonzoStatusLabel}
+              alfonzoRouteDetail={alfonzoRouteDetail}
+              onSubmitCommand={submitOperatorCommand}
+              onTestAlfonzo={testAlfonzo}
+              onAddSuggestedMission={addSuggestedMission}
+            />
+            <ApprovalPanel
+              missions={missions}
+              agents={agents}
+              onApprove={(missionId) => updateMissionStatus(missionId, "approved")}
+              onReject={(missionId) => updateMissionStatus(missionId, "rejected")}
+            />
+            <ActivityLog entries={activityLog} />
+          </>
+        )}
+
+        {activeSection === "divisions" && (
+          <>
+            <BusinessOpportunitiesPanel
+              leads={businessLeads}
+              websiteAudits={websiteAudits}
+              learningMemory={learningMemory}
+              scoringAdjustments={scoringAdjustments}
+              onCreateScannerMission={createLocalBusinessScanMission}
+              onTriggerBackendScan={triggerBackendBusinessScan}
+              onRunFloridaScan={runFloridaScan}
+              onCreateOutreachDraft={createOutreachDraft}
+              onDigitalPresenceAudit={(leadId) => runLeadAction(leadId, "presence")}
+              onWebsiteAudit={(leadId) => runLeadAction(leadId, "website")}
+              onNoWebsiteOpportunity={(leadId) => runLeadAction(leadId, "noWebsite")}
+              onGenerateOffer={(leadId) => runLeadAction(leadId, "offer")}
+              onRecordOutcome={recordOutcome}
+              onSummarizeLearning={summarizeLearning}
+              onLeadFeedback={submitLeadLearningFeedback}
+            />
+            <MarketTrendsPanel
+              trends={trendItems}
+              opportunities={marketOpportunities}
+              onRunTrendScan={runMarketTrendsScan}
+              onGenerateMissions={generateMissionsFromOpportunities}
+              onRunScout={runLocalBusinessScout}
+            />
+            <AgentRegistry agents={agents} />
+          </>
+        )}
+
+        {activeSection === "tools" && (
+          <>
+            <ToolAccessCenter
+              tools={toolDefinitions}
+              permissions={toolPermissions}
+              executions={toolExecutions}
+              decisions={toolAccessDecisions}
+              profiles={runtimeProfiles}
+              latestExecutions={agentExecutions}
+              performance={agentPerformance}
+              onRefresh={refreshRuntimeLayer}
+              onTestSafeTool={testSafeTool}
+            />
+            <RuntimePanels
+              divisions={divisions}
+              profiles={runtimeProfiles}
+              providers={modelProviders}
+              routeDecisions={routeDecisions}
+              ollamaHealth={ollamaHealth}
+              ollamaModels={ollamaModels}
+              latestExecution={latestExecution}
+              onRouteFeedback={submitRouteLearningFeedback}
+              onRefreshOllama={refreshOllamaRuntime}
+              onTestOllama={testOllamaRuntime}
+              onExecuteAgent={runAgentExecutionTest}
+            />
+            <ExecutionControlCenter
+              settings={executionSettings}
+              status={executionStatus}
+              ollamaModels={executionStatus?.availableOllamaModels ?? ollamaModels}
+              recommendations={executionRecommendations}
+              benchmarkResults={benchmarkResults}
+              onPatchSettings={updateExecutionSettings}
+              onResetDefaults={resetExecutionDefaults}
+              onOptimizeForMachine={optimizeExecutionSettings}
+              onGenerateRecommendations={generateExecutionRecommendations}
+              onBenchmarkModel={runModelBenchmark}
+              onBenchmarkAll={runAllModelBenchmarks}
+            />
+            <SystemStatusPanel serviceHealth={systemStatus} onCheckBackend={testBackendHealth} />
+            <IntegrationsPanel />
+          </>
+        )}
+
+        {activeSection === "learning" && (
+          <>
+            <LearningCenterPanel
+              insights={learningInsights}
+              scoringAdjustments={scoringAdjustments}
+              performance={agentPerformance}
+              agentFeedback={agentFeedback}
+              missionFeedback={missionFeedback}
+              leadFeedback={leadFeedback}
+              recommendationFeedback={recommendationFeedback}
+              routeFeedback={routeFeedback}
+              onGenerateInsights={generateInsights}
+              onRecalculateScoring={recalculateScoring}
+              onRecalculatePerformance={recalculatePerformance}
+            />
+            <MemoryPanel notes={memoryNotes} onAddNote={addMemoryNote} />
+          </>
+        )}
+
+        {activeSection === "system" && (
+          <>
+            <SystemDataPanel
+              databaseStatus={databaseStatus}
+              integrityCheck={integrityCheck}
+              lastBackup={lastBackup}
+              onRefresh={refreshDatabaseSystem}
+              onExport={exportPersistenceData}
+              onBackup={createDatabaseBackup}
+              onReset={resetBackendPersistence}
+            />
+            <GuardrailsPanel onResetLocalData={resetLocalData} />
+            <DoctrinePanel />
+          </>
+        )}
       </DashboardGrid>
     </div>
   );

@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agent_executor import execute_agent
+from .command_center import handle_command_center_request
 from .database import resolve_db_path
 from .boss_agent import assess_command_with_execution
 from .execution_intelligence import (
@@ -20,6 +21,7 @@ from .market_trends import create_missions_from_opportunities, run_market_trends
 from .ollama_client import OllamaClient, OllamaError
 from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
 from .runtime import ensure_runtime_defaults, refresh_model_provider_statuses, route_model
+from .tools import check_tool_access, ensure_tool_defaults, execute_tool
 from .learning import generate_learning_insights, recalculate_agent_performance, recalculate_scoring_adjustments
 from .florida_intelligence import (
     audit_website,
@@ -63,6 +65,8 @@ from .models import (
     AgentExecutionResult,
     AgentPerformanceSummary,
     BackupResponse,
+    CommandCenterRequest,
+    CommandCenterResponse,
     Division,
     DatabaseStatusResponse,
     ExecutionOptimizationRecommendation,
@@ -94,6 +98,14 @@ from .models import (
     ScoringAdjustment,
     ScoringAdjustmentPatch,
     SystemExportResponse,
+    ToolAccessCheckRequest,
+    ToolAccessDecision,
+    ToolDefinition,
+    ToolDefinitionPatch,
+    ToolExecutionRecord,
+    ToolExecutionRequest,
+    ToolPermission,
+    ToolPermissionPatch,
     WebsiteAudit,
     WebsiteAuditCreate,
     TrendItem,
@@ -108,6 +120,7 @@ logger = logging.getLogger("mission-control-backend")
 
 store = SQLiteStore(DB_PATH)
 ensure_runtime_defaults(store)
+ensure_tool_defaults(store)
 logger.warning(
     "Mission Control backend database initialized at %s (schema v%s). Warnings: %s",
     store.db_path,
@@ -149,6 +162,11 @@ def agents():
 @app.post("/boss-agent/assess")
 def boss_agent_assess(payload: BossAgentAssessRequest):
     return assess_command_with_execution(store, payload.userCommand)
+
+
+@app.post("/command-center/submit", response_model=CommandCenterResponse)
+def command_center_submit(payload: CommandCenterRequest):
+    return handle_command_center_request(store, payload)
 
 
 @app.get("/missions", response_model=list[Mission])
@@ -250,6 +268,65 @@ def patch_model_provider(provider_id: str, payload: ModelProviderPatch):
     if provider is None:
         raise HTTPException(status_code=404, detail="Model provider not found")
     return provider
+
+
+@app.get("/tools", response_model=list[ToolDefinition])
+def tools():
+    ensure_tool_defaults(store)
+    return store.list_tool_definitions()
+
+
+@app.get("/tools/permissions", response_model=list[ToolPermission])
+def tool_permissions():
+    ensure_tool_defaults(store)
+    return store.list_tool_permissions()
+
+
+@app.get("/tools/executions", response_model=list[ToolExecutionRecord])
+def tool_executions():
+    return store.list_tool_executions()
+
+
+@app.get("/tools/access-decisions", response_model=list[ToolAccessDecision])
+def tool_access_decisions():
+    return store.list_tool_access_decisions()
+
+
+@app.get("/tools/{tool_id}", response_model=ToolDefinition)
+def tool_detail(tool_id: str):
+    ensure_tool_defaults(store)
+    tool = store.get_tool_definition(tool_id)
+    if tool is None:
+        raise HTTPException(status_code=404, detail="Tool not found")
+    return tool
+
+
+@app.patch("/tools/{tool_id}", response_model=ToolDefinition)
+def patch_tool(tool_id: str, payload: ToolDefinitionPatch):
+    ensure_tool_defaults(store)
+    tool = store.update_tool_definition(tool_id, payload)
+    if tool is None:
+        raise HTTPException(status_code=404, detail="Tool not found")
+    return tool
+
+
+@app.patch("/tools/permissions/{permission_id}", response_model=ToolPermission)
+def patch_tool_permission(permission_id: str, payload: ToolPermissionPatch):
+    ensure_tool_defaults(store)
+    permission = store.update_tool_permission(permission_id, payload)
+    if permission is None:
+        raise HTTPException(status_code=404, detail="Tool permission not found")
+    return permission
+
+
+@app.post("/tools/check-access", response_model=ToolAccessDecision)
+def tool_check_access(payload: ToolAccessCheckRequest):
+    return check_tool_access(store, payload)
+
+
+@app.post("/tools/execute", response_model=ToolExecutionRecord)
+def tool_execute(payload: ToolExecutionRequest):
+    return execute_tool(store, payload)
 
 
 @app.post("/model-router/route", response_model=ModelRouteDecision)
@@ -381,6 +458,7 @@ def system_reset_local_data(payload: ResetLocalDataRequest):
     backup = store.create_backup() if payload.createBackup else None
     store.reset_local_data()
     ensure_runtime_defaults(store)
+    ensure_tool_defaults(store)
     return ResetLocalDataResponse(
         success=True,
         backupPath=backup.backupPath if backup else None,

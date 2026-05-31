@@ -1022,9 +1022,120 @@ textarea:focus {
 }
 
 .warning-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: #ffd37a;
   font-size: 0.82rem;
   line-height: 1.45;
+}
+
+.mission-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.mission-nav button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid rgba(117, 235, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(8, 20, 26, 0.82);
+  color: #a8c4cf;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+}
+
+.mission-nav button.active {
+  border-color: rgba(126, 238, 255, 0.55);
+  background: rgba(20, 77, 86, 0.72);
+  color: #f4feff;
+  box-shadow: 0 0 24px rgba(91, 230, 255, 0.13);
+}
+
+.section-purpose {
+  color: #9db7c2;
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+
+.active-section-purpose {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(117, 235, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.command-center-panel,
+.tool-access-panel {
+  grid-column: span 4;
+}
+
+.command-center-heading {
+  align-items: flex-start;
+}
+
+.command-center-input {
+  margin-top: 12px;
+}
+
+.example-command-grid,
+.command-summary-grid,
+.command-output-grid,
+.tool-grid {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.example-command-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.example-command-grid button {
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: left;
+  white-space: normal;
+}
+
+.command-summary-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.command-output-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tool-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tool-card {
+  align-content: start;
+}
+
+.tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-cloud span {
+  padding: 5px 7px;
+  border: 1px solid rgba(117, 235, 255, 0.14);
+  border-radius: 999px;
+  color: #a9dce7;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.68rem;
+}
+
+.recommended-next-card .primary-button {
+  width: fit-content;
 }
 
 .runtime-section {
@@ -1161,6 +1272,8 @@ textarea:focus {
   }
 
   .operator-panel,
+  .command-center-panel,
+  .tool-access-panel,
   .autonomous-panel,
   .runtime-panel,
   .learning-panel,
@@ -1196,6 +1309,10 @@ textarea:focus {
   .lead-meta-grid,
   .lead-action-grid,
   .filter-row,
+  .example-command-grid,
+  .command-summary-grid,
+  .command-output-grid,
+  .tool-grid,
   .intelligence-subgrid,
   .runtime-grid,
   .trends-layout {

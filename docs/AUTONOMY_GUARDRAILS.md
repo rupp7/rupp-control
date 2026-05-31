@@ -179,6 +179,44 @@ Timeouts, missing models, provider errors, and concurrency limits must be visibl
 
 Paid/cloud providers remain disabled unless explicitly configured and allowed. No execution mode may bypass approval gates for email, outreach, posting, publishing, spending, trading, purchases, file deletion, paid APIs, or production changes.
 
+## Tool Access Rule
+
+Agents do not get implicit tool access because they have a model route or mission step. Tool access must be checked through the Tool Access Framework.
+
+Tool decisions must consider:
+
+- tool risk
+- agent permission
+- division
+- requested action
+- external-facing status
+- paid action status
+- destructive status
+- configuration status
+- approval requirements
+- current autonomy rules
+
+Safe tools may be used automatically for local-only work:
+
+- deterministic local reasoning
+- local SQLite operational records
+- public RSS/news reads with conservative limits
+- homepage-only website fetches with timeout
+- Ollama local model reasoning/drafting when configured
+
+Tools requiring approval or blocked status include:
+
+- email sending
+- social posting
+- Etsy/Shopify/Printify publishing
+- trades or financial execution
+- purchases or paid APIs
+- file deletion or destructive reset
+- browser automation against external systems
+- Codex file edits unless explicitly permitted
+
+If a tool is disabled, not configured, or unavailable, the system must say so and must not pretend the tool ran. If a safe fallback is used, the fallback reason must be recorded.
+
 ## Feedback and Learning Rule
 
 The feedback loop may change local ranking, routing preference, scoring adjustments, and recommendation priority. It may not authorize external action by itself.
