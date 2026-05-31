@@ -204,6 +204,10 @@ h3 {
   grid-column: span 2;
 }
 
+.execution-panel {
+  grid-column: span 2;
+}
+
 .learning-panel {
   grid-column: span 2;
 }
@@ -651,6 +655,11 @@ textarea:focus {
   color: #8aa7b5 !important;
 }
 
+.service-status-unavailable,
+.service-status-error {
+  color: #ff8da2 !important;
+}
+
 .guardrail-item {
   gap: 8px;
   color: #ffd6df;
@@ -954,6 +963,64 @@ textarea:focus {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   padding: 0 12px 12px;
+}
+
+.execution-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+
+.execution-overview {
+  align-content: start;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-section {
+  align-content: start;
+}
+
+.settings-row,
+.role-setting,
+.toggle-setting {
+  display: grid;
+  gap: 6px;
+  color: #acc3ce;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.role-setting strong {
+  color: #f4feff;
+  font-size: 0.78rem;
+  text-transform: none;
+}
+
+.toggle-setting {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid rgba(117, 235, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.toggle-setting input {
+  width: 18px;
+  min-height: 18px;
+}
+
+.warning-line {
+  color: #ffd37a;
+  font-size: 0.82rem;
+  line-height: 1.45;
 }
 
 .runtime-section {

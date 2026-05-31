@@ -9,6 +9,14 @@ from .models import (
     ModelRouteRequest,
 )
 from .ollama_client import OllamaClient
+from .execution_intelligence import (
+    apply_mode_to_role,
+    choose_best_local_model,
+    ensure_execution_settings,
+    provider_status,
+    role_for_agent,
+    settings_for_role,
+)
 from .storage import SQLiteStore
 from .utils import new_id, now_iso
 
@@ -72,6 +80,7 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
                 )
             )
     _migrate_runtime_profiles(store)
+    ensure_execution_settings(store)
     refresh_model_provider_statuses(store)
 
 
@@ -141,20 +150,43 @@ def _migrate_runtime_profiles(store: SQLiteStore) -> None:
 
 def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDecision:
     ensure_runtime_defaults(store)
-    refresh_model_provider_statuses(store)
+    settings = ensure_execution_settings(store)
+    providers_list = refresh_model_provider_statuses(store)
     profiles = store.list_runtime_profiles()
     profile = next((candidate for candidate in profiles if candidate.agentName == request.agentName), None)
-    providers = {provider.id: provider for provider in store.list_model_providers()}
+    providers = {provider.id: provider for provider in providers_list}
+    ollama_health = OllamaClient().health()
+    available_models = [model.name for model in ollama_health.models]
+    profile_division = profile.division if profile else "Unknown"
+    role = role_for_agent(request.agentName, profile_division, request.taskType)
+    role_settings = apply_mode_to_role(settings, role, settings_for_role(settings, role))
     fallback_used = False
-    execution_mode = "deterministic_fallback"
+    execution_mode = "real_model"
+    warning = None
+    provider_health = "not_configured"
+    model_availability = "not_checked"
+    setting_influence = role_settings.get("settingInfluence", f"{settings.mode} mode selected role {role}.")
+    timeout_seconds = int(role_settings["timeout"])
+    expected_speed = "unknown"
+    expected_quality = "medium"
 
-    if profile and profile.enabled:
-        selected_provider = profile.preferredModelProvider
-        selected_model = profile.preferredModel
-        provider = providers.get(selected_provider)
-        reason = f"Preferred runtime for {profile.agentName} in {profile.division}."
-        if selected_provider == "ollama-local" and ":" not in selected_model:
-            selected_model = "llama3.2:3b"
+    if profile is None or not profile.enabled:
+        fallback_used = True
+        selected_provider = "deterministic-local"
+        selected_model = "local-stub"
+        reason = "No enabled runtime profile matched; using deterministic local fallback."
+        execution_mode = "deterministic_fallback"
+    elif not role_settings["enabled"]:
+        fallback_used = True
+        selected_provider = "deterministic-local"
+        selected_model = profile.fallbackModel or settings.defaultModel
+        reason = f"{request.agentName} routed to deterministic fallback. {setting_influence}"
+        execution_mode = "deterministic_fallback"
+    else:
+        selected_provider = str(role_settings["provider"])
+        selected_model = str(role_settings["model"])
+        provider_health = provider_status(providers_list, selected_provider)
+        reason = f"{request.agentName} matched {role} role. {setting_influence}"
         route_feedback = [
             feedback for feedback in store.list_route_feedback()
             if feedback.agentName == request.agentName
@@ -166,35 +198,79 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
             fallback_used = True
             selected_provider = profile.fallbackModelProvider
             selected_model = profile.fallbackModel
-            reason = "Past route feedback was negative for this provider/task; using fallback unless a stronger provider is explicitly configured."
-        if provider is None or provider.status != "connected":
+            reason = "Past route feedback was negative for this provider/task; using deterministic fallback until route quality improves."
+            execution_mode = "deterministic_fallback"
+            warning = "Route feedback lowered this provider priority."
+        elif settings.mode == "local_only" and selected_provider.startswith("openai"):
             fallback_used = True
-            selected_provider = profile.fallbackModelProvider
-            selected_model = profile.fallbackModel
-            reason = "Preferred provider is not connected/configured; using deterministic local fallback. No paid or cloud model call made."
+            selected_provider = "deterministic-local"
+            selected_model = settings.defaultModel
+            reason = "local_only mode blocks cloud providers; using deterministic fallback."
+            execution_mode = "deterministic_fallback"
+            warning = "Cloud provider blocked by local_only mode."
+        elif selected_provider.startswith("openai") and provider_health != "connected":
+            fallback_used = True
+            selected_provider = "deterministic-local"
+            selected_model = settings.defaultModel
+            reason = "Cloud provider is not configured; router refused silent paid/cloud escalation."
+            execution_mode = "deterministic_fallback"
+            warning = "Paid/cloud provider not configured."
         elif selected_provider == "ollama-local":
-            available_models = [model.name for model in OllamaClient().list_models()]
-            if available_models and selected_model not in available_models:
-                selected_model = available_models[0]
-                reason = f"Preferred runtime for {profile.agentName} in {profile.division}. Routed to available Ollama model {selected_model}."
-    else:
-        fallback_used = True
-        selected_provider = "deterministic-local"
-        selected_model = "local-stub"
-        reason = "No enabled runtime profile matched; using deterministic local fallback."
-
-    if selected_provider.startswith("openai") and providers.get(selected_provider, None) and providers[selected_provider].status != "connected":
-        fallback_used = True
-        selected_provider = "deterministic-local"
-        selected_model = "local-stub"
-        reason = "Cloud provider is not configured; router refused silent paid/cloud escalation."
+            provider_health = "connected" if ollama_health.available else ollama_health.status
+            if not ollama_health.available:
+                fallback_used = True
+                selected_provider = "deterministic-local"
+                selected_model = settings.defaultModel
+                reason = "Ollama is disconnected; using deterministic fallback. No paid or cloud model call made."
+                execution_mode = "deterministic_fallback"
+                warning = "Ollama disconnected."
+                model_availability = "unavailable_provider"
+            elif not available_models:
+                fallback_used = True
+                selected_provider = "deterministic-local"
+                selected_model = settings.defaultModel
+                reason = "Ollama is connected but no local models are installed; using deterministic fallback."
+                execution_mode = "deterministic_fallback"
+                warning = "No Ollama models found."
+                model_availability = "no_models"
+            elif selected_model not in available_models:
+                if settings.enableFallbackOnModelMissing:
+                    fallback_used = True
+                    selected_provider = "deterministic-local"
+                    selected_model = settings.defaultModel
+                    reason = f"Configured model is missing. Installed models: {', '.join(available_models)}. Using fallback."
+                    execution_mode = "deterministic_fallback"
+                    warning = "Configured local model missing."
+                    model_availability = "missing"
+                else:
+                    selected_model = choose_best_local_model(available_models)
+                    reason = f"Configured model missing; routed to available model {selected_model} because fallback-on-missing is disabled."
+                    model_availability = "substituted"
+            else:
+                model_availability = "available"
+                expected_speed = "moderate"
+                expected_quality = "high" if role in {"alfonzo", "critic"} else "medium"
+        elif selected_provider == "deterministic-local":
+            fallback_used = True
+            execution_mode = "deterministic_fallback"
+            provider_health = "connected"
+            model_availability = "local_rules"
+            expected_speed = "fast"
+            expected_quality = "medium"
+        elif provider_health != "connected":
+            fallback_used = True
+            selected_provider = "deterministic-local"
+            selected_model = settings.defaultModel
+            reason = "Preferred provider is not connected/configured; using deterministic local fallback."
+            execution_mode = "deterministic_fallback"
+            warning = "Provider unavailable."
 
     if selected_provider == "deterministic-local":
-        execution_mode = "deterministic_fallback"
-    elif providers.get(selected_provider) and providers[selected_provider].status == "connected":
-        execution_mode = "real_model"
-    else:
-        execution_mode = "placeholder"
+        expected_speed = "fast"
+        expected_quality = "medium" if role in {"research", "drafting", "operational"} else "low"
+        provider_health = "connected"
+        if model_availability == "not_checked":
+            model_availability = "local_rules"
 
     decision = ModelRouteDecision(
         id=new_id(),
@@ -207,6 +283,13 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
         fallbackUsed=fallback_used,
         estimatedCostLevel="low" if selected_provider == "deterministic-local" else request.costSensitivity,
         riskLevel=request.riskLevel,
+        settingInfluence=setting_influence,
+        providerHealthAtDecision=provider_health,
+        modelAvailabilityAtDecision=model_availability,
+        timeoutSeconds=timeout_seconds,
+        expectedSpeed=expected_speed,
+        expectedQuality=expected_quality,
+        warning=warning,
         createdAt=now_iso(),
     )
     return store.save_model_route_decision(decision)

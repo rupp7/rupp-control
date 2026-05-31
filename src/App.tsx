@@ -3,6 +3,7 @@ import { AgentRegistry } from "./components/agents/AgentRegistry";
 import { ApprovalPanel } from "./components/approvals/ApprovalPanel";
 import { BusinessOpportunitiesPanel } from "./components/business/BusinessOpportunitiesPanel";
 import { DoctrinePanel } from "./components/doctrine/DoctrinePanel";
+import { ExecutionControlCenter } from "./components/execution/ExecutionControlCenter";
 import { DashboardGrid } from "./components/layout/DashboardGrid";
 import { TopStatusBar } from "./components/layout/TopStatusBar";
 import { ActivityLog } from "./components/logs/ActivityLog";
@@ -23,6 +24,8 @@ import { getIntegrationHealth } from "./services";
 import { checkBackendHealth, fetchBackendLeads, runBackendLocalBusinessScan } from "./services/backendClient";
 import {
   assessBossAgentCommand,
+  benchmarkAllOllamaModels,
+  benchmarkOllamaModel,
   executeAgent,
   fetchBackendOpportunities,
   fetchBackendTrends,
@@ -49,13 +52,19 @@ import {
   fetchLeadFeedback,
   fetchLearningInsights,
   fetchMissionFeedback,
+  fetchExecutionSettings,
+  fetchExecutionStatus,
   fetchRecommendationFeedback,
   fetchRouteFeedback,
   fetchScoringAdjustments,
   generateLearningInsights,
+  optimizeExecutionForMachine,
+  patchExecutionSettings,
   recalculateAgentPerformance,
   recalculateScoringAdjustments,
+  recommendExecutionSettings,
   rejectApprovalGate,
+  resetExecutionSettings,
   recordLeadOutcome,
   runDigitalPresenceAudit,
   runBackendLocalBusinessScout,
@@ -85,6 +94,10 @@ import type {
   AgentRuntimeProfile,
   BusinessLead,
   Division,
+  ExecutionOptimizationRecommendation,
+  ExecutionSettings,
+  ExecutionSettingsPatch,
+  ExecutionStatus,
   LeadFeedback,
   LeadFeedbackType,
   LearningInsight,
@@ -99,6 +112,7 @@ import type {
   MissionFeedback,
   MissionFeedbackRating,
   OperatorAssessment,
+  OllamaBenchmarkResult,
   OllamaHealth,
   OllamaModelInfo,
   OrchestratorRun,
@@ -196,6 +210,10 @@ function App() {
   const [scoringAdjustments, setScoringAdjustments] = useState<ScoringAdjustment[]>([]);
   const [agentPerformance, setAgentPerformance] = useState<AgentPerformanceSummary[]>([]);
   const [agentExecutions, setAgentExecutions] = useState<AgentExecutionResult[]>([]);
+  const [executionSettings, setExecutionSettings] = useState<ExecutionSettings>();
+  const [executionStatus, setExecutionStatus] = useState<ExecutionStatus>();
+  const [executionRecommendations, setExecutionRecommendations] = useState<ExecutionOptimizationRecommendation[]>([]);
+  const [benchmarkResults, setBenchmarkResults] = useState<OllamaBenchmarkResult[]>([]);
   const [ollamaHealth, setOllamaHealth] = useState<OllamaHealth>();
   const [ollamaModels, setOllamaModels] = useState<OllamaModelInfo[]>([]);
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
@@ -241,10 +259,13 @@ function App() {
     [backendHealth, modelProviders],
   );
   const alfonzoStatusLabel = latestAlfonzoExecution
-    ? `Execution: ${latestAlfonzoExecution.executionMode.replace(/_/g, " ")} / ${latestAlfonzoExecution.selectedProvider} / ${latestAlfonzoExecution.selectedModel}`
-    : `Runtime target: ${alfonzoProfile?.preferredModelProvider ?? "deterministic-local"} / ${alfonzoProfile?.preferredModel ?? "local rules"}`;
+    ? `Alfonzo status: ${latestAlfonzoExecution.executionMode === "real_model" ? "Real Model Online" : "Fallback Mode"} / ${latestAlfonzoExecution.selectedProvider} / ${latestAlfonzoExecution.selectedModel} / ${latestAlfonzoExecution.durationMs ?? 0}ms`
+    : `Mode: ${executionSettings?.mode ?? "balanced"} / Runtime target: ${alfonzoProfile?.preferredModelProvider ?? "deterministic-local"} / ${alfonzoProfile?.preferredModel ?? "local rules"}`;
   const alfonzoRouteDetail =
-    latestAlfonzoExecution?.routeReason
+    executionStatus?.warnings[0]
+    ?? latestAlfonzoExecution?.fallbackReason
+    ?? latestAlfonzoExecution?.settingInfluence
+    ?? latestAlfonzoExecution?.routeReason
     ?? latestAssessment?.routeReason
     ?? "No execution recorded yet. Use Test Alfonzo or submit a command.";
 
@@ -544,6 +565,8 @@ function App() {
         insightsData,
         adjustmentsData,
         performanceData,
+        executionSettingsData,
+        executionStatusData,
       ] = await Promise.all([
         fetchDivisions(),
         fetchAgentRuntimeProfiles(),
@@ -568,6 +591,8 @@ function App() {
         fetchLearningInsights(),
         fetchScoringAdjustments(),
         fetchAgentPerformance(),
+        fetchExecutionSettings(),
+        fetchExecutionStatus(),
       ]);
       setDivisions(divisionData);
       setRuntimeProfiles(profileData);
@@ -584,6 +609,8 @@ function App() {
       setLearningInsights(insightsData);
       setScoringAdjustments(adjustmentsData);
       setAgentPerformance(performanceData);
+      setExecutionSettings(executionSettingsData);
+      setExecutionStatus(executionStatusData);
     } catch {
       // Backend-offline fallback: leave runtime panels empty and keep the rest of the app usable.
     }
@@ -960,6 +987,84 @@ function App() {
     }
   }
 
+  async function updateExecutionSettings(patch: ExecutionSettingsPatch) {
+    try {
+      const settings = await patchExecutionSettings(patch);
+      setExecutionSettings(settings);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Execution settings updated. Mode: ${settings.mode.replace(/_/g, " ")}.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Execution settings could not be updated because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function resetExecutionDefaults() {
+    try {
+      const settings = await resetExecutionSettings();
+      setExecutionSettings(settings);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("Execution settings reset to 16GB MacBook defaults.", "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Execution settings reset failed because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function optimizeExecutionSettings() {
+    try {
+      const settings = await optimizeExecutionForMachine();
+      setExecutionSettings(settings);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("Execution settings optimized for this 16GB MacBook profile.", "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Execution optimization failed because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function generateExecutionRecommendations() {
+    try {
+      const recommendations = await recommendExecutionSettings();
+      setExecutionRecommendations(recommendations);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Execution Intelligence generated ${recommendations.length} optimization recommendation(s).`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Execution recommendations could not be generated because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function runModelBenchmark(model: string) {
+    try {
+      const result = await benchmarkOllamaModel({ model, timeoutSeconds: 30 });
+      setBenchmarkResults((current) => [result, ...current]);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Benchmark ${result.success ? "completed" : "failed"} for ${result.model}.`, result.success ? "success" : "warning"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Model benchmark could not run. Ollama or backend may be offline.", "warning"), ...current]);
+    }
+  }
+
+  async function runAllModelBenchmarks() {
+    try {
+      const results = await benchmarkAllOllamaModels();
+      setBenchmarkResults((current) => [...results, ...current]);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Benchmark-all returned ${results.length} local model result(s).`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Benchmark-all could not run. Ollama or backend may be offline.", "warning"), ...current]);
+    }
+  }
+
   async function runAgentExecutionTest(input: {
     agentName: string;
     division: string;
@@ -1164,6 +1269,19 @@ function App() {
           onRefreshOllama={refreshOllamaRuntime}
           onTestOllama={testOllamaRuntime}
           onExecuteAgent={runAgentExecutionTest}
+        />
+        <ExecutionControlCenter
+          settings={executionSettings}
+          status={executionStatus}
+          ollamaModels={executionStatus?.availableOllamaModels ?? ollamaModels}
+          recommendations={executionRecommendations}
+          benchmarkResults={benchmarkResults}
+          onPatchSettings={updateExecutionSettings}
+          onResetDefaults={resetExecutionDefaults}
+          onOptimizeForMachine={optimizeExecutionSettings}
+          onGenerateRecommendations={generateExecutionRecommendations}
+          onBenchmarkModel={runModelBenchmark}
+          onBenchmarkAll={runAllModelBenchmarks}
         />
         <BusinessOpportunitiesPanel
           leads={businessLeads}

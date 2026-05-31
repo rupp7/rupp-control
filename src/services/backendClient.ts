@@ -8,6 +8,10 @@ import type {
   BusinessLead,
   DigitalPresenceAudit,
   Division,
+  ExecutionOptimizationRecommendation,
+  ExecutionSettings,
+  ExecutionSettingsPatch,
+  ExecutionStatus,
   LearningMemory,
   LearningInsight,
   LeadFeedback,
@@ -27,6 +31,7 @@ import type {
   RecommendationDecision,
   RecommendationFeedback,
   OllamaHealth,
+  OllamaBenchmarkResult,
   OllamaModelInfo,
   RouteFeedback,
   RouteFeedbackRating,
@@ -264,6 +269,24 @@ export async function generateWithOllama(input: {
   }, 70000);
 }
 
+export async function benchmarkOllamaModel(input: {
+  model: string;
+  prompt?: string;
+  timeoutSeconds?: number;
+}): Promise<OllamaBenchmarkResult> {
+  return request<OllamaBenchmarkResult>("/providers/ollama/benchmark", {
+    method: "POST",
+    body: JSON.stringify(input),
+  }, 130000);
+}
+
+export async function benchmarkAllOllamaModels(): Promise<OllamaBenchmarkResult[]> {
+  return request<OllamaBenchmarkResult[]>("/providers/ollama/benchmark-all", {
+    method: "POST",
+    body: JSON.stringify({}),
+  }, 180000);
+}
+
 export async function routeModel(input: {
   agentName: string;
   taskType: string;
@@ -279,6 +302,42 @@ export async function routeModel(input: {
 
 export async function fetchModelRouteDecisions(): Promise<ModelRouteDecision[]> {
   return request<ModelRouteDecision[]>("/model-router/decisions");
+}
+
+export async function fetchExecutionSettings(): Promise<ExecutionSettings> {
+  return request<ExecutionSettings>("/execution-settings");
+}
+
+export async function patchExecutionSettings(input: ExecutionSettingsPatch): Promise<ExecutionSettings> {
+  return request<ExecutionSettings>("/execution-settings", {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function resetExecutionSettings(): Promise<ExecutionSettings> {
+  return request<ExecutionSettings>("/execution-settings/reset-defaults", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function fetchExecutionStatus(): Promise<ExecutionStatus> {
+  return request<ExecutionStatus>("/execution-status");
+}
+
+export async function recommendExecutionSettings(): Promise<ExecutionOptimizationRecommendation[]> {
+  return request<ExecutionOptimizationRecommendation[]>("/execution/recommend-settings", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function optimizeExecutionForMachine(): Promise<ExecutionSettings> {
+  return request<ExecutionSettings>("/execution/optimize-for-machine", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
 }
 
 export async function executeAgent(input: {

@@ -143,7 +143,11 @@ export function RuntimePanels({
                 <span>Fallback: {decision.fallbackUsed ? "yes" : "no"}</span>
                 <span>Cost: {decision.estimatedCostLevel}</span>
                 <span>Risk: {decision.riskLevel}</span>
+                <span>Timeout: {decision.timeoutSeconds ? `${decision.timeoutSeconds}s` : "n/a"}</span>
+                <span>Health: {decision.providerHealthAtDecision ?? "unknown"}</span>
               </div>
+              {decision.settingInfluence && <p>{decision.settingInfluence}</p>}
+              {decision.warning && <p>{decision.warning}</p>}
               <div className="feedback-row">
                 {[
                   ["good_route", "Good"],
@@ -209,8 +213,13 @@ export function RuntimePanels({
                 <span>Provider: {latestExecution.selectedProvider}</span>
                 <span>Model: {latestExecution.selectedModel}</span>
                 <span>Fallback: {latestExecution.fallbackUsed ? "yes" : "no"}</span>
+                <span>Status: {latestExecution.status.replace(/_/g, " ")}</span>
+                <span>Duration: {latestExecution.durationMs ? `${latestExecution.durationMs}ms` : "n/a"}</span>
+                <span>Timeout: {latestExecution.timeoutSeconds ? `${latestExecution.timeoutSeconds}s` : "n/a"}</span>
               </div>
               <p>{latestExecution.routeReason}</p>
+              {latestExecution.settingInfluence && <p>{latestExecution.settingInfluence}</p>}
+              {latestExecution.fallbackReason && <p>{latestExecution.fallbackReason}</p>}
               {latestExecution.error && <p>{latestExecution.error}</p>}
             </article>
           ) : (

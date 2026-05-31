@@ -179,6 +179,20 @@ v0.7 adds a real Agent Execution Layer.
 - High-volume operational steps may stay deterministic by default if that keeps workflows usable on local hardware.
 - Do not add paid/cloud model calls in this phase.
 
+## Execution Intelligence and Provider Controls
+
+v0.8 adds the Execution Control Center and backend execution intelligence layer. Future coding agents must preserve this behavior:
+
+- `ExecutionSettings` controls economy, balanced, high_intelligence, local_only, fallback_only, and custom modes.
+- `ExecutionStatus` reports current mode, Ollama status, available models, active execution count, recent real-model/fallback/timeout/failure counts, average duration, warnings, and recommended changes.
+- The Model Router must consider execution settings, agent role, provider health, model availability, route feedback, recent timeout pressure, risk, cost sensitivity, and hardware fit.
+- The Agent Executor must record duration, timeout, execution mode, fallback reason, route reason, setting influence, selected provider/model, status, and output preview.
+- Deterministic fallback is a first-class safety and reliability feature. Do not remove it.
+- On a 16GB MacBook, balanced mode should keep Alfonzo and Critic eligible for Ollama while operational/high-volume agents remain deterministic by default.
+- Benchmarking must use tiny prompts and must not stress the machine.
+
+Execution mode is not permission. Even `real_model` output must remain subject to approval gates for external-facing, paid, destructive, financial, reputational, legal, or production actions.
+
 ## Feedback and Learning Loop
 
 v0.6 adds real local improvement mechanics. Future coding agents must keep this practical and auditable.

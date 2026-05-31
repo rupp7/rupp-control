@@ -31,6 +31,7 @@ export type MissionCategory =
 
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 export type ExecutionMode = "real_model" | "deterministic_fallback" | "placeholder" | "failed";
+export type ExecutionModeSetting = "economy" | "balanced" | "high_intelligence" | "local_only" | "fallback_only" | "custom";
 
 export interface Agent {
   id: string;
@@ -306,8 +307,12 @@ export interface MissionStep {
   selectedModel?: string;
   executionMode?: ExecutionMode;
   fallbackUsed?: boolean;
+  fallbackReason?: string;
   executionResultId?: string;
   routeReason?: string;
+  settingInfluence?: string;
+  durationMs?: number;
+  timeoutSeconds?: number;
   error?: string;
   createdAt: string;
   updatedAt: string;
@@ -354,7 +359,7 @@ export interface OrchestratorRun {
 
 export type AutonomyLevel = "manual" | "assisted" | "autonomous_safe_only" | "approval_required" | "disabled";
 export type CostSensitivity = "low" | "medium" | "high";
-export type ProviderStatus = "connected" | "disconnected" | "not_configured";
+export type ProviderStatus = "connected" | "disconnected" | "not_configured" | "unavailable" | "error";
 
 export interface Division {
   id: string;
@@ -412,6 +417,13 @@ export interface ModelRouteDecision {
   fallbackUsed: boolean;
   estimatedCostLevel: CostSensitivity;
   riskLevel: RiskLevel;
+  settingInfluence?: string;
+  providerHealthAtDecision?: string;
+  modelAvailabilityAtDecision?: string;
+  timeoutSeconds?: number;
+  expectedSpeed?: "fast" | "moderate" | "slow" | "very_slow" | "unknown";
+  expectedQuality?: "low" | "medium" | "high" | "unknown";
+  warning?: string;
   createdAt: string;
 }
 
@@ -419,6 +431,18 @@ export interface OllamaModelInfo {
   name: string;
   size?: number;
   modifiedAt?: string;
+  provider?: string;
+  modelName?: string;
+  status?: ProviderStatus;
+  sizeCategory?: "tiny" | "small" | "medium" | "large" | "unknown";
+  estimatedSpeed?: "fast" | "moderate" | "slow" | "very_slow" | "unknown";
+  recommendedFor?: string[];
+  notRecommendedFor?: string[];
+  localHardwareFit?: "excellent" | "good" | "acceptable" | "poor" | "unknown";
+  lastBenchmarkedAt?: string;
+  lastBenchmarkDurationMs?: number;
+  lastBenchmarkSuccess?: boolean;
+  notes?: string;
 }
 
 export interface OllamaHealth {
@@ -435,18 +459,114 @@ export interface AgentExecutionResult {
   division: string;
   taskType: string;
   input: Record<string, unknown>;
+  inputPreview?: string;
   output: Record<string, unknown>;
+  outputPreview?: string;
   executionMode: ExecutionMode;
   selectedProvider: string;
   selectedModel: string;
   fallbackUsed: boolean;
+  fallbackReason?: string;
   routeReason: string;
+  settingInfluence?: string;
   startedAt: string;
   completedAt?: string;
-  status: "completed" | "failed";
+  durationMs?: number;
+  timeoutSeconds?: number;
+  status: "completed" | "failed" | "timed_out" | "fallback_completed";
   missionPlanId?: string;
   missionStepId?: string;
   error?: string;
+  createdAt?: string;
+}
+
+export interface ExecutionSettings {
+  id: string;
+  mode: ExecutionModeSetting;
+  defaultProvider: string;
+  defaultModel: string;
+  alfonzoProvider: string;
+  alfonzoModel: string;
+  criticProvider: string;
+  criticModel: string;
+  researchProvider: string;
+  researchModel: string;
+  draftingProvider: string;
+  draftingModel: string;
+  operationalProvider: string;
+  operationalModel: string;
+  codingProvider: string;
+  codingModel: string;
+  enableRealModelForAlfonzo: boolean;
+  enableRealModelForCritic: boolean;
+  enableRealModelForResearchAgents: boolean;
+  enableRealModelForDraftingAgents: boolean;
+  enableRealModelForOperationalAgents: boolean;
+  enableRealModelForCodingAgents: boolean;
+  enableFallbackOnTimeout: boolean;
+  enableFallbackOnProviderError: boolean;
+  enableFallbackOnModelMissing: boolean;
+  enableExecutionLogging: boolean;
+  enableOutputPreviewStorage: boolean;
+  alfonzoTimeoutSeconds: number;
+  criticTimeoutSeconds: number;
+  researchTimeoutSeconds: number;
+  draftingTimeoutSeconds: number;
+  operationalTimeoutSeconds: number;
+  codingTimeoutSeconds: number;
+  maxConcurrentExecutions: number;
+  maxPromptCharacters: number;
+  maxOutputCharacters: number;
+  updatedAt: string;
+}
+
+export type ExecutionSettingsPatch = Partial<Omit<ExecutionSettings, "id" | "updatedAt">>;
+
+export interface ExecutionStatus {
+  currentMode: ExecutionModeSetting;
+  backendConnected: boolean;
+  ollamaConnected: boolean;
+  availableOllamaModels: OllamaModelInfo[];
+  configuredProviders: ModelProvider[];
+  activeExecutions: number;
+  recentRealModelCount: number;
+  recentFallbackCount: number;
+  recentTimeoutCount: number;
+  recentFailureCount: number;
+  averageExecutionDurationMs?: number;
+  lastExecutionAt?: string;
+  recommendedMode: ExecutionModeSetting;
+  recommendedChanges: string[];
+  warnings: string[];
+  healthSummary: string;
+}
+
+export interface ExecutionOptimizationRecommendation {
+  id: string;
+  title: string;
+  recommendation: string;
+  reason: string;
+  priority: RiskLevel;
+  relatedAgent?: string;
+  relatedProvider?: string;
+  relatedModel?: string;
+  relatedSetting?: string;
+  expectedImpact: "speed" | "quality" | "reliability" | "cost" | "privacy" | "stability";
+  createdAt: string;
+}
+
+export interface OllamaBenchmarkResult {
+  provider: string;
+  model: string;
+  durationMs?: number;
+  success: boolean;
+  outputPreview: string;
+  error?: string;
+  errorCategory?: string;
+  promptCharacters: number;
+  outputCharacters: number;
+  recommendation: string;
+  createdAt: string;
 }
 
 export type AgentFeedbackRating = "excellent" | "useful" | "not_useful" | "wrong" | "risky" | "low_quality";

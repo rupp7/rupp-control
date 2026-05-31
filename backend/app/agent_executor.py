@@ -1,16 +1,25 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 
 from .models import AgentExecutionRequest, AgentExecutionResult, ModelRouteRequest
-from .ollama_client import DEFAULT_GENERATION_TIMEOUT_SECONDS, OllamaClient
+from .execution_intelligence import ensure_execution_settings
+from .ollama_client import DEFAULT_GENERATION_TIMEOUT_SECONDS, OllamaClient, OllamaError
 from .runtime import route_model
 from .storage import SQLiteStore
 from .utils import new_id, now_iso
 
+_EXECUTION_LOCK = threading.Lock()
+_ACTIVE_EXECUTIONS = 0
+
 
 def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentExecutionResult:
+    global _ACTIVE_EXECUTIONS
     started_at = now_iso()
+    started_clock = time.perf_counter()
+    settings = ensure_execution_settings(store)
     route = route_model(
         store,
         ModelRouteRequest(
@@ -21,68 +30,129 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
             requiredCapabilities=payload.requiredCapabilities,
         ),
     )
+    timeout_seconds = route.timeoutSeconds or DEFAULT_GENERATION_TIMEOUT_SECONDS
+    prompt = _truncate(payload.prompt, settings.maxPromptCharacters)
     input_payload = {
-        "prompt": payload.prompt,
+        "prompt": prompt,
         "context": payload.context,
         "riskLevel": payload.riskLevel,
         "requiredCapabilities": payload.requiredCapabilities,
     }
+    input_preview = _preview(prompt, 360)
 
     if route.selectedProvider == "ollama-local":
+        with _EXECUTION_LOCK:
+            if _ACTIVE_EXECUTIONS >= settings.maxConcurrentExecutions:
+                return _save_fallback_result(
+                    store,
+                    payload,
+                    started_at,
+                    started_clock,
+                    input_payload,
+                    input_preview,
+                    route.reason,
+                    f"Concurrency limit reached ({settings.maxConcurrentExecutions}); execution used deterministic fallback.",
+                    "concurrency_limit",
+                    route.settingInfluence,
+                    timeout_seconds,
+                    settings.maxOutputCharacters,
+                )
+            _ACTIVE_EXECUTIONS += 1
         try:
             response = OllamaClient().generate(
-                prompt=payload.prompt,
+                prompt=prompt,
                 model=route.selectedModel,
                 system_prompt=_system_prompt(payload.agentName, payload.taskType),
-                timeout_seconds=DEFAULT_GENERATION_TIMEOUT_SECONDS,
+                timeout_seconds=timeout_seconds,
             )
+            text = _truncate(response.output, settings.maxOutputCharacters)
+            completed_at = now_iso()
+            duration_ms = int((time.perf_counter() - started_clock) * 1000)
             result = AgentExecutionResult(
                 id=new_id(),
                 agentName=payload.agentName,
                 division=payload.division,
                 taskType=payload.taskType,
                 input=input_payload,
-                output=_output_payload(response.output, payload.context, "real_model"),
+                inputPreview=input_preview,
+                output=_output_payload(text, payload.context, "real_model"),
+                outputPreview=_preview(text, 360),
                 executionMode="real_model",
                 selectedProvider="ollama-local",
                 selectedModel=response.model,
                 fallbackUsed=route.fallbackUsed,
                 routeReason=route.reason,
+                settingInfluence=route.settingInfluence,
                 startedAt=started_at,
-                completedAt=now_iso(),
+                completedAt=completed_at,
+                durationMs=duration_ms,
+                timeoutSeconds=timeout_seconds,
                 status="completed",
                 missionPlanId=payload.missionPlanId,
                 missionStepId=payload.missionStepId,
+                createdAt=started_at,
             )
             return store.save_agent_execution(result)
-        except RuntimeError as error:
-            return _save_fallback_result(
+        except OllamaError as error:
+            if _fallback_allowed(settings, error.category):
+                return _save_fallback_result(
+                    store,
+                    payload,
+                    started_at,
+                    started_clock,
+                    input_payload,
+                    input_preview,
+                    route.reason + f" Ollama execution failed: {error}. Falling back to deterministic local execution.",
+                    str(error),
+                    error.category,
+                    route.settingInfluence,
+                    timeout_seconds,
+                    settings.maxOutputCharacters,
+                )
+            return _save_failed_result(
                 store,
                 payload,
                 started_at,
-                route.reason + f" Ollama execution failed: {error}. Falling back to deterministic local execution.",
+                started_clock,
+                input_payload,
+                input_preview,
+                route,
                 str(error),
+                "timed_out" if error.category == "timeout" else "failed",
+                timeout_seconds,
             )
+        finally:
+            with _EXECUTION_LOCK:
+                _ACTIVE_EXECUTIONS = max(0, _ACTIVE_EXECUTIONS - 1)
 
     if route.selectedProvider == "deterministic-local":
-        text = _deterministic_output(payload.agentName, payload.taskType, payload.prompt, payload.context)
+        text = _truncate(_deterministic_output(payload.agentName, payload.taskType, prompt, payload.context), settings.maxOutputCharacters)
+        completed_at = now_iso()
+        duration_ms = int((time.perf_counter() - started_clock) * 1000)
         result = AgentExecutionResult(
             id=new_id(),
             agentName=payload.agentName,
             division=payload.division,
             taskType=payload.taskType,
             input=input_payload,
+            inputPreview=input_preview,
             output=_output_payload(text, payload.context, "deterministic_fallback"),
+            outputPreview=_preview(text, 360),
             executionMode="deterministic_fallback",
             selectedProvider="deterministic-local",
             selectedModel=route.selectedModel,
             fallbackUsed=True,
+            fallbackReason=route.warning,
             routeReason=route.reason,
+            settingInfluence=route.settingInfluence,
             startedAt=started_at,
-            completedAt=now_iso(),
+            completedAt=completed_at,
+            durationMs=duration_ms,
+            timeoutSeconds=timeout_seconds,
             status="completed",
             missionPlanId=payload.missionPlanId,
             missionStepId=payload.missionStepId,
+            createdAt=started_at,
         )
         return store.save_agent_execution(result)
 
@@ -96,17 +166,23 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
         division=payload.division,
         taskType=payload.taskType,
         input=input_payload,
+        inputPreview=input_preview,
         output=_output_payload(placeholder_text, payload.context, "placeholder"),
+        outputPreview=_preview(placeholder_text, 360),
         executionMode="placeholder",
         selectedProvider=route.selectedProvider,
         selectedModel=route.selectedModel,
         fallbackUsed=route.fallbackUsed,
         routeReason=route.reason,
+        settingInfluence=route.settingInfluence,
         startedAt=started_at,
         completedAt=now_iso(),
+        durationMs=int((time.perf_counter() - started_clock) * 1000),
+        timeoutSeconds=timeout_seconds,
         status="completed",
         missionPlanId=payload.missionPlanId,
         missionStepId=payload.missionStepId,
+        createdAt=started_at,
     )
     return store.save_agent_execution(result)
 
@@ -115,45 +191,115 @@ def _save_fallback_result(
     store: SQLiteStore,
     payload: AgentExecutionRequest,
     started_at: str,
+    started_clock: float,
+    input_payload: dict,
+    input_preview: str,
     route_reason: str,
     provider_error: str,
+    fallback_reason: str,
+    setting_influence: str | None,
+    timeout_seconds: int,
+    max_output_characters: int,
 ) -> AgentExecutionResult:
-    text = _deterministic_output(payload.agentName, payload.taskType, payload.prompt, payload.context)
+    text = _truncate(_deterministic_output(payload.agentName, payload.taskType, str(input_payload.get("prompt", "")), payload.context), max_output_characters)
+    completed_at = now_iso()
+    duration_ms = int((time.perf_counter() - started_clock) * 1000)
     result = AgentExecutionResult(
         id=new_id(),
         agentName=payload.agentName,
         division=payload.division,
         taskType=payload.taskType,
-        input={
-            "prompt": payload.prompt,
-            "context": payload.context,
-            "riskLevel": payload.riskLevel,
-            "requiredCapabilities": payload.requiredCapabilities,
-        },
+        input=input_payload,
+        inputPreview=input_preview,
         output=_output_payload(text, payload.context, "deterministic_fallback"),
+        outputPreview=_preview(text, 360),
         executionMode="deterministic_fallback",
         selectedProvider="deterministic-local",
         selectedModel="local-fallback-rules",
         fallbackUsed=True,
+        fallbackReason=fallback_reason,
         routeReason=route_reason,
+        settingInfluence=setting_influence,
         startedAt=started_at,
-        completedAt=now_iso(),
-        status="completed",
+        completedAt=completed_at,
+        durationMs=duration_ms,
+        timeoutSeconds=timeout_seconds,
+        status="fallback_completed",
         missionPlanId=payload.missionPlanId,
         missionStepId=payload.missionStepId,
         error=provider_error,
+        createdAt=started_at,
+    )
+    return store.save_agent_execution(result)
+
+
+def _save_failed_result(
+    store: SQLiteStore,
+    payload: AgentExecutionRequest,
+    started_at: str,
+    started_clock: float,
+    input_payload: dict,
+    input_preview: str,
+    route,
+    provider_error: str,
+    status: str,
+    timeout_seconds: int,
+) -> AgentExecutionResult:
+    completed_at = now_iso()
+    result = AgentExecutionResult(
+        id=new_id(),
+        agentName=payload.agentName,
+        division=payload.division,
+        taskType=payload.taskType,
+        input=input_payload,
+        inputPreview=input_preview,
+        output={"text": "", "preview": "", "context": payload.context, "executionMode": "failed"},
+        outputPreview="",
+        executionMode="failed",
+        selectedProvider=route.selectedProvider,
+        selectedModel=route.selectedModel,
+        fallbackUsed=False,
+        routeReason=route.reason,
+        settingInfluence=route.settingInfluence,
+        startedAt=started_at,
+        completedAt=completed_at,
+        durationMs=int((time.perf_counter() - started_clock) * 1000),
+        timeoutSeconds=timeout_seconds,
+        status=status,
+        missionPlanId=payload.missionPlanId,
+        missionStepId=payload.missionStepId,
+        error=provider_error,
+        createdAt=started_at,
     )
     return store.save_agent_execution(result)
 
 
 def _output_payload(text: str, context: dict, execution_mode: str) -> dict:
-    preview = text[:280] + ("..." if len(text) > 280 else "")
+    preview = _preview(text, 280)
     return {
         "text": text,
         "preview": preview,
         "context": context,
         "executionMode": execution_mode,
     }
+
+
+def _fallback_allowed(settings, category: str) -> bool:
+    if category == "timeout":
+        return settings.enableFallbackOnTimeout
+    if category == "model_not_found":
+        return settings.enableFallbackOnModelMissing
+    return settings.enableFallbackOnProviderError
+
+
+def _truncate(text: str, max_characters: int) -> str:
+    if len(text) <= max_characters:
+        return text
+    return text[: max_characters - 32] + "\n[truncated by execution settings]"
+
+
+def _preview(text: str, max_characters: int) -> str:
+    return text[:max_characters] + ("..." if len(text) > max_characters else "")
 
 
 def _cost_sensitivity_for_division(division: str) -> str:

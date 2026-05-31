@@ -261,6 +261,24 @@ Important backend endpoints include:
 
 The frontend Florida Business Intelligence area is a cockpit for these local backend actions. It must clearly label placeholder/manual/imported/live-researched data and keep outreach approval-gated.
 
+## Execution Intelligence
+
+v0.8 adds an execution control and observability layer above the Model Router and Agent Execution Layer.
+
+Backend responsibilities:
+
+- Store `ExecutionSettings` for economy, balanced, high_intelligence, local_only, fallback_only, and custom modes.
+- Keep balanced mode conservative for a 16GB MacBook: Alfonzo and Critic may use Ollama, while high-volume operational steps remain deterministic by default.
+- Check Ollama health honestly and classify local model metadata, including estimated speed and hardware fit.
+- Benchmark one local model at a time with a tiny prompt, and benchmark all models only when explicitly requested.
+- Return `ExecutionStatus` with active executions, recent real-model count, recent fallback count, timeout count, failure count, average duration, warnings, and recommended mode.
+- Store `AgentExecutionResult` records with execution mode, selected provider/model, fallback reason, route reason, setting influence, duration, timeout, and output preview.
+- Prevent excessive local-model concurrency and fall back clearly when the machine is overloaded.
+
+The frontend `Execution Control Center` shows current mode, Alfonzo provider/model status, Ollama health, model list, execution counters, warnings, optimization recommendations, role-specific provider/model settings, toggles, timeouts, reset defaults, machine optimization, and model benchmarking.
+
+Execution mode is not authorization. A step using `real_model` still cannot send emails, contact businesses, publish, spend money, execute trades, delete files, or change production settings without an approval gate.
+
 ## Autostart
 
 Future open-at-login support should use the official Tauri autostart plugin. Autostart must be optional, user-controlled from a settings surface, and disabled by default.

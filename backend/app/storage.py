@@ -35,6 +35,9 @@ from .models import (
     NoWebsiteOpportunity,
     AgentTask,
     ApprovalGate,
+    ExecutionOptimizationRecommendation,
+    ExecutionSettings,
+    ExecutionSettingsPatch,
     OrchestratorRun,
     ModelProvider,
     ModelProviderPatch,
@@ -101,6 +104,8 @@ class SQLiteStore:
                 "learning_insights",
                 "scoring_adjustments",
                 "agent_performance_summaries",
+                "execution_settings",
+                "execution_recommendations",
             ]:
                 connection.execute(
                     f"""
@@ -436,6 +441,43 @@ class SQLiteStore:
 
     def list_model_route_decisions(self) -> List[ModelRouteDecision]:
         return [ModelRouteDecision(**json.loads(row["payload"])) for row in self._list_rows("model_route_decisions")]
+
+    def get_execution_settings(self) -> ExecutionSettings | None:
+        row = self._get_row("execution_settings", "default")
+        return ExecutionSettings(**json.loads(row["payload"])) if row else None
+
+    def save_execution_settings(self, settings: ExecutionSettings) -> ExecutionSettings:
+        self._insert_payload("execution_settings", settings.id, settings.model_dump(), settings.updatedAt, replace=True)
+        return settings
+
+    def update_execution_settings(self, patch: ExecutionSettingsPatch | dict) -> ExecutionSettings:
+        current = self.get_execution_settings()
+        if current is None:
+            current = ExecutionSettings(updatedAt=now_iso())
+        patch_data = patch if isinstance(patch, dict) else patch.model_dump(exclude_none=True)
+        data = current.model_dump()
+        data.update(patch_data)
+        data["updatedAt"] = now_iso()
+        return self.save_execution_settings(ExecutionSettings(**data))
+
+    def save_execution_recommendation(
+        self,
+        recommendation: ExecutionOptimizationRecommendation,
+    ) -> ExecutionOptimizationRecommendation:
+        self._insert_payload(
+            "execution_recommendations",
+            recommendation.id,
+            recommendation.model_dump(),
+            recommendation.createdAt,
+            replace=True,
+        )
+        return recommendation
+
+    def list_execution_recommendations(self) -> List[ExecutionOptimizationRecommendation]:
+        return [
+            ExecutionOptimizationRecommendation(**json.loads(row["payload"]))
+            for row in self._list_rows("execution_recommendations")
+        ]
 
     def create_agent_feedback(self, payload: AgentFeedbackCreate) -> AgentFeedback:
         feedback = AgentFeedback(**payload.model_dump(), id=new_id(), createdAt=now_iso())

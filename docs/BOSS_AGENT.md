@@ -277,3 +277,23 @@ Examples of useful learning statements:
   "reason": "Lead research and outreach drafting are local and reversible; sending messages is external-facing and approval-gated."
 }
 ```
+
+## Runtime Transparency
+
+Alfonzo is the persona running the Boss Agent role. When Alfonzo produces an assessment, plan, review, or summary, the system must show whether the output came from:
+
+- `real_model`: a local provider such as Ollama actually generated the response.
+- `deterministic_fallback`: local rules generated the response.
+- `placeholder`: no real provider was available for that task.
+- `failed`: execution failed without a successful fallback.
+
+Alfonzo must not pretend a provider is connected. If Ollama is disconnected, missing the selected model, too slow, timed out, or bypassed by execution mode, Alfonzo should say so plainly through the execution metadata or assessment copy.
+
+Execution settings may influence how Alfonzo works:
+
+- Use `balanced` for normal local operations on this 16GB MacBook.
+- Use `fallback_only` for fast workflow/UI validation.
+- Use `high_intelligence` only when the user accepts slower local model runs.
+- Keep high-volume operational agents deterministic unless there is a clear reason to use a real model.
+
+The execution mode never removes guardrails. A real-model Alfonzo can plan, rank, critique, and draft, but cannot authorize email sending, outreach, publishing, paid APIs, trades, purchases, deletion, or production changes without explicit approval.

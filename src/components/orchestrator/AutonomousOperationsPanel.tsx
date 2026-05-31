@@ -112,12 +112,18 @@ export function AutonomousOperationsPanel({
                   <span>Model: {step.selectedProvider ?? "not routed"} / {step.selectedModel ?? "stub"}</span>
                   <span>Execution: {(step.executionMode ?? "placeholder").replace(/_/g, " ")}</span>
                   <span>Fallback: {step.fallbackUsed ? "yes" : "no"}</span>
+                  <span>Duration: {step.durationMs ? `${step.durationMs}ms` : "n/a"}</span>
+                  <span>Timeout: {step.timeoutSeconds ? `${step.timeoutSeconds}s` : "n/a"}</span>
                   <span>Risk: {step.riskLevel}</span>
                   <span>Approval: {step.approvalRequired ? "required" : "not required"}</span>
                   <span>Dependencies: {step.dependsOnStepIds.length}</span>
                 </div>
                 {step.routeReason && <p>{step.routeReason}</p>}
+                {step.settingInfluence && <p>{step.settingInfluence}</p>}
+                {step.fallbackReason && <p>{step.fallbackReason}</p>}
                 {step.output?.["executionPreview"] !== undefined && <p>{String(step.output["executionPreview"])}</p>}
+                {step.output?.["fallbackReason"] !== undefined && <p>{String(step.output["fallbackReason"])}</p>}
+                {step.output?.["settingInfluence"] !== undefined && <p>{String(step.output["settingInfluence"])}</p>}
                 {step.error && <p>{step.error}</p>}
                 <div className="feedback-row">
                   {[

@@ -67,9 +67,17 @@ AgentTaskStatus = Literal["queued", "running", "completed", "failed", "blocked"]
 AutonomyLevel = Literal["manual", "assisted", "autonomous_safe_only", "approval_required", "disabled"]
 CostSensitivity = Literal["low", "medium", "high"]
 ModelProviderType = Literal["local", "cloud", "coding_agent", "workflow_engine"]
-ProviderStatus = Literal["connected", "disconnected", "not_configured"]
+ProviderStatus = Literal["connected", "disconnected", "not_configured", "unavailable", "error"]
 DivisionStatus = Literal["active", "idle", "needs_setup", "disabled"]
 ExecutionMode = Literal["real_model", "deterministic_fallback", "placeholder", "failed"]
+ExecutionModeSetting = Literal["economy", "balanced", "high_intelligence", "local_only", "fallback_only", "custom"]
+AgentExecutionStatus = Literal["completed", "failed", "timed_out", "fallback_completed"]
+ModelSizeCategory = Literal["tiny", "small", "medium", "large", "unknown"]
+EstimatedSpeed = Literal["fast", "moderate", "slow", "very_slow", "unknown"]
+HardwareFit = Literal["excellent", "good", "acceptable", "poor", "unknown"]
+ExpectedQuality = Literal["low", "medium", "high", "unknown"]
+RecommendationPriority = Literal["low", "medium", "high", "critical"]
+RecommendationImpact = Literal["speed", "quality", "reliability", "cost", "privacy", "stability"]
 AgentFeedbackRating = Literal["excellent", "useful", "not_useful", "wrong", "risky", "low_quality"]
 MissionFeedbackRating = Literal["excellent", "useful", "not_useful", "failed", "too_manual", "too_risky"]
 LeadFeedbackType = Literal["good_lead", "bad_lead", "contact_later", "high_potential", "low_budget", "bad_fit", "wrong_category", "duplicate", "too_risky", "not_enough_info"]
@@ -448,8 +456,12 @@ class MissionStep(BaseModel):
     selectedModel: Optional[str] = None
     executionMode: Optional[ExecutionMode] = None
     fallbackUsed: Optional[bool] = None
+    fallbackReason: Optional[str] = None
     executionResultId: Optional[str] = None
     routeReason: Optional[str] = None
+    settingInfluence: Optional[str] = None
+    durationMs: Optional[int] = None
+    timeoutSeconds: Optional[int] = None
     error: Optional[str] = None
     createdAt: str
     updatedAt: str
@@ -570,6 +582,13 @@ class ModelRouteDecision(BaseModel):
     fallbackUsed: bool
     estimatedCostLevel: CostSensitivity
     riskLevel: RiskLevel
+    settingInfluence: Optional[str] = None
+    providerHealthAtDecision: Optional[str] = None
+    modelAvailabilityAtDecision: Optional[str] = None
+    timeoutSeconds: Optional[int] = None
+    expectedSpeed: EstimatedSpeed = "unknown"
+    expectedQuality: ExpectedQuality = "unknown"
+    warning: Optional[str] = None
     createdAt: str
 
 
@@ -577,6 +596,18 @@ class OllamaModelInfo(BaseModel):
     name: str
     size: Optional[int] = None
     modifiedAt: Optional[str] = None
+    provider: str = "ollama-local"
+    modelName: Optional[str] = None
+    status: ProviderStatus = "connected"
+    sizeCategory: ModelSizeCategory = "unknown"
+    estimatedSpeed: EstimatedSpeed = "unknown"
+    recommendedFor: List[str] = Field(default_factory=list)
+    notRecommendedFor: List[str] = Field(default_factory=list)
+    localHardwareFit: HardwareFit = "unknown"
+    lastBenchmarkedAt: Optional[str] = None
+    lastBenchmarkDurationMs: Optional[int] = None
+    lastBenchmarkSuccess: Optional[bool] = None
+    notes: str = ""
 
 
 class OllamaHealthResponse(BaseModel):
@@ -600,6 +631,141 @@ class OllamaGenerateResponse(BaseModel):
     output: str
     status: Literal["completed", "failed"] = "completed"
     detail: str
+    durationMs: Optional[int] = None
+    promptCharacters: Optional[int] = None
+    outputCharacters: Optional[int] = None
+    errorCategory: Optional[str] = None
+
+
+class OllamaBenchmarkRequest(BaseModel):
+    model: str
+    prompt: str = "Reply with exactly one short sentence: local benchmark ok."
+    timeoutSeconds: int = Field(default=30, ge=1, le=120)
+
+
+class OllamaBenchmarkResult(BaseModel):
+    provider: str = "ollama-local"
+    model: str
+    durationMs: Optional[int] = None
+    success: bool
+    outputPreview: str = ""
+    error: Optional[str] = None
+    errorCategory: Optional[str] = None
+    promptCharacters: int = 0
+    outputCharacters: int = 0
+    recommendation: str = ""
+    createdAt: str
+
+
+class ExecutionSettings(BaseModel):
+    id: str = "default"
+    mode: ExecutionModeSetting = "balanced"
+    defaultProvider: str = "deterministic-local"
+    defaultModel: str = "local-fallback-rules"
+    alfonzoProvider: str = "ollama-local"
+    alfonzoModel: str = "llama3.1:8b"
+    criticProvider: str = "ollama-local"
+    criticModel: str = "llama3.1:8b"
+    researchProvider: str = "deterministic-local"
+    researchModel: str = "research-rules"
+    draftingProvider: str = "deterministic-local"
+    draftingModel: str = "draft-rules"
+    operationalProvider: str = "deterministic-local"
+    operationalModel: str = "operation-rules"
+    codingProvider: str = "codex-cli"
+    codingModel: str = "Codex CLI"
+    enableRealModelForAlfonzo: bool = True
+    enableRealModelForCritic: bool = True
+    enableRealModelForResearchAgents: bool = False
+    enableRealModelForDraftingAgents: bool = False
+    enableRealModelForOperationalAgents: bool = False
+    enableRealModelForCodingAgents: bool = False
+    enableFallbackOnTimeout: bool = True
+    enableFallbackOnProviderError: bool = True
+    enableFallbackOnModelMissing: bool = True
+    enableExecutionLogging: bool = True
+    enableOutputPreviewStorage: bool = True
+    alfonzoTimeoutSeconds: int = Field(default=90, ge=1, le=300)
+    criticTimeoutSeconds: int = Field(default=60, ge=1, le=300)
+    researchTimeoutSeconds: int = Field(default=45, ge=1, le=300)
+    draftingTimeoutSeconds: int = Field(default=45, ge=1, le=300)
+    operationalTimeoutSeconds: int = Field(default=20, ge=1, le=300)
+    codingTimeoutSeconds: int = Field(default=90, ge=1, le=300)
+    maxConcurrentExecutions: int = Field(default=1, ge=1, le=8)
+    maxPromptCharacters: int = Field(default=6000, ge=500, le=50000)
+    maxOutputCharacters: int = Field(default=4000, ge=500, le=50000)
+    updatedAt: str
+
+
+class ExecutionSettingsPatch(BaseModel):
+    mode: Optional[ExecutionModeSetting] = None
+    defaultProvider: Optional[str] = None
+    defaultModel: Optional[str] = None
+    alfonzoProvider: Optional[str] = None
+    alfonzoModel: Optional[str] = None
+    criticProvider: Optional[str] = None
+    criticModel: Optional[str] = None
+    researchProvider: Optional[str] = None
+    researchModel: Optional[str] = None
+    draftingProvider: Optional[str] = None
+    draftingModel: Optional[str] = None
+    operationalProvider: Optional[str] = None
+    operationalModel: Optional[str] = None
+    codingProvider: Optional[str] = None
+    codingModel: Optional[str] = None
+    enableRealModelForAlfonzo: Optional[bool] = None
+    enableRealModelForCritic: Optional[bool] = None
+    enableRealModelForResearchAgents: Optional[bool] = None
+    enableRealModelForDraftingAgents: Optional[bool] = None
+    enableRealModelForOperationalAgents: Optional[bool] = None
+    enableRealModelForCodingAgents: Optional[bool] = None
+    enableFallbackOnTimeout: Optional[bool] = None
+    enableFallbackOnProviderError: Optional[bool] = None
+    enableFallbackOnModelMissing: Optional[bool] = None
+    enableExecutionLogging: Optional[bool] = None
+    enableOutputPreviewStorage: Optional[bool] = None
+    alfonzoTimeoutSeconds: Optional[int] = Field(default=None, ge=1, le=300)
+    criticTimeoutSeconds: Optional[int] = Field(default=None, ge=1, le=300)
+    researchTimeoutSeconds: Optional[int] = Field(default=None, ge=1, le=300)
+    draftingTimeoutSeconds: Optional[int] = Field(default=None, ge=1, le=300)
+    operationalTimeoutSeconds: Optional[int] = Field(default=None, ge=1, le=300)
+    codingTimeoutSeconds: Optional[int] = Field(default=None, ge=1, le=300)
+    maxConcurrentExecutions: Optional[int] = Field(default=None, ge=1, le=8)
+    maxPromptCharacters: Optional[int] = Field(default=None, ge=500, le=50000)
+    maxOutputCharacters: Optional[int] = Field(default=None, ge=500, le=50000)
+
+
+class ExecutionOptimizationRecommendation(BaseModel):
+    id: str
+    title: str
+    recommendation: str
+    reason: str
+    priority: RecommendationPriority
+    relatedAgent: Optional[str] = None
+    relatedProvider: Optional[str] = None
+    relatedModel: Optional[str] = None
+    relatedSetting: Optional[str] = None
+    expectedImpact: RecommendationImpact
+    createdAt: str
+
+
+class ExecutionStatus(BaseModel):
+    currentMode: ExecutionModeSetting
+    backendConnected: bool = True
+    ollamaConnected: bool
+    availableOllamaModels: List[OllamaModelInfo] = Field(default_factory=list)
+    configuredProviders: List[ModelProvider] = Field(default_factory=list)
+    activeExecutions: int = 0
+    recentRealModelCount: int = 0
+    recentFallbackCount: int = 0
+    recentTimeoutCount: int = 0
+    recentFailureCount: int = 0
+    averageExecutionDurationMs: Optional[int] = None
+    lastExecutionAt: Optional[str] = None
+    recommendedMode: ExecutionModeSetting = "balanced"
+    recommendedChanges: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+    healthSummary: str = ""
 
 
 class AgentExecutionRequest(BaseModel):
@@ -620,18 +786,25 @@ class AgentExecutionResult(BaseModel):
     division: str
     taskType: str
     input: Dict[str, Any] = Field(default_factory=dict)
+    inputPreview: str = ""
     output: Dict[str, Any] = Field(default_factory=dict)
+    outputPreview: str = ""
     executionMode: ExecutionMode
     selectedProvider: str
     selectedModel: str
     fallbackUsed: bool
+    fallbackReason: Optional[str] = None
     routeReason: str
+    settingInfluence: Optional[str] = None
     startedAt: str
     completedAt: Optional[str] = None
-    status: Literal["completed", "failed"] = "completed"
+    durationMs: Optional[int] = None
+    timeoutSeconds: Optional[int] = None
+    status: AgentExecutionStatus = "completed"
     missionPlanId: Optional[str] = None
     missionStepId: Optional[str] = None
     error: Optional[str] = None
+    createdAt: Optional[str] = None
 
 
 class Division(BaseModel):

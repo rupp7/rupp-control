@@ -76,6 +76,8 @@ def create_mission_plan(store: SQLiteStore, payload: OrchestratorPlanRequest) ->
                 "executionMode": route.executionMode,
                 "fallbackUsed": route.fallbackUsed,
                 "routeReason": route.reason,
+                "settingInfluence": route.settingInfluence,
+                "timeoutSeconds": route.timeoutSeconds,
                 "input": {
                     **step.input,
                     "planningExecutionId": planning_execution.id,
@@ -101,12 +103,14 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
     steps = store.list_mission_steps(plan.id)
     context: dict = {}
     run_status = "completed"
+    execution_counts = {"real_model": 0, "deterministic_fallback": 0, "placeholder": 0, "failed": 0, "paused": 0}
 
     for step in steps:
         if step.approvalRequired or step.riskLevel in {"high", "critical"}:
             gate = _create_approval_gate(store, plan, step)
             step = _update_step(store, step, status="awaiting_approval", output={"approvalGateId": gate.id})
             logs.append(make_log(f"Approval gate created for step {step.stepNumber}: {step.title}.", "warning"))
+            execution_counts["paused"] += 1
             run_status = "paused_for_approval"
             break
 
@@ -170,7 +174,12 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
                 "selectedProvider": execution.selectedProvider,
                 "selectedModel": execution.selectedModel,
                 "fallbackUsed": execution.fallbackUsed,
+                "fallbackReason": execution.fallbackReason,
                 "routeReason": execution.routeReason,
+                "settingInfluence": execution.settingInfluence,
+                "durationMs": execution.durationMs,
+                "timeoutSeconds": execution.timeoutSeconds,
+                "status": execution.status,
             }
             context[step.title] = output
             task = task.model_copy(
@@ -185,6 +194,8 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
                 }
             )
             store.save_agent_task(task)
+            if execution.executionMode in execution_counts:
+                execution_counts[execution.executionMode] += 1
             step = _update_step(
                 store,
                 step,
@@ -192,29 +203,40 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
                 output=output,
                 executionMode=execution.executionMode,
                 fallbackUsed=execution.fallbackUsed,
+                fallbackReason=execution.fallbackReason,
                 executionResultId=execution.id,
                 selectedProvider=execution.selectedProvider,
                 selectedModel=execution.selectedModel,
                 routeReason=execution.routeReason,
+                settingInfluence=execution.settingInfluence,
+                durationMs=execution.durationMs,
+                timeoutSeconds=execution.timeoutSeconds,
                 error=execution.error,
             )
             logs.append(
                 make_log(
                     f"Step {step.stepNumber} completed: {step.title}. "
-                    f"Execution: {execution.executionMode.replace('_', ' ')} via {execution.selectedProvider}/{execution.selectedModel}.",
-                    "success",
+                    f"Execution: {execution.executionMode.replace('_', ' ')} via {execution.selectedProvider}/{execution.selectedModel}. "
+                    f"Duration: {execution.durationMs or 0}ms.",
+                    "warning" if execution.status == "fallback_completed" else "success",
                 )
             )
         except Exception as error:  # noqa: BLE001 - returned into local run history
             task = task.model_copy(update={"status": "failed", "output": {"error": str(error)}, "updatedAt": now_iso()})
             store.save_agent_task(task)
             step = _update_step(store, step, status="failed", error=str(error))
+            execution_counts["failed"] += 1
             logs.append(make_log(f"Step {step.stepNumber} failed: {error}", "danger"))
             run_status = "failed"
             break
 
     completed_at = now_iso()
     summary = _boss_summary(store, plan.id, run_status)
+    summary = (
+        f"{summary} Runtime: {execution_counts['real_model']} real-model step(s), "
+        f"{execution_counts['deterministic_fallback']} fallback step(s), "
+        f"{execution_counts['failed']} failed, {execution_counts['paused']} approval-paused."
+    )
     logs.append(make_log(summary, "warning" if run_status == "paused_for_approval" else "success"))
     run = OrchestratorRun(
         id=new_id(),

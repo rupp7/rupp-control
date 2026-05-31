@@ -110,6 +110,14 @@ If Ollama is healthy and fast enough, the response shows `executionMode: "real_m
 - `GET /providers/ollama/health`
 - `GET /providers/ollama/models`
 - `POST /providers/ollama/generate`
+- `POST /providers/ollama/benchmark`
+- `POST /providers/ollama/benchmark-all`
+- `GET /execution-settings`
+- `PATCH /execution-settings`
+- `POST /execution-settings/reset-defaults`
+- `GET /execution-status`
+- `POST /execution/recommend-settings`
+- `POST /execution/optimize-for-machine`
 - `POST /agents/execute`
 - `GET /agents/executions`
 - `POST /feedback/agent`
@@ -175,7 +183,52 @@ If Ollama is healthy and fast enough, the response shows `executionMode: "real_m
 - `Model Router`: chooses configured providers or deterministic local fallback and records route decisions.
 - `Ollama Client`: checks local model health, lists installed models, and runs local text generation.
 - `Agent Execution Layer`: turns route decisions into real local execution or deterministic fallback and stores `AgentExecutionResult` records.
+- `Execution Intelligence`: stores execution settings, reports runtime status, benchmarks local models, recommends mode/settings changes, and keeps fallback/timeout/provider errors visible.
 - `Feedback + Learning Loop`: stores user feedback, generates specific insights, recalculates scoring adjustments, summarizes agent performance, and lets route feedback influence future provider choices without bypassing cost/provider guardrails.
+
+## Execution Modes
+
+- `economy`: use deterministic fallback for most work; allow real local models mainly for Alfonzo and Critic when useful.
+- `balanced`: default 16GB MacBook profile. Alfonzo and Critic may use Ollama; repetitive operational steps stay deterministic.
+- `high_intelligence`: prefer more real local model execution when Ollama is healthy. Slower; keep concurrency low.
+- `local_only`: use only Ollama/local providers and deterministic fallback. No cloud routing.
+- `fallback_only`: disable model calls and use deterministic fallback only. Best for fast UI/workflow validation.
+- `custom`: respect explicit provider/model/toggle/timeout settings.
+
+Recommended local setup:
+
+```bash
+ollama serve
+ollama pull llama3.1:8b
+ollama pull qwen2.5-coder:7b
+```
+
+Useful checks:
+
+```bash
+curl http://127.0.0.1:8765/execution-status
+curl http://127.0.0.1:8765/providers/ollama/health
+curl http://127.0.0.1:8765/providers/ollama/models
+curl -X POST http://127.0.0.1:8765/providers/ollama/benchmark \
+  -H "Content-Type: application/json" \
+  -d '{"model":"llama3.1:8b","timeoutSeconds":30}'
+```
+
+To force deterministic fallback for fast testing:
+
+```bash
+curl -X PATCH http://127.0.0.1:8765/execution-settings \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"fallback_only"}'
+```
+
+To restore defaults:
+
+```bash
+curl -X POST http://127.0.0.1:8765/execution-settings/reset-defaults
+```
+
+Alfonzo is powered by a real local model only when an execution response shows `executionMode: "real_model"` and `selectedProvider: "ollama-local"`. If it shows `deterministic_fallback`, check Ollama health, selected model availability, timeout settings, execution mode, and fallback reason.
 
 This phase is research-only and draft-only. Website Audit Agent is limited to one public homepage with a timeout. Social Media Audit Agent stores public-status data only; no live social scraping is active yet.
 

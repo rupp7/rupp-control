@@ -89,7 +89,6 @@
 
 ## v0.7 - Real Agent Execution Layer
 
-- Current milestone.
 - Add a real Agent Execution Service behind the runtime layer.
 - Add Ollama health, model listing, and local generation endpoints.
 - Route Alfonzo and selected reasoning agents through Ollama when local models are available.
@@ -97,43 +96,53 @@
 - Store `AgentExecutionResult` records and show execution transparency in the UI.
 - Keep all paid/cloud providers disabled and all external actions approval-gated.
 
-## v0.8 - SQLite Persistence + Migrations
+## v0.8 - Execution Intelligence + Provider Controls
+
+- Current milestone.
+- Add `ExecutionSettings` with economy, balanced, high_intelligence, local_only, fallback_only, and custom modes.
+- Add `ExecutionStatus` and optimization recommendations so the user can see Ollama health, real-model/fallback counts, timeouts, failures, average duration, warnings, and recommended mode.
+- Add model benchmarking endpoints for Ollama and show benchmark results in the frontend.
+- Route agents using execution mode, provider health, model availability, timeout settings, role toggles, route feedback, and local hardware fit.
+- Keep balanced mode optimized for a 16GB MacBook: Alfonzo and Critic may use Ollama; high-volume operational steps stay deterministic by default.
+- Preserve deterministic fallback and never silently escalate to paid/cloud providers.
+
+## v0.9 - SQLite Persistence + Migrations
 
 - Replace ad hoc SQLite table creation with explicit migrations.
 - Add versioned schema upgrades and seed data migrations.
 
-## v0.9 - E-Commerce Division Foundation
+## v1.0 - E-Commerce Division Foundation
 
 - Add product research, listing drafts, pricing drafts, compliance checks, and marketplace guardrails.
 
-## v1.0 - Content Creation Division Foundation
+## v1.1 - Content Creation Division Foundation
 
 - Add content strategy, draft workflows, repurposing, and publishing approval gates.
 
-## v1.1 - Scheduler for Recurring Autonomous Operations
+## v1.2 - Scheduler / Recurring Autonomous Operations
 
 - Add recurring autonomous scans and review queues.
 
-## v1.2 - Mail Draft Integration
+## v1.3 - Mail Draft Integration
 
 - Add Gmail/mail draft creation and reply classification. Sending remains approval-gated.
 
-## v1.3 - Real Integrations in Draft/Sandbox Mode
+## v1.4 - Real Integrations in Draft/Sandbox Mode
 
 - Add real website/social audit improvements, Google Business/search provider integration, store draft providers, and sandbox-only workflow providers after review.
 
-## v1.4 - Agent Hubs / Gamification
+## v1.5 - Agent Hubs / Gamification
 
 - Add individual agent hubs, progression, agent unlock/progression, and command center state.
 
-## v1.5 - Welcome Screen
+## v1.6 - Welcome Screen
 
 - Add a "Welcome {{User}}" sci-fi intro screen.
 
-## v1.6 - Open At Login / Autostart
+## v1.7 - Open At Login / Autostart
 
 - Add optional Tauri autostart using the official plugin. Disabled by default.
 
-## v1.7 - OpenClaw Remote Control
+## v1.8 - OpenClaw Remote Control
 
 - Add supervised OpenClaw remote/browser/computer control.

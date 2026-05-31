@@ -7,9 +7,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from .agent_executor import execute_agent
 from .agents import get_agent_registry
 from .boss_agent import assess_command_with_execution
+from .execution_intelligence import (
+    classify_model_info,
+    generate_execution_recommendations,
+    get_execution_status,
+    optimize_for_machine,
+    reset_execution_settings,
+)
 from .local_business_scout import run_local_business_scout
 from .market_trends import create_missions_from_opportunities, run_market_trends_research
-from .ollama_client import OllamaClient
+from .ollama_client import OllamaClient, OllamaError
 from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
 from .runtime import ensure_runtime_defaults, refresh_model_provider_statuses, route_model
 from .learning import generate_learning_insights, recalculate_agent_performance, recalculate_scoring_adjustments
@@ -55,6 +62,10 @@ from .models import (
     AgentExecutionResult,
     AgentPerformanceSummary,
     Division,
+    ExecutionOptimizationRecommendation,
+    ExecutionSettings,
+    ExecutionSettingsPatch,
+    ExecutionStatus,
     LeadFeedback,
     LeadFeedbackCreate,
     LearningInsight,
@@ -66,6 +77,8 @@ from .models import (
     MissionFeedbackCreate,
     OllamaGenerateRequest,
     OllamaGenerateResponse,
+    OllamaBenchmarkRequest,
+    OllamaBenchmarkResult,
     OllamaHealthResponse,
     OllamaModelInfo,
     RecommendationFeedback,
@@ -233,6 +246,39 @@ def model_router_decisions():
     return store.list_model_route_decisions()
 
 
+@app.get("/execution-settings", response_model=ExecutionSettings)
+def execution_settings():
+    from .execution_intelligence import ensure_execution_settings
+
+    return ensure_execution_settings(store)
+
+
+@app.patch("/execution-settings", response_model=ExecutionSettings)
+def patch_execution_settings(payload: ExecutionSettingsPatch):
+    return store.update_execution_settings(payload)
+
+
+@app.post("/execution-settings/reset-defaults", response_model=ExecutionSettings)
+def execution_settings_reset_defaults():
+    return reset_execution_settings(store)
+
+
+@app.get("/execution-status", response_model=ExecutionStatus)
+def execution_status():
+    refresh_model_provider_statuses(store)
+    return get_execution_status(store)
+
+
+@app.post("/execution/recommend-settings", response_model=list[ExecutionOptimizationRecommendation])
+def execution_recommend_settings():
+    return generate_execution_recommendations(store)
+
+
+@app.post("/execution/optimize-for-machine", response_model=ExecutionSettings)
+def execution_optimize_for_machine():
+    return optimize_for_machine(store)
+
+
 @app.get("/providers/ollama/health", response_model=OllamaHealthResponse)
 def ollama_health():
     return OllamaClient().health()
@@ -243,7 +289,7 @@ def ollama_models():
     health = OllamaClient().health()
     if not health.available:
         return []
-    return health.models
+    return [classify_model_info(model) for model in health.models]
 
 
 @app.post("/providers/ollama/generate", response_model=OllamaGenerateResponse)
@@ -259,9 +305,38 @@ def ollama_generate(payload: OllamaGenerateRequest):
             model=result.model,
             output=result.output,
             detail=result.detail,
+            durationMs=result.duration_ms,
+            promptCharacters=result.prompt_characters,
+            outputCharacters=result.output_characters,
         )
-    except RuntimeError as error:
+    except OllamaError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.post("/providers/ollama/benchmark", response_model=OllamaBenchmarkResult)
+def ollama_benchmark(payload: OllamaBenchmarkRequest):
+    return OllamaClient().benchmark(payload.model, payload.prompt, payload.timeoutSeconds)
+
+
+@app.post("/providers/ollama/benchmark-all", response_model=list[OllamaBenchmarkResult])
+def ollama_benchmark_all():
+    client = OllamaClient()
+    health = client.health()
+    if not health.available:
+        return [
+            OllamaBenchmarkResult(
+                model="unavailable",
+                success=False,
+                error=health.detail,
+                errorCategory="ollama_not_running",
+                recommendation="Start Ollama before running benchmark-all.",
+                createdAt=now_iso(),
+            )
+        ]
+    results: list[OllamaBenchmarkResult] = []
+    for model in health.models[:4]:
+        results.append(client.benchmark(model.name, "Reply with exactly one short sentence: benchmark ok.", 30))
+    return results
 
 
 @app.post("/agents/execute", response_model=AgentExecutionResult)

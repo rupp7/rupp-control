@@ -151,6 +151,21 @@ The Model Router may select configured providers or deterministic local fallback
 
 Real execution must also be labeled honestly. A route to Ollama is not enough. The system must show whether the step actually ran in `real_model` mode or dropped to deterministic fallback.
 
+## Execution Mode Rule
+
+Execution settings control compute strategy only. They do not grant permission to perform external actions.
+
+- `economy`: favors speed and low machine load.
+- `balanced`: default 16GB MacBook profile; Alfonzo/Critic may use real local models while repetitive operational steps stay deterministic.
+- `high_intelligence`: prefers more real local model use when Ollama is healthy, but still respects guardrails and concurrency.
+- `local_only`: blocks cloud providers and uses only local providers plus deterministic fallback.
+- `fallback_only`: disables model calls and uses deterministic fallback for fast workflow testing.
+- `custom`: respects explicit user settings.
+
+Timeouts, missing models, provider errors, and concurrency limits must be visible in execution records. If fallback handles a failure, the result must say `fallback_completed` or otherwise show the fallback reason. The system must never label deterministic or placeholder output as `real_model`.
+
+Paid/cloud providers remain disabled unless explicitly configured and allowed. No execution mode may bypass approval gates for email, outreach, posting, publishing, spending, trading, purchases, file deletion, paid APIs, or production changes.
+
 ## Feedback and Learning Rule
 
 The feedback loop may change local ranking, routing preference, scoring adjustments, and recommendation priority. It may not authorize external action by itself.
