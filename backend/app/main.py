@@ -4,12 +4,14 @@ from fastapi import FastAPI
 from fastapi import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+from .agent_executor import execute_agent
 from .agents import get_agent_registry
-from .boss_agent import assess_command
+from .boss_agent import assess_command_with_execution
 from .local_business_scout import run_local_business_scout
 from .market_trends import create_missions_from_opportunities, run_market_trends_research
+from .ollama_client import OllamaClient
 from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
-from .runtime import ensure_runtime_defaults, route_model
+from .runtime import ensure_runtime_defaults, refresh_model_provider_statuses, route_model
 from .learning import generate_learning_insights, recalculate_agent_performance, recalculate_scoring_adjustments
 from .florida_intelligence import (
     audit_website,
@@ -49,6 +51,8 @@ from .models import (
     AgentRuntimeProfilePatch,
     AgentFeedback,
     AgentFeedbackCreate,
+    AgentExecutionRequest,
+    AgentExecutionResult,
     AgentPerformanceSummary,
     Division,
     LeadFeedback,
@@ -60,6 +64,10 @@ from .models import (
     ModelRouteRequest,
     MissionFeedback,
     MissionFeedbackCreate,
+    OllamaGenerateRequest,
+    OllamaGenerateResponse,
+    OllamaHealthResponse,
+    OllamaModelInfo,
     RecommendationFeedback,
     RecommendationFeedbackCreate,
     RouteFeedback,
@@ -111,7 +119,7 @@ def agents():
 
 @app.post("/boss-agent/assess")
 def boss_agent_assess(payload: BossAgentAssessRequest):
-    return assess_command(payload.userCommand)
+    return assess_command_with_execution(store, payload.userCommand)
 
 
 @app.get("/missions", response_model=list[Mission])
@@ -203,7 +211,7 @@ def patch_agent_runtime_profile(profile_id: str, payload: AgentRuntimeProfilePat
 
 @app.get("/model-providers", response_model=list[ModelProvider])
 def model_providers():
-    ensure_runtime_defaults(store)
+    refresh_model_provider_statuses(store)
     return store.list_model_providers()
 
 
@@ -223,6 +231,47 @@ def model_router_route(payload: ModelRouteRequest):
 @app.get("/model-router/decisions", response_model=list[ModelRouteDecision])
 def model_router_decisions():
     return store.list_model_route_decisions()
+
+
+@app.get("/providers/ollama/health", response_model=OllamaHealthResponse)
+def ollama_health():
+    return OllamaClient().health()
+
+
+@app.get("/providers/ollama/models", response_model=list[OllamaModelInfo])
+def ollama_models():
+    health = OllamaClient().health()
+    if not health.available:
+        return []
+    return health.models
+
+
+@app.post("/providers/ollama/generate", response_model=OllamaGenerateResponse)
+def ollama_generate(payload: OllamaGenerateRequest):
+    try:
+        result = OllamaClient().generate(
+            prompt=payload.prompt,
+            model=payload.model,
+            system_prompt=payload.systemPrompt,
+            timeout_seconds=payload.timeoutSeconds,
+        )
+        return OllamaGenerateResponse(
+            model=result.model,
+            output=result.output,
+            detail=result.detail,
+        )
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.post("/agents/execute", response_model=AgentExecutionResult)
+def agent_execute(payload: AgentExecutionRequest):
+    return execute_agent(store, payload)
+
+
+@app.get("/agents/executions", response_model=list[AgentExecutionResult])
+def agent_executions():
+    return store.list_agent_executions()
 
 
 @app.post("/feedback/agent", response_model=AgentFeedback)

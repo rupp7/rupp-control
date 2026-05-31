@@ -22,10 +22,16 @@ import { seedAgents } from "./data/seedAgents";
 import { getIntegrationHealth } from "./services";
 import { checkBackendHealth, fetchBackendLeads, runBackendLocalBusinessScan } from "./services/backendClient";
 import {
+  assessBossAgentCommand,
+  executeAgent,
   fetchBackendOpportunities,
   fetchBackendTrends,
+  fetchAgentExecutions,
   fetchLearningMemory,
+  fetchOllamaHealth,
+  fetchOllamaModels,
   fetchWebsiteAudits,
+  generateWithOllama,
   draftLeadOutreach,
   approveApprovalGate,
   createOrchestratorPlan,
@@ -66,9 +72,11 @@ import {
   submitRouteFeedback,
 } from "./services/backendClient";
 import type { ServiceHealth } from "./services";
+import { assessOperatorCommand } from "./services/operator";
 import type {
   ActivityLogEntry,
   Agent,
+  AgentExecutionResult,
   AgentFeedback,
   AgentFeedbackRating,
   AgentPerformanceSummary,
@@ -91,6 +99,8 @@ import type {
   MissionFeedback,
   MissionFeedbackRating,
   OperatorAssessment,
+  OllamaHealth,
+  OllamaModelInfo,
   OrchestratorRun,
   RecommendationDecision,
   RecommendationFeedback,
@@ -185,6 +195,9 @@ function App() {
   const [learningInsights, setLearningInsights] = useState<LearningInsight[]>([]);
   const [scoringAdjustments, setScoringAdjustments] = useState<ScoringAdjustment[]>([]);
   const [agentPerformance, setAgentPerformance] = useState<AgentPerformanceSummary[]>([]);
+  const [agentExecutions, setAgentExecutions] = useState<AgentExecutionResult[]>([]);
+  const [ollamaHealth, setOllamaHealth] = useState<OllamaHealth>();
+  const [ollamaModels, setOllamaModels] = useState<OllamaModelInfo[]>([]);
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
     loadOperatorAssessments(),
   );
@@ -198,13 +211,42 @@ function App() {
   const [currentTime, setCurrentTime] = useState(new Date());
 
   const latestAssessment = operatorAssessments[0];
+  const latestExecution = agentExecutions[0];
+  const latestAlfonzoExecution = agentExecutions.find((execution) => execution.agentName === "Alfonzo - Boss Agent");
+  const alfonzoProfile = runtimeProfiles.find((profile) => profile.agentName === "Alfonzo - Boss Agent");
   const systemStatus = useMemo(
-    () =>
-      getIntegrationHealth().map((service) =>
-        service.id === "local-agent-backend" ? backendHealth : service,
-      ),
-    [backendHealth],
+    () => {
+      const providersById = new Map(modelProviders.map((provider) => [provider.id, provider]));
+      return getIntegrationHealth().map((service) => {
+        if (service.id === "local-agent-backend") return backendHealth;
+        if (service.id === "ollama") {
+          const provider = providersById.get("ollama-local");
+          return provider ? { ...service, status: provider.status, detail: provider.notes } : service;
+        }
+        if (service.id === "codex") {
+          const provider = providersById.get("codex-cli");
+          return provider ? { ...service, status: provider.status, detail: provider.notes } : service;
+        }
+        if (service.id === "n8n") {
+          const provider = providersById.get("n8n-workflows");
+          return provider ? { ...service, status: provider.status, detail: provider.notes } : service;
+        }
+        if (service.id === "openclaw") {
+          const provider = providersById.get("openclaw-control");
+          return provider ? { ...service, status: provider.status, detail: provider.notes } : service;
+        }
+        return service;
+      });
+    },
+    [backendHealth, modelProviders],
   );
+  const alfonzoStatusLabel = latestAlfonzoExecution
+    ? `Execution: ${latestAlfonzoExecution.executionMode.replace(/_/g, " ")} / ${latestAlfonzoExecution.selectedProvider} / ${latestAlfonzoExecution.selectedModel}`
+    : `Runtime target: ${alfonzoProfile?.preferredModelProvider ?? "deterministic-local"} / ${alfonzoProfile?.preferredModel ?? "local rules"}`;
+  const alfonzoRouteDetail =
+    latestAlfonzoExecution?.routeReason
+    ?? latestAssessment?.routeReason
+    ?? "No execution recorded yet. Use Test Alfonzo or submit a command.";
 
   useEffect(() => {
     const interval = window.setInterval(() => setCurrentTime(new Date()), 1000);
@@ -323,9 +365,64 @@ function App() {
   function handleAssessment(assessment: OperatorAssessment) {
     setOperatorAssessments((current) => [assessment, ...current]);
     setActivityLog((current) => [
-      createLog(`Alfonzo assessed command: "${assessment.command}".`, "info"),
+      createLog(
+        `Alfonzo assessed command: "${assessment.command}" via ${(assessment.executionMode ?? "deterministic_fallback").replace(/_/g, " ")}.`,
+        "info",
+      ),
       ...current,
     ]);
+  }
+
+  async function submitOperatorCommand(command: string) {
+    try {
+      const assessment = await assessBossAgentCommand(command);
+      handleAssessment(assessment);
+      setBackendHealth({
+        id: "local-agent-backend",
+        label: "Local Agent Backend",
+        status: "connected",
+        detail: "FastAPI backend responded on 127.0.0.1:8765",
+      });
+      await refreshRuntimeLayer();
+    } catch {
+      const fallback = assessOperatorCommand({
+        userCommand: command,
+        currentMissions: missions,
+        currentAgents: agents,
+        memoryNotes,
+        systemStatus,
+      });
+      handleAssessment(fallback);
+      setActivityLog((current) => [
+        createLog("Backend Boss Agent assessment failed. Browser-local deterministic triage was used.", "warning"),
+        ...current,
+      ]);
+    }
+  }
+
+  async function testAlfonzo() {
+    try {
+      const execution = await executeAgent({
+        agentName: "Alfonzo - Boss Agent",
+        division: "Command",
+        taskType: "health_check",
+        prompt: "State the highest-signal next action for Mission Control in one short paragraph. Be direct.",
+        riskLevel: "low",
+        requiredCapabilities: ["reasoning"],
+        context: { mode: "test" },
+      });
+      setAgentExecutions((current) => mergeById([execution], current));
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(
+          `Test Alfonzo executed via ${execution.selectedProvider}/${execution.selectedModel} in ${execution.executionMode.replace(/_/g, " ")} mode.`,
+          execution.executionMode === "real_model" ? "success" : "warning",
+        ),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Test Alfonzo failed because the backend is offline.", "warning"), ...current]);
+    }
   }
 
   function addSuggestedMission(assessment: OperatorAssessment) {
@@ -399,6 +496,9 @@ function App() {
   async function testBackendHealth() {
     try {
       const connected = await checkBackendHealth();
+      if (connected) {
+        await refreshRuntimeLayer();
+      }
       setBackendHealth({
         id: "local-agent-backend",
         label: "Local Agent Backend",
@@ -433,6 +533,9 @@ function App() {
         profileData,
         providerData,
         decisionData,
+        executionData,
+        ollamaHealthData,
+        ollamaModelData,
         agentFeedbackData,
         missionFeedbackData,
         leadFeedbackData,
@@ -446,6 +549,17 @@ function App() {
         fetchAgentRuntimeProfiles(),
         fetchModelProviders(),
         fetchModelRouteDecisions(),
+        fetchAgentExecutions(),
+        fetchOllamaHealth().catch(
+          (): OllamaHealth => ({
+            status: "disconnected",
+            baseUrl: "http://localhost:11434",
+            available: false,
+            models: [],
+            detail: "Ollama is offline or unreachable.",
+          }),
+        ),
+        fetchOllamaModels().catch(() => []),
         fetchAgentFeedback(),
         fetchMissionFeedback(),
         fetchLeadFeedback(),
@@ -459,6 +573,9 @@ function App() {
       setRuntimeProfiles(profileData);
       setModelProviders(providerData);
       setRouteDecisions(decisionData);
+      setAgentExecutions(executionData);
+      setOllamaHealth(ollamaHealthData);
+      setOllamaModels(ollamaModelData);
       setAgentFeedback(agentFeedbackData);
       setMissionFeedback(missionFeedbackData);
       setLeadFeedback(leadFeedbackData);
@@ -822,6 +939,54 @@ function App() {
     }
   }
 
+  async function refreshOllamaRuntime() {
+    await refreshRuntimeLayer();
+    setActivityLog((current) => [createLog("Ollama runtime health refreshed.", "info"), ...current]);
+  }
+
+  async function testOllamaRuntime() {
+    try {
+      const response = await generateWithOllama({
+        prompt: "Reply with one sentence confirming local model execution.",
+        model: ollamaModels[0]?.name,
+      });
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Ollama test succeeded with ${response.model}.`, "success"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Ollama test failed. Backend fell back or Ollama is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function runAgentExecutionTest(input: {
+    agentName: string;
+    division: string;
+    taskType: string;
+    prompt: string;
+  }) {
+    try {
+      const execution = await executeAgent({
+        ...input,
+        riskLevel: "low",
+        requiredCapabilities: [],
+        context: { source: "runtime_panel_test" },
+      });
+      setAgentExecutions((current) => mergeById([execution], current));
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(
+          `Agent test executed for ${execution.agentName} via ${execution.selectedProvider}/${execution.selectedModel} (${execution.executionMode.replace(/_/g, " ")}).`,
+          execution.executionMode === "real_model" ? "success" : "warning",
+        ),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Agent execution test failed because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
   async function buildMissionPlan(goal: string) {
     try {
       const plan = await createOrchestratorPlan(goal);
@@ -829,6 +994,7 @@ function App() {
       setMissionPlan(plan);
       setApprovalGates(gates);
       setRouteDecisions(decisions);
+      await refreshRuntimeLayer();
       setBackendHealth({
         id: "local-agent-backend",
         label: "Local Agent Backend",
@@ -868,6 +1034,7 @@ function App() {
       setWebsiteAudits(audits);
       setLearningMemory(memories);
       setRouteDecisions(decisions);
+      await refreshRuntimeLayer();
       setActivityLog((current) => [
         ...run.logs.map((log) => ({ ...log, message: `[Orchestrator] ${log.message}` })),
         createLog(`Autonomous run ${run.status.replace(/_/g, " ")}.`, run.status === "failed" ? "danger" : "success"),
@@ -957,11 +1124,11 @@ function App() {
       <DashboardGrid>
         <OperatorConsole
           agents={agents}
-          missions={missions}
-          memoryNotes={memoryNotes}
-          systemStatus={systemStatus}
           latestAssessment={latestAssessment}
-          onAssessment={handleAssessment}
+          alfonzoStatusLabel={alfonzoStatusLabel}
+          alfonzoRouteDetail={alfonzoRouteDetail}
+          onSubmitCommand={submitOperatorCommand}
+          onTestAlfonzo={testAlfonzo}
           onAddSuggestedMission={addSuggestedMission}
         />
         <MissionQueue
@@ -990,7 +1157,13 @@ function App() {
           profiles={runtimeProfiles}
           providers={modelProviders}
           routeDecisions={routeDecisions}
+          ollamaHealth={ollamaHealth}
+          ollamaModels={ollamaModels}
+          latestExecution={latestExecution}
           onRouteFeedback={submitRouteLearningFeedback}
+          onRefreshOllama={refreshOllamaRuntime}
+          onTestOllama={testOllamaRuntime}
+          onExecuteAgent={runAgentExecutionTest}
         />
         <BusinessOpportunitiesPanel
           leads={businessLeads}

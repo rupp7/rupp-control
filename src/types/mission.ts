@@ -30,6 +30,7 @@ export type MissionCategory =
   | "other";
 
 export type RiskLevel = "low" | "medium" | "high" | "critical";
+export type ExecutionMode = "real_model" | "deterministic_fallback" | "placeholder" | "failed";
 
 export interface Agent {
   id: string;
@@ -83,6 +84,10 @@ export interface OperatorAssessment {
   nextAction: string;
   reason: string;
   suggestedMission: Omit<Mission, "id" | "createdAt" | "updatedAt" | "status">;
+  executionMode?: ExecutionMode;
+  selectedProvider?: string;
+  selectedModel?: string;
+  routeReason?: string;
 }
 
 export type BusinessCategory =
@@ -299,6 +304,9 @@ export interface MissionStep {
   output: Record<string, unknown>;
   selectedProvider?: string;
   selectedModel?: string;
+  executionMode?: ExecutionMode;
+  fallbackUsed?: boolean;
+  executionResultId?: string;
   routeReason?: string;
   error?: string;
   createdAt: string;
@@ -399,11 +407,46 @@ export interface ModelRouteDecision {
   taskType: string;
   selectedProvider: string;
   selectedModel: string;
+  executionMode: ExecutionMode;
   reason: string;
   fallbackUsed: boolean;
   estimatedCostLevel: CostSensitivity;
   riskLevel: RiskLevel;
   createdAt: string;
+}
+
+export interface OllamaModelInfo {
+  name: string;
+  size?: number;
+  modifiedAt?: string;
+}
+
+export interface OllamaHealth {
+  status: ProviderStatus;
+  baseUrl: string;
+  available: boolean;
+  models: OllamaModelInfo[];
+  detail: string;
+}
+
+export interface AgentExecutionResult {
+  id: string;
+  agentName: string;
+  division: string;
+  taskType: string;
+  input: Record<string, unknown>;
+  output: Record<string, unknown>;
+  executionMode: ExecutionMode;
+  selectedProvider: string;
+  selectedModel: string;
+  fallbackUsed: boolean;
+  routeReason: string;
+  startedAt: string;
+  completedAt?: string;
+  status: "completed" | "failed";
+  missionPlanId?: string;
+  missionStepId?: string;
+  error?: string;
 }
 
 export type AgentFeedbackRating = "excellent" | "useful" | "not_useful" | "wrong" | "risky" | "low_quality";

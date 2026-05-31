@@ -22,6 +22,7 @@ The current app is a Tauri + React + TypeScript macOS desktop app. The UI is loc
 - Autonomous orchestrator: backend mission planning, step assignment, safe-step execution, approval gates, run history, and Boss Agent summaries.
 - Agent Runtime + Model Router: backend divisions, runtime profiles, model provider stubs, route decisions, and no-call deterministic fallbacks.
 - Feedback + Learning Loop: backend feedback records, learning insights, scoring adjustments, agent performance summaries, and route feedback influence.
+- Real Agent Execution Layer: Ollama-backed local execution, deterministic fallback, explicit execution records, and execution-mode transparency.
 - Doctrine docs: `docs/*`.
 
 The local backend agent server is the execution foundation. React must continue to work when it is offline and should not call real external APIs directly.
@@ -81,6 +82,7 @@ There is no dedicated test script yet. When tests are added, keep focused unit t
 - Keep all irreversible, external-facing, reputation-impacting, paid, destructive, legally sensitive, or financially sensitive actions behind approval gates.
 - Do not connect real external APIs unless explicitly requested.
 - The frontend must remain functional if the backend is offline.
+- Preserve execution-mode honesty. Do not imply a real model ran when the result came from deterministic fallback or placeholder logic.
 - Backend endpoints must preserve guardrails: no sends, trades, publishing, purchases, or paid API calls without explicit approval.
 - Market trend and local business research must remain research-only and draft-only. Public RSS reads are acceptable with conservative timeouts; aggressive scraping is not.
 - Florida Business Intelligence work is limited to Jacksonville, Tallahassee, Orlando, Tampa, or explicitly selected future markets. It may discover, classify, audit homepages, score, learn, and draft locally. It may not contact businesses.
@@ -165,6 +167,17 @@ Mission Control is a multi-division operating system. Florida local business int
 Default divisions are Local Business, E-Commerce, Content Creation, Market Intelligence, Builder / Coding, Finance Watcher, Automation, and Memory / Learning, plus Command for Alfonzo and risk review.
 
 Every agent should have a runtime profile that defines its division, preferred provider/model, fallback provider/model, task types, autonomy level, max risk without approval, tool permissions, memory access, cost sensitivity, and enabled state. The Model Router must never silently escalate to paid/cloud providers. If a preferred provider is not connected or configured, route to deterministic local fallback and log the decision.
+
+## Real Agent Execution
+
+v0.7 adds a real Agent Execution Layer.
+
+- Ollama is the first real local model provider.
+- Health checks and model discovery must work even when generation fails.
+- Execution records must say whether the result came from `real_model`, `deterministic_fallback`, `placeholder`, or `failed`.
+- Alfonzo and selected reasoning agents may use Ollama when it is healthy.
+- High-volume operational steps may stay deterministic by default if that keeps workflows usable on local hardware.
+- Do not add paid/cloud model calls in this phase.
 
 ## Feedback and Learning Loop
 

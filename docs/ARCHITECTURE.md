@@ -78,6 +78,28 @@ The Model Router accepts agent name, task type, risk level, cost sensitivity, an
 
 The router may consider route feedback and agent performance summaries when selecting future routes. Negative feedback can lower the priority of a provider/model for a specific agent and task type, but the router still cannot silently escalate to paid/cloud providers unless they are configured and allowed.
 
+### Real Agent Execution Layer
+
+v0.7 adds a real execution layer behind the runtime router.
+
+- `backend/app/ollama_client.py` performs Ollama health checks, model discovery, and local generation calls against `http://localhost:11434`.
+- `backend/app/agent_executor.py` accepts agent name, division, task type, prompt, risk, capabilities, and optional mission context.
+- The executor always records an `AgentExecutionResult`.
+- Execution results are explicitly labeled:
+  - `real_model`
+  - `deterministic_fallback`
+  - `placeholder`
+  - `failed`
+
+This distinction matters. Route selection alone is not proof that a model ran. The UI should show the actual execution mode, selected provider/model, fallback flag, route reason, output preview, and any execution error.
+
+Default behavior in this phase:
+
+- Alfonzo and Critic / Risk Agent prefer Ollama when it is healthy.
+- High-volume local-business operational steps default to deterministic local execution so workflows remain usable on modest hardware.
+- If Ollama is unavailable or too slow, execution falls back cleanly and records why.
+- No paid/cloud model calls are made.
+
 Runtime endpoints:
 
 - `GET /divisions`.
@@ -162,6 +184,7 @@ Backend research services use `ResearchSource` records and source clients. The f
 - Backend base URL: `http://127.0.0.1:8765`.
 - Frontend must show disconnected status if backend is offline.
 - Frontend local state remains the fallback source of truth until backend sync is deliberately implemented.
+- Frontend should surface whether Alfonzo and each mission step used a real local model or deterministic fallback.
 
 ### Approval Gates
 

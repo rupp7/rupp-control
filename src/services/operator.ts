@@ -244,6 +244,10 @@ export function assessOperatorCommand(input: OperatorDecisionInput): OperatorAss
     reason: approvalRequired
       ? "The command matches autonomy guardrails for money, publishing, messaging, deletion, production, or trading."
       : "The command can be converted into a local supervised mission without external execution.",
+    executionMode: "deterministic_fallback",
+    selectedProvider: "browser-local",
+    selectedModel: "rule-based-triage",
+    routeReason: "Backend unavailable. Browser-local deterministic triage was used instead of a real model.",
     suggestedMission: {
       title: recommendedMission,
       description: `${objective} Alfonzo next action: ${nextAction}${

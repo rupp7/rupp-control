@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
 from typing import Callable, List
 
+from .agent_executor import execute_agent
 from .florida_intelligence import FloridaBusinessScanRequest, run_florida_business_scan, summarize_lessons
 from .market_trends import run_market_trends_research
 from .models import (
+    AgentExecutionRequest,
     AgentTask,
     ApprovalGate,
     MissionPlan,
@@ -37,6 +40,22 @@ def create_mission_plan(store: SQLiteStore, payload: OrchestratorPlanRequest) ->
         updatedAt=now,
     )
     store.save_mission_plan(plan)
+    planning_execution = execute_agent(
+        store,
+        AgentExecutionRequest(
+            agentName="Alfonzo - Boss Agent",
+            division="Command",
+            taskType="mission_planning",
+            prompt=(
+                "Build a supervised mission plan for this goal. State objective, likely agents, and approval gates.\n"
+                f"Goal: {goal}"
+            ),
+            missionPlanId=plan.id,
+            riskLevel=plan.riskLevel,
+            requiredCapabilities=["planning", "delegation"],
+            context={"goal": goal, "planTitle": plan.title},
+        ),
+    )
     steps = _florida_business_steps(plan.id, now) if is_florida_business_goal else _general_steps(plan.id, goal, now)
     routed_steps = []
     for step in steps:
@@ -50,7 +69,20 @@ def create_mission_plan(store: SQLiteStore, payload: OrchestratorPlanRequest) ->
                 requiredCapabilities=[],
             ),
         )
-        step = step.model_copy(update={"selectedProvider": route.selectedProvider, "selectedModel": route.selectedModel, "routeReason": route.reason})
+        step = step.model_copy(
+            update={
+                "selectedProvider": route.selectedProvider,
+                "selectedModel": route.selectedModel,
+                "executionMode": route.executionMode,
+                "fallbackUsed": route.fallbackUsed,
+                "routeReason": route.reason,
+                "input": {
+                    **step.input,
+                    "planningExecutionId": planning_execution.id,
+                    "planningPreview": planning_execution.output.get("preview"),
+                },
+            }
+        )
         store.save_mission_step(step)
         routed_steps.append(step)
     return MissionPlanDetail(**plan.model_dump(), steps=routed_steps)
@@ -94,19 +126,85 @@ def run_mission_plan(store: SQLiteStore, mission_plan_id: str) -> OrchestratorRu
                 requiredCapabilities=[],
             ),
         )
-        step = _update_step(store, step, selectedProvider=route.selectedProvider, selectedModel=route.selectedModel, routeReason=route.reason)
-        logs.append(make_log(f"Step {step.stepNumber} assigned to {step.assignedAgent} in {step.division}: {step.title}. Route: {route.selectedProvider}/{route.selectedModel}."))
+        step = _update_step(
+            store,
+            step,
+            selectedProvider=route.selectedProvider,
+            selectedModel=route.selectedModel,
+            executionMode=route.executionMode,
+            fallbackUsed=route.fallbackUsed,
+            routeReason=route.reason,
+        )
+        logs.append(
+            make_log(
+                f"Step {step.stepNumber} assigned to {step.assignedAgent} in {step.division}: {step.title}. "
+                f"Route: {route.selectedProvider}/{route.selectedModel} ({route.executionMode.replace('_', ' ')})."
+            )
+        )
         step = _update_step(store, step, status="running")
         logs.append(make_log(f"Step {step.stepNumber} started."))
         task = _create_task(store, plan.id, step, "safe_auto_step")
 
         try:
-            output = _run_step(store, step, context)
+            artifacts = _run_step_artifacts(store, step, context)
+            execution = execute_agent(
+                store,
+                AgentExecutionRequest(
+                    agentName=step.assignedAgent,
+                    division=step.division,
+                    taskType=step.title,
+                    prompt=_build_step_prompt(step, artifacts, context),
+                    missionPlanId=plan.id,
+                    missionStepId=step.id,
+                    riskLevel=step.riskLevel,
+                    requiredCapabilities=[],
+                    context=artifacts,
+                ),
+            )
+            output = {
+                "artifacts": artifacts,
+                "executionResultId": execution.id,
+                "executionText": execution.output.get("text"),
+                "executionPreview": execution.output.get("preview"),
+                "executionMode": execution.executionMode,
+                "selectedProvider": execution.selectedProvider,
+                "selectedModel": execution.selectedModel,
+                "fallbackUsed": execution.fallbackUsed,
+                "routeReason": execution.routeReason,
+            }
             context[step.title] = output
-            task = task.model_copy(update={"status": "completed", "output": output, "updatedAt": now_iso()})
+            task = task.model_copy(
+                update={
+                    "status": "completed",
+                    "output": output,
+                    "selectedProvider": execution.selectedProvider,
+                    "selectedModel": execution.selectedModel,
+                    "executionMode": execution.executionMode,
+                    "executionResultId": execution.id,
+                    "updatedAt": now_iso(),
+                }
+            )
             store.save_agent_task(task)
-            step = _update_step(store, step, status="completed", output=output)
-            logs.append(make_log(f"Step {step.stepNumber} completed: {step.title}.", "success"))
+            step = _update_step(
+                store,
+                step,
+                status="completed",
+                output=output,
+                executionMode=execution.executionMode,
+                fallbackUsed=execution.fallbackUsed,
+                executionResultId=execution.id,
+                selectedProvider=execution.selectedProvider,
+                selectedModel=execution.selectedModel,
+                routeReason=execution.routeReason,
+                error=execution.error,
+            )
+            logs.append(
+                make_log(
+                    f"Step {step.stepNumber} completed: {step.title}. "
+                    f"Execution: {execution.executionMode.replace('_', ' ')} via {execution.selectedProvider}/{execution.selectedModel}.",
+                    "success",
+                )
+            )
         except Exception as error:  # noqa: BLE001 - returned into local run history
             task = task.model_copy(update={"status": "failed", "output": {"error": str(error)}, "updatedAt": now_iso()})
             store.save_agent_task(task)
@@ -195,7 +293,7 @@ def _general_steps(plan_id: str, goal: str, now: str) -> List[MissionStep]:
     ]
 
 
-def _run_step(store: SQLiteStore, step: MissionStep, context: dict) -> dict:
+def _run_step_artifacts(store: SQLiteStore, step: MissionStep, context: dict) -> dict:
     runners: dict[str, Callable[[], dict]] = {
         "Identify Florida niches": lambda: _trend_output(store),
         "Create Florida lead candidates": lambda: _florida_scan_output(store),
@@ -210,6 +308,16 @@ def _run_step(store: SQLiteStore, step: MissionStep, context: dict) -> dict:
         "Risk review": lambda: {"result": "External, paid, destructive, or reputation-impacting actions require approval."},
     }
     return runners.get(step.title, lambda: {"result": "Safe local step completed."})()
+
+
+def _build_step_prompt(step: MissionStep, artifacts: dict, context: dict) -> str:
+    return (
+        f"Task: {step.title}\n"
+        f"Instruction: {step.description}\n"
+        f"Artifacts: {json.dumps(artifacts, default=str)}\n"
+        f"Prior steps: {list(context.keys())}\n"
+        "Return a concise safe-step output. Do not claim any external action."
+    )
 
 
 def _trend_output(store: SQLiteStore) -> dict:
@@ -299,11 +407,24 @@ def _boss_summary(store: SQLiteStore, plan_id: str, status: str) -> str:
     leads = sorted(store.list_leads(), key=lambda lead: (lead.opportunityScore, lead.confidenceScore or 0), reverse=True)
     best = ", ".join(f"{lead.businessName} ({lead.opportunityScore}/100)" for lead in leads[:3]) or "no qualified leads yet"
     weak = ", ".join(lead.businessName for lead in leads if lead.opportunityScore < 55) or "none explicitly rejected yet"
-    if status == "paused_for_approval":
-        return f"Alfonzo - Boss Agent completed safe steps and paused at approval. Strongest opportunities: {best}. Deprioritized: {weak}. Next: review drafts and approve only specific contact actions."
-    if status == "failed":
-        return "Alfonzo - Boss Agent stopped the run because a required safe step failed or blocked."
-    return f"Alfonzo - Boss Agent completed the local mission run. Strongest opportunities: {best}. Deprioritized: {weak}. No external action was taken."
+    prompt = (
+        "Write the final Boss Agent summary for this run. State what was done, strongest opportunities, what needs approval, and next action.\n"
+        f"Run status: {status}\nStrongest opportunities: {best}\nDeprioritized: {weak}"
+    )
+    execution = execute_agent(
+        store,
+        AgentExecutionRequest(
+            agentName="Alfonzo - Boss Agent",
+            division="Command",
+            taskType="final_summary",
+            prompt=prompt,
+            missionPlanId=plan_id,
+            riskLevel="low",
+            requiredCapabilities=["planning", "review"],
+            context={"status": status, "best": best, "weak": weak},
+        ),
+    )
+    return str(execution.output.get("text") or execution.output.get("preview") or "Alfonzo summary unavailable.")
 
 
 def _is_florida_business_goal(goal: str) -> bool:

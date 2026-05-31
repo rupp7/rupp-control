@@ -8,9 +8,17 @@ The Florida Business Intelligence Engine is research-only. It can create local F
 
 The Autonomous Mission Orchestrator lets Alfonzo - Boss Agent create ordered mission plans, assign sub-agent steps, run safe local steps, pause at approval gates, store run history, and summarize results.
 
-The Agent Runtime Layer and Model Router define divisions, agent runtime profiles, model provider stubs, and route decisions. They do not make real paid/cloud model calls in this phase.
+The Agent Runtime Layer and Model Router define divisions, agent runtime profiles, model provider strategies, and route decisions. Ollama is the first real local model provider in this phase. Paid/cloud model calls are still disabled.
 
 v0.6 adds a Feedback + Learning Loop. The backend stores explicit user feedback on agents, missions, leads, recommendations, and model route decisions. It generates concrete learning insights, recalculates explainable scoring adjustments, and summarizes agent performance without making external model calls.
+
+v0.7 adds a Real Agent Execution Layer. The backend can:
+
+- check Ollama health
+- list local Ollama models
+- execute selected agent tasks through Ollama
+- fall back cleanly to deterministic local execution
+- record whether each execution was `real_model`, `deterministic_fallback`, `placeholder`, or `failed`
 
 ## Setup
 
@@ -37,6 +45,45 @@ Health check:
 curl http://127.0.0.1:8765/health
 ```
 
+## Ollama
+
+Default Ollama base URL:
+
+```bash
+http://localhost:11434
+```
+
+Run Ollama separately, for example:
+
+```bash
+ollama serve
+```
+
+Confirm health:
+
+```bash
+curl http://127.0.0.1:8765/providers/ollama/health
+curl http://127.0.0.1:8765/providers/ollama/models
+```
+
+Test a direct local generation:
+
+```bash
+curl -X POST http://127.0.0.1:8765/providers/ollama/generate \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"Reply with one short sentence confirming local model execution."}'
+```
+
+Test Alfonzo through the real execution layer:
+
+```bash
+curl -X POST http://127.0.0.1:8765/agents/execute \
+  -H "Content-Type: application/json" \
+  -d '{"agentName":"Alfonzo - Boss Agent","division":"Command","taskType":"health_check","prompt":"State the highest-signal next action for Mission Control in one short paragraph.","riskLevel":"low","requiredCapabilities":["reasoning"]}'
+```
+
+If Ollama is healthy and fast enough, the response shows `executionMode: "real_model"`. If not, it falls back and records `executionMode: "deterministic_fallback"` plus the reason.
+
 ## Endpoints
 
 - `GET /health`
@@ -60,6 +107,11 @@ curl http://127.0.0.1:8765/health
 - `PATCH /model-providers/{providerId}`
 - `POST /model-router/route`
 - `GET /model-router/decisions`
+- `GET /providers/ollama/health`
+- `GET /providers/ollama/models`
+- `POST /providers/ollama/generate`
+- `POST /agents/execute`
+- `GET /agents/executions`
 - `POST /feedback/agent`
 - `GET /feedback/agent`
 - `POST /feedback/mission`
@@ -121,6 +173,8 @@ curl http://127.0.0.1:8765/health
 - `Autonomous Mission Orchestrator`: creates mission plans and runs safe sub-agent steps until completion, failure, or approval gate.
 - `Agent Runtime Layer`: stores divisions and runtime profiles for choosing suitable model/provider strategies per agent.
 - `Model Router`: chooses configured providers or deterministic local fallback and records route decisions.
+- `Ollama Client`: checks local model health, lists installed models, and runs local text generation.
+- `Agent Execution Layer`: turns route decisions into real local execution or deterministic fallback and stores `AgentExecutionResult` records.
 - `Feedback + Learning Loop`: stores user feedback, generates specific insights, recalculates scoring adjustments, summarizes agent performance, and lets route feedback influence future provider choices without bypassing cost/provider guardrails.
 
 This phase is research-only and draft-only. Website Audit Agent is limited to one public homepage with a timeout. Social Media Audit Agent stores public-status data only; no live social scraping is active yet.
@@ -138,4 +192,5 @@ The backend uses SQLite at `backend/mission_control_backend.sqlite3`. The storag
 - Local business workflows produce placeholder or manually entered leads unless a future live-researched source is explicitly added.
 - Orchestrator runs stop at approval gates before outreach, paid APIs, purchases, external posting, trades, file deletion, or production changes.
 - Model providers remain stubs unless explicitly configured. The router must not silently escalate to paid/cloud model use.
+- Ollama is local-only. If it is slow, unavailable, or missing a usable model, execution may fall back to deterministic local rules instead of blocking the workflow indefinitely.
 - Learning insights and scoring adjustments may influence ranking and routing, but they do not authorize external action. Approval gates still control contact, publishing, paid APIs, purchases, trades, deletion, and production changes.

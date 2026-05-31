@@ -1,5 +1,6 @@
 import type {
   ActivityLogEntry,
+  AgentExecutionResult,
   AgentRuntimeProfile,
   AgentFeedback,
   AgentFeedbackRating,
@@ -16,6 +17,7 @@ import type {
   ModelProvider,
   ModelRouteDecision,
   Mission,
+  OperatorAssessment,
   MissionFeedback,
   MissionFeedbackRating,
   MissionPlan,
@@ -24,6 +26,8 @@ import type {
   OrchestratorRun,
   RecommendationDecision,
   RecommendationFeedback,
+  OllamaHealth,
+  OllamaModelInfo,
   RouteFeedback,
   RouteFeedbackRating,
   ScoringAdjustment,
@@ -43,9 +47,9 @@ interface BackendWorkflowRun {
   createdLeadIds: string[];
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, timeoutMs = 2500): Promise<T> {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 2500);
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(`${BACKEND_BASE_URL}${path}`, {
@@ -70,6 +74,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export async function checkBackendHealth(): Promise<boolean> {
   const health = await request<{ status: string }>("/health");
   return health.status === "ok";
+}
+
+export async function assessBossAgentCommand(userCommand: string): Promise<OperatorAssessment> {
+  return request<OperatorAssessment>("/boss-agent/assess", {
+    method: "POST",
+    body: JSON.stringify({ userCommand }),
+  }, 70000);
 }
 
 export async function runBackendLocalBusinessScan(): Promise<BackendWorkflowRun> {
@@ -190,11 +201,11 @@ export async function createOrchestratorPlan(goal: string): Promise<MissionPlanD
   return request<MissionPlanDetail>("/orchestrator/plan", {
     method: "POST",
     body: JSON.stringify({ goal }),
-  });
+  }, 70000);
 }
 
 export async function runOrchestratorPlan(missionPlanId: string): Promise<OrchestratorRun> {
-  return request<OrchestratorRun>(`/orchestrator/run/${missionPlanId}`, { method: "POST" });
+  return request<OrchestratorRun>(`/orchestrator/run/${missionPlanId}`, { method: "POST" }, 90000);
 }
 
 export async function fetchMissionPlans(): Promise<MissionPlan[]> {
@@ -233,6 +244,26 @@ export async function fetchModelProviders(): Promise<ModelProvider[]> {
   return request<ModelProvider[]>("/model-providers");
 }
 
+export async function fetchOllamaHealth(): Promise<OllamaHealth> {
+  return request<OllamaHealth>("/providers/ollama/health");
+}
+
+export async function fetchOllamaModels(): Promise<OllamaModelInfo[]> {
+  return request<OllamaModelInfo[]>("/providers/ollama/models");
+}
+
+export async function generateWithOllama(input: {
+  prompt: string;
+  model?: string;
+  systemPrompt?: string;
+  timeoutSeconds?: number;
+}): Promise<{ provider: string; model: string; output: string; status: "completed" | "failed"; detail: string }> {
+  return request("/providers/ollama/generate", {
+    method: "POST",
+    body: JSON.stringify(input),
+  }, 70000);
+}
+
 export async function routeModel(input: {
   agentName: string;
   taskType: string;
@@ -248,6 +279,27 @@ export async function routeModel(input: {
 
 export async function fetchModelRouteDecisions(): Promise<ModelRouteDecision[]> {
   return request<ModelRouteDecision[]>("/model-router/decisions");
+}
+
+export async function executeAgent(input: {
+  agentName: string;
+  division: string;
+  taskType: string;
+  prompt: string;
+  missionPlanId?: string;
+  missionStepId?: string;
+  riskLevel: "low" | "medium" | "high" | "critical";
+  requiredCapabilities: string[];
+  context?: Record<string, unknown>;
+}): Promise<AgentExecutionResult> {
+  return request<AgentExecutionResult>("/agents/execute", {
+    method: "POST",
+    body: JSON.stringify(input),
+  }, 70000);
+}
+
+export async function fetchAgentExecutions(): Promise<AgentExecutionResult[]> {
+  return request<AgentExecutionResult[]>("/agents/executions");
 }
 
 export async function submitAgentFeedback(input: {

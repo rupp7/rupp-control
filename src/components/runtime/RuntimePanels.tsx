@@ -1,15 +1,48 @@
-import { Cpu, GitBranch, Router, ShieldCheck } from "lucide-react";
-import type { AgentRuntimeProfile, Division, ModelProvider, ModelRouteDecision, RouteFeedbackRating } from "../../types/mission";
+import { Cpu, GitBranch, PlayCircle, Router, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import type {
+  AgentExecutionResult,
+  AgentRuntimeProfile,
+  Division,
+  ModelProvider,
+  ModelRouteDecision,
+  OllamaHealth,
+  OllamaModelInfo,
+  RouteFeedbackRating,
+} from "../../types/mission";
 
 interface RuntimePanelsProps {
   divisions: Division[];
   profiles: AgentRuntimeProfile[];
   providers: ModelProvider[];
   routeDecisions: ModelRouteDecision[];
+  ollamaHealth?: OllamaHealth;
+  ollamaModels: OllamaModelInfo[];
+  latestExecution?: AgentExecutionResult;
   onRouteFeedback: (decision: ModelRouteDecision, rating: RouteFeedbackRating) => void;
+  onRefreshOllama: () => void;
+  onTestOllama: () => void;
+  onExecuteAgent: (input: { agentName: string; division: string; taskType: string; prompt: string }) => void;
 }
 
-export function RuntimePanels({ divisions, profiles, providers, routeDecisions, onRouteFeedback }: RuntimePanelsProps) {
+export function RuntimePanels({
+  divisions,
+  profiles,
+  providers,
+  routeDecisions,
+  ollamaHealth,
+  ollamaModels,
+  latestExecution,
+  onRouteFeedback,
+  onRefreshOllama,
+  onTestOllama,
+  onExecuteAgent,
+}: RuntimePanelsProps) {
+  const [selectedAgentName, setSelectedAgentName] = useState(profiles[0]?.agentName ?? "Alfonzo - Boss Agent");
+  const [taskType, setTaskType] = useState("manual_test");
+  const [prompt, setPrompt] = useState("Summarize the highest-value next action in one short paragraph.");
+  const selectedProfile = profiles.find((profile) => profile.agentName === selectedAgentName) ?? profiles[0];
+
   return (
     <section className="panel runtime-panel">
       <div className="section-heading runtime-heading">
@@ -78,6 +111,21 @@ export function RuntimePanels({ divisions, profiles, providers, routeDecisions, 
               </div>
             </article>
           ))}
+          <article className="compact-record">
+            <strong>Ollama runtime</strong>
+            <p>{ollamaHealth?.detail ?? "No Ollama health check yet."}</p>
+            <div className="lead-meta-grid">
+              <span>Status: {ollamaHealth?.status.replace("_", " ") ?? "unknown"}</span>
+              <span>Models: {ollamaModels.length}</span>
+            </div>
+            <div className="feedback-row">
+              <button onClick={onRefreshOllama} type="button">Refresh Ollama</button>
+              <button onClick={onTestOllama} type="button">Test Ollama</button>
+            </div>
+            {ollamaModels.slice(0, 5).map((model) => (
+              <p key={model.name}>{model.name}</p>
+            ))}
+          </article>
         </section>
 
         <section className="mini-panel runtime-section">
@@ -91,6 +139,7 @@ export function RuntimePanels({ divisions, profiles, providers, routeDecisions, 
               <p>{decision.taskType}: {decision.selectedProvider} / {decision.selectedModel}</p>
               <p>{decision.reason}</p>
               <div className="lead-meta-grid">
+                <span>Mode: {decision.executionMode.replace(/_/g, " ")}</span>
                 <span>Fallback: {decision.fallbackUsed ? "yes" : "no"}</span>
                 <span>Cost: {decision.estimatedCostLevel}</span>
                 <span>Risk: {decision.riskLevel}</span>
@@ -110,6 +159,63 @@ export function RuntimePanels({ divisions, profiles, providers, routeDecisions, 
             </article>
           ))}
           {routeDecisions.length === 0 && <p className="meta-line">No model route decisions yet.</p>}
+        </section>
+
+        <section className="mini-panel runtime-section">
+          <div className="card-title-row">
+            <h3>Test Agent Execution</h3>
+            <PlayCircle size={15} />
+          </div>
+          <div className="mission-form">
+            <label>
+              Agent
+              <select value={selectedAgentName} onChange={(event) => setSelectedAgentName(event.target.value)}>
+                {profiles.map((profile) => (
+                  <option key={profile.id} value={profile.agentName}>{profile.agentName}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Task type
+              <input value={taskType} onChange={(event) => setTaskType(event.target.value)} />
+            </label>
+            <label>
+              Prompt
+              <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={4} />
+            </label>
+            <button
+              className="primary-button"
+              onClick={() => {
+                if (!selectedProfile || !prompt.trim()) return;
+                onExecuteAgent({
+                  agentName: selectedProfile.agentName,
+                  division: selectedProfile.division,
+                  taskType,
+                  prompt,
+                });
+              }}
+              type="button"
+            >
+              Run Execution
+            </button>
+          </div>
+          {latestExecution ? (
+            <article className="compact-record">
+              <strong>{latestExecution.agentName}</strong>
+              <p>{latestExecution.taskType}</p>
+              <p>{String(latestExecution.output["preview"] ?? latestExecution.output["text"] ?? "No output.")}</p>
+              <div className="lead-meta-grid">
+                <span>Mode: {latestExecution.executionMode.replace(/_/g, " ")}</span>
+                <span>Provider: {latestExecution.selectedProvider}</span>
+                <span>Model: {latestExecution.selectedModel}</span>
+                <span>Fallback: {latestExecution.fallbackUsed ? "yes" : "no"}</span>
+              </div>
+              <p>{latestExecution.routeReason}</p>
+              {latestExecution.error && <p>{latestExecution.error}</p>}
+            </article>
+          ) : (
+            <p className="meta-line">No agent execution recorded yet.</p>
+          )}
         </section>
       </div>
     </section>

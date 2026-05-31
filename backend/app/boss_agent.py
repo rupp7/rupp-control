@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
 from typing import List
 
+from .agent_executor import execute_agent
 from .agents import get_agent_registry
-from .models import BossAgentAssessment, MissionCategory, MissionCreate, MissionPriority, RiskLevel
+from .models import AgentExecutionRequest, BossAgentAssessment, MissionCategory, MissionCreate, MissionPriority, RiskLevel
+from .storage import SQLiteStore
 from .utils import new_id, now_iso
 
 
@@ -158,3 +161,58 @@ def assess_command(user_command: str) -> BossAgentAssessment:
             requiresApproval=approval_required,
         ),
     )
+
+
+def assess_command_with_execution(store: SQLiteStore, user_command: str) -> BossAgentAssessment:
+    assessment = assess_command(user_command)
+    execution = execute_agent(
+        store,
+        AgentExecutionRequest(
+            agentName="Alfonzo - Boss Agent",
+            division="Command",
+            taskType="strategic_review",
+            prompt=(
+                "Return JSON with brutalAssessment, nextAction, reason, and objectiveRefinement. Be blunt and operational.\n"
+                f"User goal: {user_command}\n"
+                f"Draft objective: {assessment.objective}\n"
+                f"Draft agent: {assessment.assignedAgent}\n"
+                f"Approval required: {assessment.approvalRequired}\n"
+                f"Draft next action: {assessment.nextAction}"
+            ),
+            riskLevel=assessment.riskLevel,
+            requiredCapabilities=["reasoning", "planning"],
+            context={
+                "approvalRequired": assessment.approvalRequired,
+                "assignedAgent": assessment.assignedAgent,
+                "priority": assessment.priority,
+            },
+        ),
+    )
+    parsed = _parse_json_fragment(execution.output.get("text", ""))
+    updates = {
+        "executionMode": execution.executionMode,
+        "selectedProvider": execution.selectedProvider,
+        "selectedModel": execution.selectedModel,
+        "routeReason": execution.routeReason,
+    }
+    if parsed:
+        updates["brutalAssessment"] = parsed.get("brutalAssessment", assessment.brutalAssessment)
+        updates["nextAction"] = parsed.get("nextAction", assessment.nextAction)
+        updates["reason"] = parsed.get("reason", assessment.reason)
+        updates["objective"] = parsed.get("objectiveRefinement", assessment.objective)
+    else:
+        preview = execution.output.get("preview") or execution.output.get("text")
+        updates["brutalAssessment"] = f"{assessment.brutalAssessment} [{execution.executionMode.replace('_', ' ')}: {preview}]"
+    return assessment.model_copy(update=updates)
+
+
+def _parse_json_fragment(raw_text: str) -> dict:
+    start = raw_text.find("{")
+    end = raw_text.rfind("}")
+    if start == -1 or end == -1 or end <= start:
+        return {}
+    try:
+        payload = json.loads(raw_text[start : end + 1])
+        return payload if isinstance(payload, dict) else {}
+    except json.JSONDecodeError:
+        return {}

@@ -149,6 +149,8 @@ Approval gates must record the requested action, reason, status, creation time, 
 
 The Model Router may select configured providers or deterministic local fallback. It must not make real paid/cloud model calls unless the provider is explicitly configured, enabled, and allowed by user approval and cost guardrails. Missing providers must be labeled `not_configured` or `disconnected`; the system must not pretend external AI is connected.
 
+Real execution must also be labeled honestly. A route to Ollama is not enough. The system must show whether the step actually ran in `real_model` mode or dropped to deterministic fallback.
+
 ## Feedback and Learning Rule
 
 The feedback loop may change local ranking, routing preference, scoring adjustments, and recommendation priority. It may not authorize external action by itself.

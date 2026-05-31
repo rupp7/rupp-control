@@ -1,27 +1,25 @@
-import { SendHorizontal, Terminal } from "lucide-react";
+import { Cpu, SendHorizontal, Terminal } from "lucide-react";
 import { useState } from "react";
-import { assessOperatorCommand } from "../../services/operator";
-import type { ServiceHealth } from "../../services";
-import type { Agent, MemoryNote, Mission, OperatorAssessment } from "../../types/mission";
+import type { Agent, OperatorAssessment } from "../../types/mission";
 import { OperatorAssessmentCard } from "./OperatorAssessmentCard";
 
 interface OperatorConsoleProps {
   agents: Agent[];
-  missions: Mission[];
-  memoryNotes: MemoryNote[];
-  systemStatus: ServiceHealth[];
   latestAssessment?: OperatorAssessment;
-  onAssessment: (assessment: OperatorAssessment) => void;
+  alfonzoStatusLabel: string;
+  alfonzoRouteDetail: string;
+  onSubmitCommand: (command: string) => void;
+  onTestAlfonzo: () => void;
   onAddSuggestedMission: (assessment: OperatorAssessment) => void;
 }
 
 export function OperatorConsole({
   agents,
-  missions,
-  memoryNotes,
-  systemStatus,
   latestAssessment,
-  onAssessment,
+  alfonzoStatusLabel,
+  alfonzoRouteDetail,
+  onSubmitCommand,
+  onTestAlfonzo,
   onAddSuggestedMission,
 }: OperatorConsoleProps) {
   const [command, setCommand] = useState("");
@@ -29,15 +27,7 @@ export function OperatorConsole({
   function submitCommand(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!command.trim()) return;
-    onAssessment(
-      assessOperatorCommand({
-        userCommand: command,
-        currentMissions: missions,
-        currentAgents: agents,
-        memoryNotes,
-        systemStatus,
-      }),
-    );
+    onSubmitCommand(command);
     setCommand("");
   }
 
@@ -48,7 +38,10 @@ export function OperatorConsole({
           <span className="eyebrow">Boss Console</span>
           <h2>Alfonzo - Boss Agent</h2>
         </div>
-        <p>Direct. Skeptical. Execution-focused. Profit-aware. Does not agree by default.</p>
+        <div>
+          <p>Direct. Skeptical. Execution-focused. Profit-aware. Does not agree by default.</p>
+          <p>{alfonzoStatusLabel}</p>
+        </div>
       </div>
       <form className="operator-command" onSubmit={submitCommand}>
         <Terminal size={18} />
@@ -61,6 +54,15 @@ export function OperatorConsole({
           <SendHorizontal size={18} />
         </button>
       </form>
+      <div className="autonomous-actions">
+        <button className="secondary-button" onClick={onTestAlfonzo} type="button">
+          <Cpu size={15} />
+          Test Alfonzo
+        </button>
+      </div>
+      <div className="business-guardrail">
+        {alfonzoRouteDetail}
+      </div>
       {latestAssessment ? (
         <OperatorAssessmentCard
           assessment={latestAssessment}
@@ -69,7 +71,7 @@ export function OperatorConsole({
         />
       ) : (
         <div className="operator-standby">
-          Awaiting command. No external AI is connected; Alfonzo is running local rule-based triage.
+          Awaiting command. Alfonzo will use Ollama when available and fall back to deterministic local triage when it is not.
         </div>
       )}
     </section>

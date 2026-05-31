@@ -110,11 +110,15 @@ export function AutonomousOperationsPanel({
                   <span>Division: {step.division}</span>
                   <span>Agent: {step.assignedAgent}</span>
                   <span>Model: {step.selectedProvider ?? "not routed"} / {step.selectedModel ?? "stub"}</span>
+                  <span>Execution: {(step.executionMode ?? "placeholder").replace(/_/g, " ")}</span>
+                  <span>Fallback: {step.fallbackUsed ? "yes" : "no"}</span>
                   <span>Risk: {step.riskLevel}</span>
                   <span>Approval: {step.approvalRequired ? "required" : "not required"}</span>
                   <span>Dependencies: {step.dependsOnStepIds.length}</span>
                 </div>
                 {step.routeReason && <p>{step.routeReason}</p>}
+                {step.output?.["executionPreview"] !== undefined && <p>{String(step.output["executionPreview"])}</p>}
+                {step.error && <p>{step.error}</p>}
                 <div className="feedback-row">
                   {[
                     ["excellent", "Excellent"],

@@ -69,6 +69,7 @@ CostSensitivity = Literal["low", "medium", "high"]
 ModelProviderType = Literal["local", "cloud", "coding_agent", "workflow_engine"]
 ProviderStatus = Literal["connected", "disconnected", "not_configured"]
 DivisionStatus = Literal["active", "idle", "needs_setup", "disabled"]
+ExecutionMode = Literal["real_model", "deterministic_fallback", "placeholder", "failed"]
 AgentFeedbackRating = Literal["excellent", "useful", "not_useful", "wrong", "risky", "low_quality"]
 MissionFeedbackRating = Literal["excellent", "useful", "not_useful", "failed", "too_manual", "too_risky"]
 LeadFeedbackType = Literal["good_lead", "bad_lead", "contact_later", "high_potential", "low_budget", "bad_fit", "wrong_category", "duplicate", "too_risky", "not_enough_info"]
@@ -123,6 +124,10 @@ class BossAgentAssessment(BaseModel):
     nextAction: str
     reason: str
     suggestedMission: MissionCreate
+    executionMode: Optional[ExecutionMode] = None
+    selectedProvider: Optional[str] = None
+    selectedModel: Optional[str] = None
+    routeReason: Optional[str] = None
 
 
 class ActivityLogEntry(BaseModel):
@@ -441,6 +446,9 @@ class MissionStep(BaseModel):
     output: Dict[str, Any] = Field(default_factory=dict)
     selectedProvider: Optional[str] = None
     selectedModel: Optional[str] = None
+    executionMode: Optional[ExecutionMode] = None
+    fallbackUsed: Optional[bool] = None
+    executionResultId: Optional[str] = None
     routeReason: Optional[str] = None
     error: Optional[str] = None
     createdAt: str
@@ -471,6 +479,10 @@ class AgentTask(BaseModel):
     taskType: str
     input: Dict[str, Any] = Field(default_factory=dict)
     output: Dict[str, Any] = Field(default_factory=dict)
+    selectedProvider: Optional[str] = None
+    selectedModel: Optional[str] = None
+    executionMode: Optional[ExecutionMode] = None
+    executionResultId: Optional[str] = None
     status: AgentTaskStatus = "queued"
     createdAt: str
     updatedAt: str
@@ -553,11 +565,73 @@ class ModelRouteDecision(BaseModel):
     taskType: str
     selectedProvider: str
     selectedModel: str
+    executionMode: ExecutionMode = "placeholder"
     reason: str
     fallbackUsed: bool
     estimatedCostLevel: CostSensitivity
     riskLevel: RiskLevel
     createdAt: str
+
+
+class OllamaModelInfo(BaseModel):
+    name: str
+    size: Optional[int] = None
+    modifiedAt: Optional[str] = None
+
+
+class OllamaHealthResponse(BaseModel):
+    status: ProviderStatus
+    baseUrl: str
+    available: bool
+    models: List[OllamaModelInfo] = Field(default_factory=list)
+    detail: str
+
+
+class OllamaGenerateRequest(BaseModel):
+    prompt: str = Field(..., min_length=1)
+    model: Optional[str] = None
+    systemPrompt: Optional[str] = None
+    timeoutSeconds: Optional[int] = Field(default=None, ge=1, le=120)
+
+
+class OllamaGenerateResponse(BaseModel):
+    provider: str = "ollama-local"
+    model: str
+    output: str
+    status: Literal["completed", "failed"] = "completed"
+    detail: str
+
+
+class AgentExecutionRequest(BaseModel):
+    agentName: str
+    division: str
+    taskType: str
+    prompt: str = Field(..., min_length=1)
+    missionPlanId: Optional[str] = None
+    missionStepId: Optional[str] = None
+    riskLevel: RiskLevel = "low"
+    requiredCapabilities: List[str] = Field(default_factory=list)
+    context: Dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentExecutionResult(BaseModel):
+    id: str
+    agentName: str
+    division: str
+    taskType: str
+    input: Dict[str, Any] = Field(default_factory=dict)
+    output: Dict[str, Any] = Field(default_factory=dict)
+    executionMode: ExecutionMode
+    selectedProvider: str
+    selectedModel: str
+    fallbackUsed: bool
+    routeReason: str
+    startedAt: str
+    completedAt: Optional[str] = None
+    status: Literal["completed", "failed"] = "completed"
+    missionPlanId: Optional[str] = None
+    missionStepId: Optional[str] = None
+    error: Optional[str] = None
 
 
 class Division(BaseModel):

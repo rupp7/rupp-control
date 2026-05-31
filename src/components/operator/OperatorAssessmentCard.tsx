@@ -49,6 +49,16 @@ export function OperatorAssessmentCard({ assessment, agents, onAddMission }: Ope
           <dt>Reason</dt>
           <dd>{assessment.reason ?? "Local deterministic Alfonzo assessment."}</dd>
         </div>
+        <div>
+          <dt>Execution</dt>
+          <dd>
+            {(assessment.executionMode ?? "deterministic_fallback").replace(/_/g, " ")} / {assessment.selectedProvider ?? "browser-local"} / {assessment.selectedModel ?? "rule-based-triage"}
+          </dd>
+        </div>
+        <div>
+          <dt>Route</dt>
+          <dd>{assessment.routeReason ?? "No backend route information available."}</dd>
+        </div>
       </dl>
       <div className="suggested-mission">
         <span className="eyebrow">Suggested mission</span>

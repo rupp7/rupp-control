@@ -15,6 +15,7 @@ from .models import (
     AgentRuntimeProfilePatch,
     AgentFeedback,
     AgentFeedbackCreate,
+    AgentExecutionResult,
     AgentPerformanceSummary,
     Division,
     LeadOutcome,
@@ -86,6 +87,7 @@ class SQLiteStore:
                 "mission_steps",
                 "approval_gates",
                 "agent_tasks",
+                "agent_executions",
                 "orchestrator_runs",
                 "agent_runtime_profiles",
                 "model_providers",
@@ -355,6 +357,17 @@ class SQLiteStore:
         if plan_id is not None:
             tasks = [task for task in tasks if task.missionPlanId == plan_id]
         return tasks
+
+    def save_agent_execution(self, execution: AgentExecutionResult) -> AgentExecutionResult:
+        self._insert_payload("agent_executions", execution.id, execution.model_dump(), execution.startedAt, replace=True)
+        return execution
+
+    def list_agent_executions(self) -> List[AgentExecutionResult]:
+        return [AgentExecutionResult(**json.loads(row["payload"])) for row in self._list_rows("agent_executions")]
+
+    def get_agent_execution(self, execution_id: str) -> AgentExecutionResult | None:
+        row = self._get_row("agent_executions", execution_id)
+        return AgentExecutionResult(**json.loads(row["payload"])) if row else None
 
     def save_orchestrator_run(self, run: OrchestratorRun) -> OrchestratorRun:
         self._insert_payload("orchestrator_runs", run.id, run.model_dump(), run.startedAt, replace=True)
