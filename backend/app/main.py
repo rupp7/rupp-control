@@ -6,6 +6,17 @@ from fastapi import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agent_executor import execute_agent
+from .autonomous import (
+    ensure_autonomous_defaults,
+    get_run_state,
+    list_cycles,
+    list_routines,
+    patch_routine,
+    pause_run,
+    resume_run,
+    run_autonomous_cycle,
+    stop_run,
+)
 from .command_center import handle_command_center_request
 from .database import resolve_db_path
 from .boss_agent import assess_command_with_execution
@@ -19,6 +30,7 @@ from .execution_intelligence import (
 from .local_business_scout import run_local_business_scout
 from .market_trends import create_missions_from_opportunities, run_market_trends_research
 from .ollama_client import OllamaClient, OllamaError
+from .openai_provider import openai_status, test_openai_provider, update_openai_settings
 from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
 from .runtime import ensure_runtime_defaults, refresh_model_provider_statuses, route_model
 from .tools import check_tool_access, ensure_tool_defaults, execute_tool
@@ -64,6 +76,10 @@ from .models import (
     AgentExecutionRequest,
     AgentExecutionResult,
     AgentPerformanceSummary,
+    AutonomousRoutine,
+    AutonomousRoutinePatch,
+    AutonomousRunCycle,
+    AutonomousRunState,
     BackupResponse,
     CommandCenterRequest,
     CommandCenterResponse,
@@ -89,6 +105,9 @@ from .models import (
     OllamaBenchmarkResult,
     OllamaHealthResponse,
     OllamaModelInfo,
+    OpenAIProviderSettings,
+    OpenAIProviderSettingsPatch,
+    OpenAIProviderStatus,
     RecommendationFeedback,
     RecommendationFeedbackCreate,
     RouteFeedback,
@@ -121,6 +140,7 @@ logger = logging.getLogger("mission-control-backend")
 store = SQLiteStore(DB_PATH)
 ensure_runtime_defaults(store)
 ensure_tool_defaults(store)
+ensure_autonomous_defaults(store)
 logger.warning(
     "Mission Control backend database initialized at %s (schema v%s). Warnings: %s",
     store.db_path,
@@ -339,6 +359,49 @@ def model_router_decisions():
     return store.list_model_route_decisions()
 
 
+@app.get("/autonomous/run-state", response_model=AutonomousRunState)
+def autonomous_run_state():
+    return get_run_state(store)
+
+
+@app.post("/autonomous/run", response_model=AutonomousRunCycle)
+def autonomous_run():
+    return run_autonomous_cycle(store)
+
+
+@app.post("/autonomous/pause", response_model=AutonomousRunState)
+def autonomous_pause():
+    return pause_run(store)
+
+
+@app.post("/autonomous/stop", response_model=AutonomousRunState)
+def autonomous_stop():
+    return stop_run(store)
+
+
+@app.post("/autonomous/resume", response_model=AutonomousRunState)
+def autonomous_resume():
+    return resume_run(store)
+
+
+@app.get("/autonomous/cycles", response_model=list[AutonomousRunCycle])
+def autonomous_cycles():
+    return list_cycles(store)
+
+
+@app.get("/autonomous/routines", response_model=list[AutonomousRoutine])
+def autonomous_routines():
+    return list_routines(store)
+
+
+@app.patch("/autonomous/routines/{routine_id}", response_model=AutonomousRoutine)
+def autonomous_patch_routine(routine_id: str, payload: AutonomousRoutinePatch):
+    routine = patch_routine(store, routine_id, payload)
+    if routine is None:
+        raise HTTPException(status_code=404, detail="Autonomous routine not found")
+    return routine
+
+
 @app.get("/execution-settings", response_model=ExecutionSettings)
 def execution_settings():
     from .execution_intelligence import ensure_execution_settings
@@ -383,6 +446,23 @@ def ollama_models():
     if not health.available:
         return []
     return [classify_model_info(model) for model in health.models]
+
+
+@app.get("/providers/openai/status", response_model=OpenAIProviderStatus)
+def provider_openai_status():
+    return openai_status(store)
+
+
+@app.post("/providers/openai/test", response_model=OpenAIProviderStatus)
+def provider_openai_test():
+    return test_openai_provider(store)
+
+
+@app.patch("/providers/openai/settings", response_model=OpenAIProviderSettings)
+def provider_openai_patch_settings(payload: OpenAIProviderSettingsPatch):
+    settings = update_openai_settings(store, payload)
+    refresh_model_provider_statuses(store)
+    return settings
 
 
 @app.post("/providers/ollama/generate", response_model=OllamaGenerateResponse)

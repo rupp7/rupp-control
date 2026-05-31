@@ -274,3 +274,19 @@ The Tool Access Framework is the backend authority for what agents can actually 
 - `ToolExecutionRecord`: what tool action was attempted and how it ended.
 
 Agents may use deterministic local reasoning, SQLite, safe RSS reads, homepage-only website fetches, and local Ollama when configured. Agents may draft outreach, content, and commerce assets only as local drafts. Email sending, social posting, marketplace publishing, trading execution, paid API use, purchases, destructive actions, and production changes remain blocked or approval-gated.
+
+## Autonomous Run Mode and Provider Upgrade
+
+v1.1 adds a manual autonomous operating loop. Preserve these records and endpoints when changing the backend:
+
+- `AutonomousRunState`: global Run/Pause/Stop/Resume state.
+- `AutonomousRunCycle`: one Alfonzo operating cycle with selected divisions, missions created, steps run, approvals created, findings, learning summary, and next actions.
+- `AutonomousRoutine`: configurable safe or approval-gated routine definitions.
+- `OpenAIProviderSettings`: cloud provider settings without API keys.
+- `MailDraftTask` and `AdminTask`: future draft/admin work records.
+
+Pressing Run must execute only safe routines by default. System health, tool review, learning review, market trend scans, Florida opportunity scans, pending approval review, and backup reminders may run. Codebase improvement, email/admin, e-commerce, and content routines remain disabled or approval-gated until their divisions are ready.
+
+OpenAI provider support must use `OPENAI_API_KEY` from the environment. Never store API keys, tokens, or mailbox credentials in SQLite, exports, docs, or frontend state. Do not make cloud calls unless the provider is explicitly enabled and allowed by settings. If cloud is unavailable, route Alfonzo to Ollama or deterministic fallback and show the reason.
+
+Codebase improvement is suggestion-only in v1.1. Do not let Alfonzo modify files, run Codex, delete files, commit, or push automatically. Those actions require explicit user approval.

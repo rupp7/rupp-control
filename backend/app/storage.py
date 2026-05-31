@@ -8,6 +8,11 @@ from typing import Any, Dict, List
 from .database import create_database_backup, initialize_database
 from .models import (
     Agent,
+    AdminTask,
+    AutonomousRoutine,
+    AutonomousRoutinePatch,
+    AutonomousRunCycle,
+    AutonomousRunState,
     BusinessLead,
     BusinessLeadCreate,
     BusinessLeadPatch,
@@ -36,6 +41,8 @@ from .models import (
     MissionStep,
     NoWebsiteOpportunity,
     OllamaBenchmarkResult,
+    OpenAIProviderSettings,
+    OpenAIProviderSettingsPatch,
     AgentTask,
     ApprovalGate,
     AppSetting,
@@ -68,6 +75,7 @@ from .models import (
     ToolPermissionPatch,
     WebsiteAudit,
     WorkflowRun,
+    MailDraftTask,
 )
 from .utils import now_iso, new_id
 
@@ -420,6 +428,70 @@ class SQLiteStore:
         data["updatedAt"] = now_iso()
         return self.save_tool_permission(ToolPermission(**data))
 
+    def get_openai_settings(self) -> OpenAIProviderSettings | None:
+        row = self._get_row("openai_provider_settings", "default")
+        return OpenAIProviderSettings(**json.loads(row["payload"])) if row else None
+
+    def save_openai_settings(self, settings: OpenAIProviderSettings) -> OpenAIProviderSettings:
+        self._insert_payload("openai_provider_settings", settings.id, settings.model_dump(), settings.updatedAt, replace=True)
+        return settings
+
+    def update_openai_settings(self, patch: OpenAIProviderSettingsPatch | dict) -> OpenAIProviderSettings:
+        current = self.get_openai_settings() or OpenAIProviderSettings(updatedAt=now_iso())
+        patch_data = patch if isinstance(patch, dict) else patch.model_dump(exclude_none=True)
+        data = current.model_dump()
+        data.update(patch_data)
+        data["updatedAt"] = now_iso()
+        return self.save_openai_settings(OpenAIProviderSettings(**data))
+
+    def get_autonomous_run_state(self) -> AutonomousRunState | None:
+        row = self._get_row("autonomous_run_state", "default")
+        return AutonomousRunState(**json.loads(row["payload"])) if row else None
+
+    def save_autonomous_run_state(self, state: AutonomousRunState) -> AutonomousRunState:
+        self._insert_payload("autonomous_run_state", state.id, state.model_dump(), state.startedAt or now_iso(), replace=True)
+        return state
+
+    def save_autonomous_cycle(self, cycle: AutonomousRunCycle) -> AutonomousRunCycle:
+        self._insert_payload("autonomous_run_cycles", cycle.id, cycle.model_dump(), cycle.startedAt, replace=True)
+        return cycle
+
+    def list_autonomous_cycles(self) -> List[AutonomousRunCycle]:
+        return [AutonomousRunCycle(**json.loads(row["payload"])) for row in self._list_rows("autonomous_run_cycles")]
+
+    def save_autonomous_routine(self, routine: AutonomousRoutine) -> AutonomousRoutine:
+        self._insert_payload("autonomous_routines", routine.id, routine.model_dump(), routine.id, replace=True)
+        return routine
+
+    def list_autonomous_routines(self) -> List[AutonomousRoutine]:
+        return [AutonomousRoutine(**json.loads(row["payload"])) for row in self._list_rows("autonomous_routines")]
+
+    def get_autonomous_routine(self, routine_id: str) -> AutonomousRoutine | None:
+        row = self._get_row("autonomous_routines", routine_id)
+        return AutonomousRoutine(**json.loads(row["payload"])) if row else None
+
+    def update_autonomous_routine(self, routine_id: str, patch: AutonomousRoutinePatch) -> AutonomousRoutine | None:
+        current = self.get_autonomous_routine(routine_id)
+        if current is None:
+            return None
+        data = current.model_dump()
+        data.update(patch.model_dump(exclude_none=True))
+        return self.save_autonomous_routine(AutonomousRoutine(**data))
+
+    def save_mail_draft_task(self, task: MailDraftTask) -> MailDraftTask:
+        self._insert_payload("mail_draft_tasks", task.id, task.model_dump(), task.createdAt, replace=True)
+        return task
+
+    def list_mail_draft_tasks(self) -> List[MailDraftTask]:
+        return [MailDraftTask(**json.loads(row["payload"])) for row in self._list_rows("mail_draft_tasks")]
+
+    def save_admin_task(self, task: AdminTask) -> AdminTask:
+        self._insert_payload("admin_tasks", task.id, task.model_dump(), task.createdAt, replace=True)
+        return task
+
+    def list_admin_tasks(self) -> List[AdminTask]:
+        return [AdminTask(**json.loads(row["payload"])) for row in self._list_rows("admin_tasks")]
+
     def save_tool_execution(self, execution: ToolExecutionRecord) -> ToolExecutionRecord:
         self._insert_payload("tool_executions", execution.id, execution.model_dump(), execution.startedAt, replace=True)
         return execution
@@ -619,6 +691,12 @@ class SQLiteStore:
             toolPermissions=self.list_tool_permissions(),
             toolExecutions=self.list_tool_executions(),
             toolAccessDecisions=self.list_tool_access_decisions(),
+            autonomousRunState=self.get_autonomous_run_state(),
+            autonomousRunCycles=self.list_autonomous_cycles(),
+            autonomousRoutines=self.list_autonomous_routines(),
+            openAIProviderSettings=self.get_openai_settings(),
+            mailDraftTasks=self.list_mail_draft_tasks(),
+            adminTasks=self.list_admin_tasks(),
             executionSettings=self.get_execution_settings(),
             executionRecommendations=self.list_execution_recommendations(),
             modelBenchmarkResults=self.list_model_benchmark_results(),
@@ -666,7 +744,10 @@ class SQLiteStore:
         ]
         orphaned_gates = [
             gate.id for gate in self.list_approval_gates()
-            if self.get_mission_plan(gate.missionPlanId) is None
+            if (
+                gate.missionPlanId != "autonomous-run"
+                and self.get_mission_plan(gate.missionPlanId) is None
+            )
             or (gate.missionStepId and self.get_mission_step(gate.missionStepId) is None)
         ]
         orphaned_routes = []
@@ -792,4 +873,6 @@ class SQLiteStore:
             missing.append("execution_settings")
         if not self.list_tool_definitions():
             missing.append("tool_definitions")
+        if not self.list_autonomous_routines():
+            missing.append("autonomous_routines")
         return missing

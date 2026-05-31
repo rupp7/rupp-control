@@ -1,6 +1,17 @@
-import { AlertTriangle, BrainCircuit, CheckCircle2, Play, SendHorizontal, ShieldAlert, Workflow } from "lucide-react";
+import { AlertTriangle, BrainCircuit, CheckCircle2, Pause, Play, SendHorizontal, ShieldAlert, Square, Workflow } from "lucide-react";
 import { useState } from "react";
-import type { ActivityLogEntry, ApprovalGate, CommandCenterResponse, ExecutionSettings, ExecutionStatus, MissionPlanDetail } from "../../types/mission";
+import type {
+  ActivityLogEntry,
+  ApprovalGate,
+  AutonomousRoutine,
+  AutonomousRunCycle,
+  AutonomousRunState,
+  CommandCenterResponse,
+  ExecutionSettings,
+  ExecutionStatus,
+  MissionPlanDetail,
+  OpenAIProviderStatus,
+} from "../../types/mission";
 
 interface AlfonzoCommandCenterProps {
   latestResponse?: CommandCenterResponse;
@@ -12,8 +23,18 @@ interface AlfonzoCommandCenterProps {
   executionSettings?: ExecutionSettings;
   executionStatus?: ExecutionStatus;
   alfonzoStatusLabel: string;
+  openAIStatus?: OpenAIProviderStatus;
+  autonomousRunState?: AutonomousRunState;
+  autonomousCycles: AutonomousRunCycle[];
+  autonomousRoutines: AutonomousRoutine[];
   onSubmitCommand: (command: string) => void;
   onRunSafeSteps: () => void;
+  onRunAutonomous: () => void;
+  onPauseAutonomous: () => void;
+  onStopAutonomous: () => void;
+  onResumeAutonomous: () => void;
+  onToggleRoutine: (routineId: string, enabled: boolean) => void;
+  onTestOpenAIProvider: () => void;
 }
 
 const examples = [
@@ -36,12 +57,24 @@ export function AlfonzoCommandCenter({
   executionSettings,
   executionStatus,
   alfonzoStatusLabel,
+  openAIStatus,
+  autonomousRunState,
+  autonomousCycles,
+  autonomousRoutines,
   onSubmitCommand,
   onRunSafeSteps,
+  onRunAutonomous,
+  onPauseAutonomous,
+  onStopAutonomous,
+  onResumeAutonomous,
+  onToggleRoutine,
+  onTestOpenAIProvider,
 }: AlfonzoCommandCenterProps) {
   const [command, setCommand] = useState("");
   const pendingGates = approvalGates.filter((gate) => gate.status === "pending");
   const classification = latestResponse?.classification;
+  const latestCycle = autonomousCycles[0];
+  const enabledRoutines = autonomousRoutines.filter((routine) => routine.enabled);
   const recommendedNextMove =
     latestResponse?.recommendedNextActions[0]
     ?? (pendingApprovalCount > 0 ? "Review pending approval gates." : "Give Alfonzo one concrete outcome to plan.");
@@ -69,6 +102,48 @@ export function AlfonzoCommandCenter({
       <p className="section-purpose">
         Tell Alfonzo what outcome you want. He classifies the request, routes it to a division, checks tools, creates a plan, runs safe steps, and stops at approval gates.
       </p>
+
+      <div className="run-control-center">
+        <article className="mini-panel run-control-primary">
+          <div className="card-title-row">
+            <h3>Run Control</h3>
+            <span className={`status-pill status-${autonomousRunState?.status === "running" ? "running" : autonomousRunState?.status === "paused" ? "needs-approval" : "queued"}`}>
+              {autonomousRunState?.status ?? "idle"}
+            </span>
+          </div>
+          <p>
+            Press Run to let Alfonzo operate safe routines. Risky actions pause for approval. Email/send/publish/spend/trade actions are not autonomous.
+          </p>
+          <div className="button-row">
+            <button className="primary-button" onClick={onRunAutonomous} type="button"><Play size={15} /> Run</button>
+            <button onClick={onPauseAutonomous} type="button"><Pause size={15} /> Pause</button>
+            <button onClick={onResumeAutonomous} type="button"><Play size={15} /> Resume</button>
+            <button onClick={onStopAutonomous} type="button"><Square size={15} /> Stop</button>
+          </div>
+          <div className="lead-meta-grid">
+            <span>Mode: {autonomousRunState?.mode?.replace(/_/g, " ") ?? "safe autonomous"}</span>
+            <span>Cycle: {latestCycle ? `#${latestCycle.cycleNumber} ${latestCycle.status.replace(/_/g, " ")}` : "none yet"}</span>
+            <span>Steps run: {latestCycle?.stepsRun ?? 0}</span>
+            <span>Approvals created: {latestCycle?.approvalsCreated.length ?? 0}</span>
+          </div>
+          {latestCycle?.findingsSummary && <p className="run-log-line">{latestCycle.findingsSummary}</p>}
+        </article>
+
+        <article className="mini-panel">
+          <div className="card-title-row">
+            <h3>Alfonzo Provider</h3>
+            <BrainCircuit size={15} />
+          </div>
+          <div className="lead-meta-grid">
+            <span>{alfonzoStatusLabel}</span>
+            <span>OpenAI: {openAIStatus?.status ?? "unknown"}</span>
+            <span>Cloud enabled: {openAIStatus?.enabled ? "yes" : "no"}</span>
+            <span>API key: {openAIStatus?.apiKeyPresent ? "present" : "not set"}</span>
+          </div>
+          <p className="meta-line">{openAIStatus?.detail ?? "Cloud model use requires provider setup and explicit enablement."}</p>
+          <button onClick={onTestOpenAIProvider} type="button">Test OpenAI Provider</button>
+        </article>
+      </div>
 
       <form className="operator-command command-center-input" onSubmit={submit}>
         <BrainCircuit size={18} />
@@ -114,6 +189,36 @@ export function AlfonzoCommandCenter({
           </button>
         </article>
       </div>
+
+      <section className="mini-panel">
+        <div className="card-title-row">
+          <h3>Autonomous Routines</h3>
+          <span className="eyebrow">{enabledRoutines.length} enabled</span>
+        </div>
+        <div className="routine-grid">
+          {autonomousRoutines.map((routine) => (
+            <article className="compact-record routine-record" key={routine.id}>
+              <div className="card-title-row">
+                <strong>{routine.name}</strong>
+                <label className="toggle-row">
+                  <input
+                    checked={routine.enabled}
+                    onChange={(event) => onToggleRoutine(routine.id, event.target.checked)}
+                    type="checkbox"
+                  />
+                  {routine.enabled ? "enabled" : "disabled"}
+                </label>
+              </div>
+              <p>{routine.description}</p>
+              <div className="tag-cloud">
+                <span>{routine.division}</span>
+                <span>{routine.safeToAutoRun ? "safe auto-run" : "approval/manual"}</span>
+                <span>{routine.cadence.replace(/_/g, " ")}</span>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
       {classification && (
         <div className="command-output-grid">

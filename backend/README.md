@@ -418,3 +418,53 @@ Test persistence with this sequence:
 - Model providers remain stubs unless explicitly configured. The router must not silently escalate to paid/cloud model use.
 - Ollama is local-only. If it is slow, unavailable, or missing a usable model, execution may fall back to deterministic local rules instead of blocking the workflow indefinitely.
 - Learning insights and scoring adjustments may influence ranking and routing, but they do not authorize external action. Approval gates still control contact, publishing, paid APIs, purchases, trades, deletion, and production changes.
+
+## Autonomous Run Mode
+
+v1.1 adds a manual Alfonzo operating loop. Pressing Run in the frontend calls:
+
+- `GET /autonomous/run-state`
+- `POST /autonomous/run`
+- `POST /autonomous/pause`
+- `POST /autonomous/stop`
+- `POST /autonomous/resume`
+- `GET /autonomous/cycles`
+- `GET /autonomous/routines`
+- `PATCH /autonomous/routines/{routineId}`
+
+Default enabled safe routines:
+
+- System Health Review
+- Tool Access Review
+- Learning Insight Review
+- Market Trend Scan
+- Florida Opportunity Scan
+- Pending Approval Review
+- Database Backup Reminder
+
+Default disabled routines:
+
+- Codebase Improvement Review
+- Email Draft Routine
+- E-Commerce Routine
+- Content Creation Routine
+
+Disabled or risky routines must create approval gates before execution. The codebase improvement routine is suggestion-only and must not edit files, run Codex, commit, push, or delete files automatically.
+
+## OpenAI Provider
+
+OpenAI cloud support is optional and disabled by default. The backend reads the API key from:
+
+```bash
+OPENAI_API_KEY
+```
+
+Do not store the key in SQLite. Do not include it in exports.
+
+Provider endpoints:
+
+- `GET /providers/openai/status`
+- `POST /providers/openai/test`
+- `PATCH /providers/openai/settings`
+
+Cloud routing is allowed only when OpenAI settings are enabled, the environment variable is present, the relevant role is explicitly allowed to use cloud, and execution mode is not `local_only` or `fallback_only`. If cloud is unavailable, the router falls back to Ollama/local or deterministic fallback and records why.

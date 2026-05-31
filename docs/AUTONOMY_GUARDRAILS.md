@@ -229,3 +229,35 @@ Learning-derived recommendations must remain explainable:
 - Keep outreach, paid APIs, publishing, trades, purchases, deletion, and production changes behind explicit approval even when learning confidence is high.
 
 Learning insights should be concrete and operational. The system must not imply consciousness, hidden external data access, or autonomous authority beyond these guardrails.
+
+## Autonomous Run Mode Rule
+
+Run Mode may execute only safe local routines without additional approval:
+
+- health and integrity checks
+- tool access review
+- learning insight generation
+- market trend research
+- Florida placeholder/manual/imported lead scanning
+- pending approval summaries
+- local mission creation
+- local activity logging
+- backup reminders
+
+Run Mode must pause or create approval gates before:
+
+- sending emails, DMs, or outreach
+- publishing content, listings, products, or social posts
+- spending money, making purchases, using paid APIs, or buying domains
+- executing trades or financial transactions
+- deleting files or resetting data
+- modifying code, committing, pushing, or changing production settings
+- using browser/computer automation against external systems
+
+Disabled routines should remain disabled until their division is ready. Enabling a risky routine does not make it autonomous; it only lets Alfonzo prepare an approval-gated step.
+
+## Cloud Provider Rule
+
+OpenAI/cloud execution is optional and disabled unless explicitly configured. The backend reads `OPENAI_API_KEY` from the environment and must not store it in SQLite, exports, logs, or frontend local storage.
+
+The Model Router may route Alfonzo or Critic to cloud only when the provider is enabled, the API key exists, the specific role is allowed to use cloud, and execution mode permits it. Cloud execution does not authorize external action. Approval gates still control email, outreach, publishing, paid APIs, purchases, trades, deletion, file edits, and production changes.

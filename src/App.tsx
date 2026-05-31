@@ -37,6 +37,7 @@ import {
   fetchLearningMemory,
   fetchOllamaHealth,
   fetchOllamaModels,
+  fetchOpenAIProviderStatus,
   fetchWebsiteAudits,
   generateWithOllama,
   draftLeadOutreach,
@@ -51,6 +52,9 @@ import {
   fetchMissionPlan,
   fetchModelProviders,
   fetchModelRouteDecisions,
+  fetchAutonomousCycles,
+  fetchAutonomousRoutines,
+  fetchAutonomousRunState,
   fetchToolAccessDecisions,
   fetchToolExecutions,
   fetchToolPermissions,
@@ -69,11 +73,14 @@ import {
   fetchScoringAdjustments,
   generateLearningInsights,
   optimizeExecutionForMachine,
+  patchAutonomousRoutine,
   patchExecutionSettings,
+  pauseAutonomousRun,
   recalculateAgentPerformance,
   recalculateScoringAdjustments,
   recommendExecutionSettings,
   rejectApprovalGate,
+  resumeAutonomousRun,
   resetExecutionSettings,
   resetBackendLocalData,
   runIntegrityCheck,
@@ -85,6 +92,8 @@ import {
   runNoWebsiteOpportunity,
   runWebsiteAudit,
   runOrchestratorPlan,
+  startAutonomousRun,
+  stopAutonomousRun,
   summarizeLearningLessons,
   submitAgentFeedback,
   submitLeadFeedback,
@@ -92,6 +101,7 @@ import {
   submitRecommendationFeedback,
   submitRouteFeedback,
   submitCommandCenterCommand,
+  testOpenAIProvider,
   exportSystemData,
 } from "./services/backendClient";
 import type { ServiceHealth } from "./services";
@@ -106,6 +116,9 @@ import type {
   AgentStatus,
   ApprovalGate,
   AgentRuntimeProfile,
+  AutonomousRoutine,
+  AutonomousRunCycle,
+  AutonomousRunState,
   BusinessLead,
   BackupResponse,
   CommandCenterResponse,
@@ -133,6 +146,7 @@ import type {
   OllamaBenchmarkResult,
   OllamaHealth,
   OllamaModelInfo,
+  OpenAIProviderStatus,
   OrchestratorRun,
   RecommendationDecision,
   RecommendationFeedback,
@@ -247,6 +261,10 @@ function App() {
   const [latestCommandResponse, setLatestCommandResponse] = useState<CommandCenterResponse>();
   const [ollamaHealth, setOllamaHealth] = useState<OllamaHealth>();
   const [ollamaModels, setOllamaModels] = useState<OllamaModelInfo[]>([]);
+  const [openAIStatus, setOpenAIStatus] = useState<OpenAIProviderStatus>();
+  const [autonomousRunState, setAutonomousRunState] = useState<AutonomousRunState>();
+  const [autonomousCycles, setAutonomousCycles] = useState<AutonomousRunCycle[]>([]);
+  const [autonomousRoutines, setAutonomousRoutines] = useState<AutonomousRoutine[]>([]);
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
     loadOperatorAssessments(),
   );
@@ -638,6 +656,10 @@ function App() {
         permissionData,
         toolExecutionData,
         accessDecisionData,
+        openAIStatusData,
+        autonomousRunStateData,
+        autonomousCycleData,
+        autonomousRoutineData,
       ] = await Promise.all([
         fetchDivisions(),
         fetchAgentRuntimeProfiles(),
@@ -670,6 +692,10 @@ function App() {
         fetchToolPermissions(),
         fetchToolExecutions(),
         fetchToolAccessDecisions(),
+        fetchOpenAIProviderStatus(),
+        fetchAutonomousRunState(),
+        fetchAutonomousCycles(),
+        fetchAutonomousRoutines(),
       ]);
       setDivisions(divisionData);
       setRuntimeProfiles(profileData);
@@ -695,6 +721,10 @@ function App() {
       setToolPermissions(permissionData);
       setToolExecutions(toolExecutionData);
       setToolAccessDecisions(accessDecisionData);
+      setOpenAIStatus(openAIStatusData);
+      setAutonomousRunState(autonomousRunStateData);
+      setAutonomousCycles(autonomousCycleData);
+      setAutonomousRoutines(autonomousRoutineData);
     } catch {
       // Backend-offline fallback: leave runtime panels empty and keep the rest of the app usable.
     }
@@ -1317,6 +1347,67 @@ function App() {
     }
   }
 
+  async function runAutonomousMode() {
+    try {
+      const cycle = await startAutonomousRun();
+      const [state, cycles, routines, gates, backendLeads, trends, opportunities] = await Promise.all([
+        fetchAutonomousRunState(),
+        fetchAutonomousCycles(),
+        fetchAutonomousRoutines(),
+        fetchApprovalGates(),
+        fetchBackendLeads(),
+        fetchBackendTrends(),
+        fetchBackendOpportunities(),
+      ]);
+      setAutonomousRunState(state);
+      setAutonomousCycles(cycles);
+      setAutonomousRoutines(routines);
+      setApprovalGates(gates);
+      setBusinessLeads((current) => mergeById(backendLeads, current));
+      setTrendItems(trends);
+      setMarketOpportunities(opportunities);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Alfonzo completed autonomous cycle ${cycle.cycleNumber}: ${cycle.status.replace(/_/g, " ")}.`, cycle.status === "failed" ? "danger" : "success"),
+        createLog(cycle.findingsSummary || "Safe autonomous routines ran.", "info"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Autonomous Run Mode failed or backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function setAutonomousModeStatus(action: "pause" | "stop" | "resume") {
+    try {
+      const state = await (action === "pause" ? pauseAutonomousRun() : action === "stop" ? stopAutonomousRun() : resumeAutonomousRun());
+      setAutonomousRunState(state);
+      setActivityLog((current) => [createLog(`Autonomous mode ${action} command recorded.`, "info"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog(`Autonomous mode ${action} failed because the backend is offline.`, "warning"), ...current]);
+    }
+  }
+
+  async function updateAutonomousRoutine(routineId: string, enabled: boolean) {
+    try {
+      const updated = await patchAutonomousRoutine(routineId, { enabled });
+      setAutonomousRoutines((current) => current.map((routine) => routine.id === routineId ? updated : routine));
+      setActivityLog((current) => [createLog(`${updated.name} routine ${enabled ? "enabled" : "disabled"}.`, "info"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Routine update failed because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function testOpenAIProviderConnection() {
+    try {
+      const status = await testOpenAIProvider();
+      setOpenAIStatus(status);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`OpenAI provider test: ${status.status}. ${status.detail}`, status.status === "connected" ? "success" : "warning"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("OpenAI provider test failed or provider is not configured.", "warning"), ...current]);
+    }
+  }
+
   async function decideGate(gateId: string, approved: boolean) {
     try {
       await (approved ? approveApprovalGate(gateId) : rejectApprovalGate(gateId));
@@ -1433,8 +1524,18 @@ function App() {
             executionSettings={executionSettings}
             executionStatus={executionStatus}
             alfonzoStatusLabel={alfonzoStatusLabel}
+            openAIStatus={openAIStatus}
+            autonomousRunState={autonomousRunState}
+            autonomousCycles={autonomousCycles}
+            autonomousRoutines={autonomousRoutines}
             onSubmitCommand={submitUnifiedCommand}
             onRunSafeSteps={runSafeOrchestratorSteps}
+            onRunAutonomous={runAutonomousMode}
+            onPauseAutonomous={() => setAutonomousModeStatus("pause")}
+            onStopAutonomous={() => setAutonomousModeStatus("stop")}
+            onResumeAutonomous={() => setAutonomousModeStatus("resume")}
+            onToggleRoutine={updateAutonomousRoutine}
+            onTestOpenAIProvider={testOpenAIProviderConnection}
           />
         )}
 

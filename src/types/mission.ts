@@ -389,7 +389,7 @@ export interface OrchestratorRun {
 
 export type AutonomyLevel = "manual" | "assisted" | "autonomous_safe_only" | "approval_required" | "disabled";
 export type CostSensitivity = "low" | "medium" | "high";
-export type ProviderStatus = "connected" | "disconnected" | "not_configured" | "unavailable" | "error";
+export type ProviderStatus = "connected" | "configured" | "disconnected" | "not_configured" | "unavailable" | "error";
 
 export interface Division {
   id: string;
@@ -517,6 +517,87 @@ export interface ToolAccessDecision {
   createdAt: string;
 }
 
+export type AutonomousRunStatus = "idle" | "starting" | "running" | "paused" | "stopped" | "error";
+export type AutonomousRunMode = "safe_autonomous" | "review_first" | "research_only" | "fallback_only";
+export type AutonomousCycleStatus = "planned" | "running" | "paused_for_approval" | "completed" | "failed";
+export type AutonomousCadence = "manual" | "each_run" | "hourly" | "daily" | "weekly";
+
+export interface AutonomousRunState {
+  id: string;
+  status: AutonomousRunStatus;
+  mode: AutonomousRunMode;
+  startedAt?: string;
+  stoppedAt?: string;
+  lastCycleAt?: string;
+  nextCycleAt?: string;
+  activeCycleId?: string;
+  summary: string;
+  error?: string;
+}
+
+export interface AutonomousRunCycle {
+  id: string;
+  cycleNumber: number;
+  status: AutonomousCycleStatus;
+  startedAt: string;
+  completedAt?: string;
+  triggerType: "manual_run" | "scheduled" | "resumed";
+  selectedDivisions: string[];
+  missionsCreated: string[];
+  stepsRun: number;
+  approvalsCreated: string[];
+  findingsSummary: string;
+  nextRecommendedActions: string[];
+  learningSummary: string;
+  systemImprovementSummary: string;
+  error?: string;
+}
+
+export interface AutonomousRoutine {
+  id: string;
+  name: string;
+  description: string;
+  division: string;
+  enabled: boolean;
+  priority: MissionPriority;
+  cadence: AutonomousCadence;
+  safeToAutoRun: boolean;
+  requiresApproval: boolean;
+  requiredTools: string[];
+  assignedAgents: string[];
+  lastRunAt?: string;
+  nextRunAt?: string;
+}
+
+export type AutonomousRoutinePatch = Partial<Pick<AutonomousRoutine, "enabled" | "priority" | "cadence">>;
+
+export interface OpenAIProviderSettings {
+  id: string;
+  enabled: boolean;
+  defaultModel: string;
+  alfonzoModel: string;
+  criticModel: string;
+  allowCloudForAlfonzo: boolean;
+  allowCloudForCritic: boolean;
+  allowCloudForSubAgents: boolean;
+  monthlyBudgetLimit?: number;
+  perRunBudgetLimit?: number;
+  updatedAt: string;
+}
+
+export type OpenAIProviderSettingsPatch = Partial<Omit<OpenAIProviderSettings, "id" | "updatedAt">>;
+
+export interface OpenAIProviderStatus {
+  status: ProviderStatus;
+  enabled: boolean;
+  configured: boolean;
+  apiKeyPresent: boolean;
+  defaultModel: string;
+  alfonzoModel: string;
+  criticModel: string;
+  detail: string;
+}
+
 export interface ModelRouteDecision {
   id: string;
   agentName: string;
@@ -608,6 +689,9 @@ export interface ExecutionSettings {
   operationalModel: string;
   codingProvider: string;
   codingModel: string;
+  alfonzoCloudModel: string;
+  criticCloudModel: string;
+  fallbackLocalModel: string;
   enableRealModelForAlfonzo: boolean;
   enableRealModelForCritic: boolean;
   enableRealModelForResearchAgents: boolean;

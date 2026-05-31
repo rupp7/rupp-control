@@ -106,8 +106,6 @@
 - Preserve deterministic fallback and never silently escalate to paid/cloud providers.
 
 ## v0.9 - SQLite Persistence + Migration Hardening
-
-- Current milestone.
 - Replace ad hoc persistence setup with explicit SQLite initialization and versioned migrations.
 - Default to `backend/data/mission_control.db` with `MISSION_CONTROL_DB_PATH` override support.
 - Seed required defaults without duplication across restarts.
@@ -116,8 +114,6 @@
 - Surface schema version, record counts, database size, and integrity state in the frontend.
 
 ## v1.0 - Unified Command Center + Tool Access Framework
-
-- Current milestone.
 - Make Alfonzo Command Center the primary starting point.
 - Group the app into Command Center, Operations, Divisions, Tools & Access, Learning, and System.
 - Add command classification for division, intent, workflow, agents, tools, risk, approvals, blockers, and next action.
@@ -126,38 +122,52 @@
 - Update orchestrator steps to carry required tools, access state, blocked reasons, approval gates, and tool execution ids.
 - Keep email, store publishing, social posting, trades, spending, paid APIs, destructive actions, and external-facing automation blocked or approval-gated.
 
-## v1.1 - E-Commerce Division Foundation
+## v1.1 - Autonomous Run Mode + Provider Upgrade
+
+- Current milestone.
+- Add global autonomous run state, run cycles, and routine management.
+- Let Alfonzo run safe routines from the Command Center: system health review, tool access review, learning insight review, market trend scan, Florida opportunity scan, pending approval review, and database backup reminder.
+- Keep Codebase Improvement, Email Draft, E-Commerce, and Content routines disabled by default until those divisions are ready.
+- Add OpenAI Cloud Provider settings and status support using `OPENAI_API_KEY`, with cloud calls disabled unless explicitly configured and enabled.
+- Update Model Router so Alfonzo executive tasks can prefer a higher-capability configured cloud model, while sub-agents stay local/deterministic unless explicitly allowed.
+- Preserve deterministic fallback, local Ollama support, and all approval gates.
+
+## v1.2 - Mail/Admin Draft Integration
+
+- Add mail draft/admin task workflows. No sending without approval.
+
+## v1.3 - E-Commerce Division Foundation
 
 - Add product research, listing drafts, pricing drafts, compliance checks, and marketplace guardrails.
 
-## v1.2 - Content Creation Division Foundation
+## v1.4 - Content Creation Division Foundation
 
 - Add content strategy, draft workflows, repurposing, and publishing approval gates.
 
-## v1.3 - Scheduler / Recurring Autonomous Operations
+## v1.5 - Scheduler / Recurring Autonomous Operations
 
 - Add recurring autonomous scans and review queues.
 
-## v1.4 - Mail Draft Integration
-
-- Add Gmail/mail draft creation and reply classification. Sending remains approval-gated.
-
-## v1.5 - Real Integrations in Draft/Sandbox Mode
+## v1.6 - Real Integrations in Draft/Sandbox Mode
 
 - Add real website/social audit improvements, Google Business/search provider integration, store draft providers, and sandbox-only workflow providers after review.
 
-## v1.6 - Agent Hubs / Gamified UI
+## v1.7 - Agent Hubs / Gamified UI
 
 - Add individual agent hubs, progression, agent unlock/progression, and command center state.
 
-## v1.7 - Welcome Screen
+## v1.8 - Welcome Screen
 
 - Add a "Welcome {{User}}" sci-fi intro screen.
 
-## v1.8 - Open At Login / Autostart
+## v1.9 - Open At Login / Autostart
 
 - Add optional Tauri autostart using the official plugin. Disabled by default.
 
-## v1.9 - OpenClaw Remote Control
+## v2.0 - Supervised Codebase Self-Improvement
+
+- Let Alfonzo propose scoped codebase improvements and Codex prompts. File edits, commits, deletion, and pushes require explicit approval.
+
+## v2.1 - OpenClaw Remote Control
 
 - Add supervised OpenClaw remote/browser/computer control.

@@ -56,6 +56,12 @@ PAYLOAD_TABLES = [
     "tool_permissions",
     "tool_executions",
     "tool_access_decisions",
+    "autonomous_run_state",
+    "autonomous_run_cycles",
+    "autonomous_routines",
+    "openai_provider_settings",
+    "mail_draft_tasks",
+    "admin_tasks",
 ]
 
 
@@ -85,6 +91,12 @@ def _create_tool_access_tables(connection) -> None:
         "tool_permissions",
         "tool_executions",
         "tool_access_decisions",
+        "autonomous_run_state",
+        "autonomous_run_cycles",
+        "autonomous_routines",
+        "openai_provider_settings",
+        "mail_draft_tasks",
+        "admin_tasks",
     ]:
         connection.execute(
             f"""
@@ -104,4 +116,5 @@ MIGRATIONS = [
     Migration(version=1, name="create_payload_tables", apply=_create_payload_tables),
     Migration(version=2, name="create_payload_indexes", apply=_create_indexes),
     Migration(version=3, name="create_tool_access_tables", apply=_create_tool_access_tables),
+    Migration(version=4, name="create_autonomous_run_tables", apply=_create_tool_access_tables),
 ]

@@ -1257,6 +1257,42 @@ textarea:focus {
   gap: 7px;
 }
 
+.run-control-center,
+.routine-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 14px;
+}
+
+.run-control-primary {
+  grid-column: span 1;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.button-row button,
+.toggle-row {
+  align-items: center;
+  display: inline-flex;
+  gap: 7px;
+}
+
+.toggle-row {
+  color: var(--muted);
+  font-size: 0.76rem;
+  text-transform: uppercase;
+}
+
+.routine-record {
+  min-height: 150px;
+}
+
 @keyframes grid-drift {
   from {
     background-position: 0 0;
@@ -1316,6 +1352,11 @@ textarea:focus {
   .intelligence-subgrid,
   .runtime-grid,
   .trends-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .run-control-center,
+  .routine-grid {
     grid-template-columns: 1fr;
   }
 

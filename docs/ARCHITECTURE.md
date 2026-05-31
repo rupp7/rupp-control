@@ -364,6 +364,37 @@ Execution mode is not authorization. A step using `real_model` still cannot send
 
 Future open-at-login support should use the official Tauri autostart plugin. Autostart must be optional, user-controlled from a settings surface, and disabled by default.
 
+## Autonomous Run Mode
+
+v1.1 adds an operating loop surface around Alfonzo. The loop is still supervised and guardrail-bound: pressing Run creates an `AutonomousRunCycle`, performs preflight checks, selects enabled safe routines, creates local missions, dispatches safe sub-agent work, records results, and summarizes what happened.
+
+Default safe routines:
+
+- System Health Review.
+- Tool Access Review.
+- Learning Insight Review.
+- Market Trend Scan.
+- Florida Opportunity Scan.
+- Pending Approval Review.
+- Database Backup Reminder.
+
+Disabled-by-default routines include Codebase Improvement Review, Email Draft Routine, E-Commerce Routine, and Content Creation Routine. These either need integrations that are not ready yet or can affect external systems, reputation, files, or money. If enabled, unsafe routines must create approval gates before execution.
+
+Autonomous run mode is not a scheduler yet. It is a manual Run/Pause/Stop/Resume control layer that prepares the future scheduler while keeping the user in charge of risky decisions.
+
+## Provider Upgrade
+
+The OpenAI Cloud Provider is represented as an optional configurable provider. The backend reads `OPENAI_API_KEY` from the environment only; API keys are not stored in SQLite or exported.
+
+Alfonzo can prefer a higher-capability cloud model for executive planning, complex orchestration, strategic review, and final summaries only when:
+
+- `OPENAI_API_KEY` is present.
+- OpenAI provider settings are enabled.
+- Cloud use for Alfonzo is explicitly allowed.
+- Execution mode is not `local_only` or `fallback_only`.
+
+If cloud is unavailable or disabled, Alfonzo uses Ollama when local settings permit it, then deterministic fallback if needed. High-volume sub-agents remain deterministic/local by default unless the user explicitly enables broader cloud routing. The router must record why cloud, local, or fallback was selected.
+
 ## Design Constraints
 
 - Keep the UI truthful about connection state.

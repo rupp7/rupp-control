@@ -67,7 +67,7 @@ AgentTaskStatus = Literal["queued", "running", "completed", "failed", "blocked"]
 AutonomyLevel = Literal["manual", "assisted", "autonomous_safe_only", "approval_required", "disabled"]
 CostSensitivity = Literal["low", "medium", "high"]
 ModelProviderType = Literal["local", "cloud", "coding_agent", "workflow_engine"]
-ProviderStatus = Literal["connected", "disconnected", "not_configured", "unavailable", "error"]
+ProviderStatus = Literal["connected", "configured", "disconnected", "not_configured", "unavailable", "error"]
 DivisionStatus = Literal["active", "idle", "needs_setup", "disabled"]
 ExecutionMode = Literal["real_model", "deterministic_fallback", "placeholder", "failed"]
 ExecutionModeSetting = Literal["economy", "balanced", "high_intelligence", "local_only", "fallback_only", "custom"]
@@ -89,6 +89,12 @@ ToolStatus = Literal["available", "connected", "disconnected", "not_configured",
 ToolAutonomyLevel = Literal["autonomous_safe", "approval_required", "manual_only", "disabled"]
 ToolExecutionStatus = Literal["completed", "failed", "blocked", "approval_required"]
 ToolAccessDecisionValue = Literal["allowed", "blocked", "approval_required"]
+AutonomousRunStatus = Literal["idle", "starting", "running", "paused", "stopped", "error"]
+AutonomousRunMode = Literal["safe_autonomous", "review_first", "research_only", "fallback_only"]
+AutonomousCycleStatus = Literal["planned", "running", "paused_for_approval", "completed", "failed"]
+AutonomousTriggerType = Literal["manual_run", "scheduled", "resumed"]
+AutonomousCadence = Literal["manual", "each_run", "hourly", "daily", "weekly"]
+MailDraftStatus = Literal["draft", "needs_review", "approved_to_send", "sent", "rejected"]
 
 
 class Agent(BaseModel):
@@ -602,6 +608,43 @@ class ModelProviderPatch(BaseModel):
     notes: Optional[str] = None
 
 
+class OpenAIProviderSettings(BaseModel):
+    id: str = "default"
+    enabled: bool = False
+    defaultModel: str = "gpt-5.1"
+    alfonzoModel: str = "gpt-5.1"
+    criticModel: str = "gpt-5.1"
+    allowCloudForAlfonzo: bool = False
+    allowCloudForCritic: bool = False
+    allowCloudForSubAgents: bool = False
+    monthlyBudgetLimit: Optional[float] = None
+    perRunBudgetLimit: Optional[float] = None
+    updatedAt: str
+
+
+class OpenAIProviderSettingsPatch(BaseModel):
+    enabled: Optional[bool] = None
+    defaultModel: Optional[str] = None
+    alfonzoModel: Optional[str] = None
+    criticModel: Optional[str] = None
+    allowCloudForAlfonzo: Optional[bool] = None
+    allowCloudForCritic: Optional[bool] = None
+    allowCloudForSubAgents: Optional[bool] = None
+    monthlyBudgetLimit: Optional[float] = None
+    perRunBudgetLimit: Optional[float] = None
+
+
+class OpenAIProviderStatus(BaseModel):
+    status: ProviderStatus
+    enabled: bool
+    configured: bool
+    apiKeyPresent: bool
+    defaultModel: str
+    alfonzoModel: str
+    criticModel: str
+    detail: str
+
+
 class ToolDefinition(BaseModel):
     id: str
     name: str
@@ -709,6 +752,83 @@ class ToolAccessCheckRequest(BaseModel):
 
 class ToolExecutionRequest(ToolAccessCheckRequest):
     inputPreview: str = ""
+
+
+class AutonomousRunState(BaseModel):
+    id: str = "default"
+    status: AutonomousRunStatus = "idle"
+    mode: AutonomousRunMode = "safe_autonomous"
+    startedAt: Optional[str] = None
+    stoppedAt: Optional[str] = None
+    lastCycleAt: Optional[str] = None
+    nextCycleAt: Optional[str] = None
+    activeCycleId: Optional[str] = None
+    summary: str = "Autonomous run mode is idle."
+    error: Optional[str] = None
+
+
+class AutonomousRunCycle(BaseModel):
+    id: str
+    cycleNumber: int
+    status: AutonomousCycleStatus = "planned"
+    startedAt: str
+    completedAt: Optional[str] = None
+    triggerType: AutonomousTriggerType = "manual_run"
+    selectedDivisions: List[str] = Field(default_factory=list)
+    missionsCreated: List[str] = Field(default_factory=list)
+    stepsRun: int = 0
+    approvalsCreated: List[str] = Field(default_factory=list)
+    findingsSummary: str = ""
+    nextRecommendedActions: List[str] = Field(default_factory=list)
+    learningSummary: str = ""
+    systemImprovementSummary: str = ""
+    error: Optional[str] = None
+
+
+class AutonomousRoutine(BaseModel):
+    id: str
+    name: str
+    description: str
+    division: str
+    enabled: bool = True
+    priority: MissionPriority = "medium"
+    cadence: AutonomousCadence = "each_run"
+    safeToAutoRun: bool = True
+    requiresApproval: bool = False
+    requiredTools: List[str] = Field(default_factory=list)
+    assignedAgents: List[str] = Field(default_factory=list)
+    lastRunAt: Optional[str] = None
+    nextRunAt: Optional[str] = None
+
+
+class AutonomousRoutinePatch(BaseModel):
+    enabled: Optional[bool] = None
+    priority: Optional[MissionPriority] = None
+    cadence: Optional[AutonomousCadence] = None
+
+
+class MailDraftTask(BaseModel):
+    id: str
+    purpose: str
+    recipient: Optional[str] = None
+    subject: str
+    body: str
+    status: MailDraftStatus = "draft"
+    approvalRequired: bool = True
+    createdAt: str
+    updatedAt: str
+
+
+class AdminTask(BaseModel):
+    id: str
+    title: str
+    description: str
+    category: str
+    status: str = "draft"
+    assignedAgent: str
+    approvalRequired: bool = True
+    createdAt: str
+    updatedAt: str
 
 
 class ModelRouteRequest(BaseModel):
@@ -844,6 +964,12 @@ class SystemExportResponse(BaseModel):
     toolPermissions: List["ToolPermission"] = Field(default_factory=list)
     toolExecutions: List["ToolExecutionRecord"] = Field(default_factory=list)
     toolAccessDecisions: List["ToolAccessDecision"] = Field(default_factory=list)
+    autonomousRunState: Optional["AutonomousRunState"] = None
+    autonomousRunCycles: List["AutonomousRunCycle"] = Field(default_factory=list)
+    autonomousRoutines: List["AutonomousRoutine"] = Field(default_factory=list)
+    openAIProviderSettings: Optional["OpenAIProviderSettings"] = None
+    mailDraftTasks: List["MailDraftTask"] = Field(default_factory=list)
+    adminTasks: List["AdminTask"] = Field(default_factory=list)
     executionSettings: Optional["ExecutionSettings"] = None
     executionRecommendations: List["ExecutionOptimizationRecommendation"] = Field(default_factory=list)
     modelBenchmarkResults: List["OllamaBenchmarkResult"] = Field(default_factory=list)
@@ -922,6 +1048,9 @@ class ExecutionSettings(BaseModel):
     operationalModel: str = "operation-rules"
     codingProvider: str = "codex-cli"
     codingModel: str = "Codex CLI"
+    alfonzoCloudModel: str = "gpt-5.1"
+    criticCloudModel: str = "gpt-5.1"
+    fallbackLocalModel: str = "llama3.1:8b"
     enableRealModelForAlfonzo: bool = True
     enableRealModelForCritic: bool = True
     enableRealModelForResearchAgents: bool = False
@@ -961,6 +1090,9 @@ class ExecutionSettingsPatch(BaseModel):
     operationalModel: Optional[str] = None
     codingProvider: Optional[str] = None
     codingModel: Optional[str] = None
+    alfonzoCloudModel: Optional[str] = None
+    criticCloudModel: Optional[str] = None
+    fallbackLocalModel: Optional[str] = None
     enableRealModelForAlfonzo: Optional[bool] = None
     enableRealModelForCritic: Optional[bool] = None
     enableRealModelForResearchAgents: Optional[bool] = None

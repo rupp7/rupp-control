@@ -7,6 +7,7 @@ import time
 from .models import AgentExecutionRequest, AgentExecutionResult, ModelRouteRequest
 from .execution_intelligence import ensure_execution_settings
 from .ollama_client import DEFAULT_GENERATION_TIMEOUT_SECONDS, OllamaClient, OllamaError
+from .openai_provider import OpenAIProviderError, generate_openai_response
 from .runtime import route_model
 from .storage import SQLiteStore
 from .utils import new_id, now_iso
@@ -40,7 +41,7 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
     }
     input_preview = _preview(prompt, 360)
 
-    if route.selectedProvider == "ollama-local":
+    if route.selectedProvider in {"ollama-local", "openai-cloud"}:
         with _EXECUTION_LOCK:
             if _ACTIVE_EXECUTIONS >= settings.maxConcurrentExecutions:
                 return _save_fallback_result(
@@ -59,13 +60,24 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                 )
             _ACTIVE_EXECUTIONS += 1
         try:
-            response = OllamaClient().generate(
-                prompt=prompt,
-                model=route.selectedModel,
-                system_prompt=_system_prompt(payload.agentName, payload.taskType),
-                timeout_seconds=timeout_seconds,
-            )
-            text = _truncate(response.output, settings.maxOutputCharacters)
+            if route.selectedProvider == "ollama-local":
+                response = OllamaClient().generate(
+                    prompt=prompt,
+                    model=route.selectedModel,
+                    system_prompt=_system_prompt(payload.agentName, payload.taskType),
+                    timeout_seconds=timeout_seconds,
+                )
+                text = _truncate(response.output, settings.maxOutputCharacters)
+                selected_model = response.model
+            else:
+                response_data = generate_openai_response(
+                    prompt=prompt,
+                    model=route.selectedModel,
+                    system_prompt=_system_prompt(payload.agentName, payload.taskType),
+                    timeout_seconds=timeout_seconds,
+                )
+                text = _truncate(response_data["output"], settings.maxOutputCharacters)
+                selected_model = response_data["model"]
             completed_at = now_iso()
             duration_ms = int((time.perf_counter() - started_clock) * 1000)
             result = AgentExecutionResult(
@@ -78,8 +90,8 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                 output=_output_payload(text, payload.context, "real_model"),
                 outputPreview=_preview(text, 360),
                 executionMode="real_model",
-                selectedProvider="ollama-local",
-                selectedModel=response.model,
+                selectedProvider=route.selectedProvider,
+                selectedModel=selected_model,
                 fallbackUsed=route.fallbackUsed,
                 routeReason=route.reason,
                 settingInfluence=route.settingInfluence,
@@ -93,8 +105,10 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                 createdAt=started_at,
             )
             return store.save_agent_execution(result)
-        except OllamaError as error:
-            if _fallback_allowed(settings, error.category):
+        except (OllamaError, OpenAIProviderError) as error:
+            category = error.category if isinstance(error, OllamaError) else "provider_error"
+            provider_label = "Ollama" if route.selectedProvider == "ollama-local" else "OpenAI"
+            if _fallback_allowed(settings, category):
                 return _save_fallback_result(
                     store,
                     payload,
@@ -102,9 +116,9 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                     started_clock,
                     input_payload,
                     input_preview,
-                    route.reason + f" Ollama execution failed: {error}. Falling back to deterministic local execution.",
+                    route.reason + f" {provider_label} execution failed: {error}. Falling back to deterministic local execution.",
                     str(error),
-                    error.category,
+                    category,
                     route.settingInfluence,
                     timeout_seconds,
                     settings.maxOutputCharacters,
@@ -118,7 +132,7 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                 input_preview,
                 route,
                 str(error),
-                "timed_out" if error.category == "timeout" else "failed",
+                "timed_out" if category == "timeout" else "failed",
                 timeout_seconds,
             )
         finally:

@@ -10,6 +10,7 @@ from .models import (
     ModelRouteRequest,
 )
 from .ollama_client import OllamaClient
+from .openai_provider import ensure_openai_settings, openai_status
 from .execution_intelligence import (
     apply_mode_to_role,
     choose_best_local_model,
@@ -87,6 +88,7 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
             )
     _migrate_runtime_profiles(store)
     ensure_execution_settings(store)
+    ensure_openai_settings(store)
     refresh_model_provider_statuses(store)
     store.save_app_setting("system.last_initialized_at", now_iso())
 
@@ -103,6 +105,17 @@ def refresh_model_provider_statuses(store: SQLiteStore) -> list[ModelProvider]:
                 update={
                     "status": ollama_health.status,
                     "notes": ollama_health.detail,
+                }
+            )
+        )
+    openai_provider = providers.get("openai-cloud")
+    if openai_provider is not None:
+        status = openai_status(store)
+        providers["openai-cloud"] = store.save_model_provider(
+            openai_provider.model_copy(
+                update={
+                    "status": status.status,
+                    "notes": status.detail,
                 }
             )
         )
@@ -167,6 +180,51 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
     profile_division = profile.division if profile else "Unknown"
     role = role_for_agent(request.agentName, profile_division, request.taskType)
     role_settings = apply_mode_to_role(settings, role, settings_for_role(settings, role))
+    openai_settings = ensure_openai_settings(store)
+    openai = openai_status(store)
+    cloud_task = request.taskType in {
+        "mission_planning",
+        "strategic_review",
+        "final_summary",
+        "autonomous_planning",
+        "autonomous_run",
+        "orchestration",
+        "command_center",
+    }
+    if settings.mode not in {"local_only", "fallback_only"} and openai_settings.enabled:
+        if role == "alfonzo" and openai_settings.allowCloudForAlfonzo and cloud_task:
+            role_settings.update(
+                {
+                    "provider": "openai-cloud",
+                    "model": openai_settings.alfonzoModel,
+                    "enabled": True,
+                    "settingInfluence": (
+                        f"{settings.mode} mode permits cloud for Alfonzo executive tasks; "
+                        f"OpenAI configured={openai.configured}, keyPresent={openai.apiKeyPresent}."
+                    ),
+                }
+            )
+        elif role == "critic" and openai_settings.allowCloudForCritic:
+            role_settings.update(
+                {
+                    "provider": "openai-cloud",
+                    "model": openai_settings.criticModel,
+                    "enabled": True,
+                    "settingInfluence": (
+                        f"{settings.mode} mode permits cloud for Critic/Risk; "
+                        f"OpenAI configured={openai.configured}, keyPresent={openai.apiKeyPresent}."
+                    ),
+                }
+            )
+        elif role not in {"alfonzo", "critic"} and openai_settings.allowCloudForSubAgents:
+            role_settings.update(
+                {
+                    "provider": "openai-cloud",
+                    "model": openai_settings.defaultModel,
+                    "enabled": True,
+                    "settingInfluence": "Cloud sub-agent routing was explicitly enabled by OpenAI provider settings.",
+                }
+            )
     fallback_used = False
     execution_mode = "real_model"
     warning = None
@@ -215,13 +273,22 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
             reason = "local_only mode blocks cloud providers; using deterministic fallback."
             execution_mode = "deterministic_fallback"
             warning = "Cloud provider blocked by local_only mode."
-        elif selected_provider.startswith("openai") and provider_health != "connected":
+        elif selected_provider.startswith("openai") and not (openai_settings.enabled and openai.apiKeyPresent):
             fallback_used = True
             selected_provider = "deterministic-local"
             selected_model = settings.defaultModel
-            reason = "Cloud provider is not configured; router refused silent paid/cloud escalation."
+            reason = (
+                "Cloud provider is not enabled/configured; router refused silent paid/cloud escalation. "
+                f"OpenAI enabled={openai_settings.enabled}, keyPresent={openai.apiKeyPresent}."
+            )
             execution_mode = "deterministic_fallback"
             warning = "Paid/cloud provider not configured."
+        elif selected_provider.startswith("openai"):
+            provider_health = openai.status
+            model_availability = "configured"
+            expected_speed = "moderate"
+            expected_quality = "high"
+            reason += " Cloud routing allowed explicitly; no cloud call occurs until Agent Executor runs this task."
         elif selected_provider == "ollama-local":
             provider_health = "connected" if ollama_health.available else ollama_health.status
             if not ollama_health.available:

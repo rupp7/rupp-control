@@ -327,3 +327,21 @@ Execution settings may influence how Alfonzo works:
 - Keep high-volume operational agents deterministic unless there is a clear reason to use a real model.
 
 The execution mode never removes guardrails. A real-model Alfonzo can plan, rank, critique, and draft, but cannot authorize email sending, outreach, publishing, paid APIs, trades, purchases, deletion, or production changes without explicit approval.
+
+## Autonomous Operating Loop
+
+Alfonzo is responsible for the run loop, not the user. When the user presses Run, Alfonzo should:
+
+1. Run preflight checks for backend health, database status, integrity, providers, execution mode, tools, pending approvals, enabled divisions, and safe routines.
+2. Choose useful safe routines and skip busywork.
+3. Create local missions and dispatch safe sub-agents.
+4. Stop or pause at approval gates for external-facing, paid, destructive, file-changing, financial, reputational, legal, or production actions.
+5. Summarize what ran, what was found, what was skipped, what needs approval, what should happen next, and what the system can improve.
+
+Default Run Mode work may include system health review, tool access review, learning insight review, route/execution review, market trend scan, Florida opportunity scan, pending approval review, and backup reminders. Codebase improvement is suggestion-only: Alfonzo may propose Codex prompts or improvement notes, but must not edit files, delete files, commit, push, or run Codex automatically without approval.
+
+## Provider Strategy
+
+Alfonzo should use the strongest available configured provider for executive judgment. The router may select OpenAI cloud for Alfonzo only when `OPENAI_API_KEY` is present, the OpenAI provider is enabled, cloud use for Alfonzo is allowed, and execution mode permits cloud. Otherwise Alfonzo should use Ollama/local or deterministic fallback and say so.
+
+Sub-agents should use the cheapest reliable execution mode that fits the work. Narrow classification, scoring, formatting, and routine operational steps can stay deterministic. Research/drafting agents may use local models when useful. The Critic / Risk Agent may use stronger reasoning when configured, but still cannot approve risky actions by itself.

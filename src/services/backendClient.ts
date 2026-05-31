@@ -5,6 +5,10 @@ import type {
   AgentFeedback,
   AgentFeedbackRating,
   AgentPerformanceSummary,
+  AutonomousRoutine,
+  AutonomousRoutinePatch,
+  AutonomousRunCycle,
+  AutonomousRunState,
   BusinessLead,
   BackupResponse,
   CommandCenterResponse,
@@ -36,6 +40,9 @@ import type {
   OllamaHealth,
   OllamaBenchmarkResult,
   OllamaModelInfo,
+  OpenAIProviderSettings,
+  OpenAIProviderSettingsPatch,
+  OpenAIProviderStatus,
   RouteFeedback,
   RouteFeedbackRating,
   ScoringAdjustment,
@@ -320,6 +327,24 @@ export async function fetchOllamaModels(): Promise<OllamaModelInfo[]> {
   return request<OllamaModelInfo[]>("/providers/ollama/models");
 }
 
+export async function fetchOpenAIProviderStatus(): Promise<OpenAIProviderStatus> {
+  return request<OpenAIProviderStatus>("/providers/openai/status");
+}
+
+export async function testOpenAIProvider(): Promise<OpenAIProviderStatus> {
+  return request<OpenAIProviderStatus>("/providers/openai/test", {
+    method: "POST",
+    body: JSON.stringify({}),
+  }, 30000);
+}
+
+export async function patchOpenAIProviderSettings(input: OpenAIProviderSettingsPatch): Promise<OpenAIProviderSettings> {
+  return request<OpenAIProviderSettings>("/providers/openai/settings", {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
 export async function generateWithOllama(input: {
   prompt: string;
   model?: string;
@@ -365,6 +390,53 @@ export async function routeModel(input: {
 
 export async function fetchModelRouteDecisions(): Promise<ModelRouteDecision[]> {
   return request<ModelRouteDecision[]>("/model-router/decisions");
+}
+
+export async function fetchAutonomousRunState(): Promise<AutonomousRunState> {
+  return request<AutonomousRunState>("/autonomous/run-state");
+}
+
+export async function startAutonomousRun(): Promise<AutonomousRunCycle> {
+  return request<AutonomousRunCycle>("/autonomous/run", {
+    method: "POST",
+    body: JSON.stringify({}),
+  }, 120000);
+}
+
+export async function pauseAutonomousRun(): Promise<AutonomousRunState> {
+  return request<AutonomousRunState>("/autonomous/pause", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function stopAutonomousRun(): Promise<AutonomousRunState> {
+  return request<AutonomousRunState>("/autonomous/stop", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function resumeAutonomousRun(): Promise<AutonomousRunState> {
+  return request<AutonomousRunState>("/autonomous/resume", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function fetchAutonomousCycles(): Promise<AutonomousRunCycle[]> {
+  return request<AutonomousRunCycle[]>("/autonomous/cycles");
+}
+
+export async function fetchAutonomousRoutines(): Promise<AutonomousRoutine[]> {
+  return request<AutonomousRoutine[]>("/autonomous/routines");
+}
+
+export async function patchAutonomousRoutine(routineId: string, input: AutonomousRoutinePatch): Promise<AutonomousRoutine> {
+  return request<AutonomousRoutine>(`/autonomous/routines/${routineId}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
 }
 
 export async function fetchExecutionSettings(): Promise<ExecutionSettings> {
