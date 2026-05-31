@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+
+
+@dataclass(frozen=True)
+class Migration:
+    version: int
+    name: str
+    apply: Callable
+
+
+PAYLOAD_TABLES = [
+    "agents",
+    "missions",
+    "leads",
+    "workflow_runs",
+    "activity_logs",
+    "trend_items",
+    "opportunities",
+    "research_runs",
+    "lead_research_tasks",
+    "website_audits",
+    "digital_presence_audits",
+    "no_website_opportunities",
+    "market_profiles",
+    "learning_memory",
+    "agent_performance_records",
+    "lead_outcomes",
+    "mission_plans",
+    "mission_steps",
+    "approval_gates",
+    "agent_tasks",
+    "agent_executions",
+    "orchestrator_runs",
+    "agent_runtime_profiles",
+    "model_providers",
+    "model_route_decisions",
+    "divisions",
+    "agent_feedback",
+    "mission_feedback",
+    "lead_feedback",
+    "recommendation_feedback",
+    "route_feedback",
+    "learning_insights",
+    "scoring_adjustments",
+    "agent_performance_summaries",
+    "execution_settings",
+    "execution_recommendations",
+    "model_benchmark_results",
+    "outreach_drafts",
+    "app_settings",
+    "backend_status_snapshots",
+]
+
+
+def _create_payload_tables(connection) -> None:
+    for table in PAYLOAD_TABLES:
+        connection.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {table} (
+                id TEXT PRIMARY KEY,
+                payload TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+
+
+def _create_indexes(connection) -> None:
+    for table in PAYLOAD_TABLES:
+        connection.execute(
+            f"CREATE INDEX IF NOT EXISTS idx_{table}_created_at ON {table} (created_at DESC)"
+        )
+
+
+MIGRATIONS = [
+    Migration(version=1, name="create_payload_tables", apply=_create_payload_tables),
+    Migration(version=2, name="create_payload_indexes", apply=_create_indexes),
+]

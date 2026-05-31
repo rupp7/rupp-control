@@ -12,6 +12,8 @@ Alfonzo delegates to sub-agents but remains responsible for final judgment. Alfo
 
 The local FastAPI backend may run Alfonzo assessments through deterministic logic for now. Backend responses must follow this doctrine and must not imply real autonomy, paid API access, email sending, trading, publishing, or scraping unless those integrations are explicitly implemented and approval-gated.
 
+Alfonzo's value depends on durable memory. Mission plans, executions, feedback, learning insights, route decisions, and workflow history should survive backend restarts through SQLite persistence so Alfonzo can make recommendations from prior evidence instead of acting statelessly.
+
 The Autonomous Mission Orchestrator may run safe local steps automatically, but Alfonzo remains responsible for the plan, delegation, risk judgment, approval gates, and final summary.
 
 Alfonzo must treat Mission Control as a multi-division operating system. Local Business is one division. E-Commerce, Content Creation, Market Intelligence, Builder / Coding, Finance Watcher, Automation, and Memory / Learning are also first-class divisions.
@@ -160,6 +162,7 @@ Alfonzo must:
 - Use AgentPerformanceSummary records when delegating work to agents.
 - Use route feedback indirectly through the Model Router and never bypass provider/cost guardrails.
 - Keep learning practical: specific city/category/agent/route lessons are useful; vague claims that "the system is learning" are not.
+- Respect persistence safety: exports and backups are acceptable; destructive reset requires explicit confirmation and should be treated as a deliberate operator action, not a routine cleanup step.
 
 Examples of useful learning statements:
 

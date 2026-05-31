@@ -245,6 +245,7 @@ def apply_mode_to_role(settings: ExecutionSettings, role: str, role_settings: di
 def get_execution_status(store: SQLiteStore) -> ExecutionStatus:
     settings = ensure_execution_settings(store)
     providers = store.list_model_providers()
+    db_status = store.get_database_status()
     health = OllamaClient().health()
     recent = store.list_agent_executions()[:50]
     durations = [execution.durationMs for execution in recent if execution.durationMs is not None]
@@ -276,6 +277,9 @@ def get_execution_status(store: SQLiteStore) -> ExecutionStatus:
     return ExecutionStatus(
         currentMode=settings.mode,
         ollamaConnected=health.available,
+        databaseConnected=db_status.databaseConnected,
+        schemaVersion=db_status.schemaVersion,
+        databaseWarningCount=len(db_status.warnings),
         availableOllamaModels=[classify_model_info(model) for model in health.models],
         configuredProviders=providers,
         activeExecutions=active_count,

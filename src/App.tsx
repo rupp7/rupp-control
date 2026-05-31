@@ -16,6 +16,7 @@ import { AutonomousOperationsPanel } from "./components/orchestrator/AutonomousO
 import { RuntimePanels } from "./components/runtime/RuntimePanels";
 import { GuardrailsPanel } from "./components/system/GuardrailsPanel";
 import { IntegrationsPanel } from "./components/system/IntegrationsPanel";
+import { SystemDataPanel } from "./components/system/SystemDataPanel";
 import { SystemStatusPanel } from "./components/system/SystemStatusPanel";
 import { MarketTrendsPanel } from "./components/trends/MarketTrendsPanel";
 import { createSampleBusinessLeads } from "./data/sampleBusinessLeads";
@@ -38,6 +39,7 @@ import {
   draftLeadOutreach,
   approveApprovalGate,
   createOrchestratorPlan,
+  createSystemBackup,
   generateBackendMissionsFromOpportunities,
   generateLeadOffer,
   fetchApprovalGates,
@@ -54,6 +56,7 @@ import {
   fetchMissionFeedback,
   fetchExecutionSettings,
   fetchExecutionStatus,
+  getDatabaseStatus,
   fetchRecommendationFeedback,
   fetchRouteFeedback,
   fetchScoringAdjustments,
@@ -65,6 +68,8 @@ import {
   recommendExecutionSettings,
   rejectApprovalGate,
   resetExecutionSettings,
+  resetBackendLocalData,
+  runIntegrityCheck,
   recordLeadOutcome,
   runDigitalPresenceAudit,
   runBackendLocalBusinessScout,
@@ -79,6 +84,7 @@ import {
   submitMissionFeedback,
   submitRecommendationFeedback,
   submitRouteFeedback,
+  exportSystemData,
 } from "./services/backendClient";
 import type { ServiceHealth } from "./services";
 import { assessOperatorCommand } from "./services/operator";
@@ -93,6 +99,8 @@ import type {
   ApprovalGate,
   AgentRuntimeProfile,
   BusinessLead,
+  BackupResponse,
+  DatabaseStatus,
   Division,
   ExecutionOptimizationRecommendation,
   ExecutionSettings,
@@ -100,6 +108,7 @@ import type {
   ExecutionStatus,
   LeadFeedback,
   LeadFeedbackType,
+  IntegrityCheckResponse,
   LearningInsight,
   LearningMemory,
   MarketOpportunity,
@@ -214,6 +223,9 @@ function App() {
   const [executionStatus, setExecutionStatus] = useState<ExecutionStatus>();
   const [executionRecommendations, setExecutionRecommendations] = useState<ExecutionOptimizationRecommendation[]>([]);
   const [benchmarkResults, setBenchmarkResults] = useState<OllamaBenchmarkResult[]>([]);
+  const [databaseStatus, setDatabaseStatus] = useState<DatabaseStatus>();
+  const [integrityCheck, setIntegrityCheck] = useState<IntegrityCheckResponse>();
+  const [lastBackup, setLastBackup] = useState<BackupResponse>();
   const [ollamaHealth, setOllamaHealth] = useState<OllamaHealth>();
   const [ollamaModels, setOllamaModels] = useState<OllamaModelInfo[]>([]);
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
@@ -567,6 +579,8 @@ function App() {
         performanceData,
         executionSettingsData,
         executionStatusData,
+        databaseStatusData,
+        integrityCheckData,
       ] = await Promise.all([
         fetchDivisions(),
         fetchAgentRuntimeProfiles(),
@@ -593,6 +607,8 @@ function App() {
         fetchAgentPerformance(),
         fetchExecutionSettings(),
         fetchExecutionStatus(),
+        getDatabaseStatus(),
+        runIntegrityCheck(),
       ]);
       setDivisions(divisionData);
       setRuntimeProfiles(profileData);
@@ -611,6 +627,9 @@ function App() {
       setAgentPerformance(performanceData);
       setExecutionSettings(executionSettingsData);
       setExecutionStatus(executionStatusData);
+      setDatabaseStatus(databaseStatusData);
+      setIntegrityCheck(integrityCheckData);
+      setLastBackup(databaseStatusData.lastBackup);
     } catch {
       // Backend-offline fallback: leave runtime panels empty and keep the rest of the app usable.
     }
@@ -1065,6 +1084,63 @@ function App() {
     }
   }
 
+  async function refreshDatabaseSystem() {
+    try {
+      const [status, integrity] = await Promise.all([getDatabaseStatus(), runIntegrityCheck()]);
+      setDatabaseStatus(status);
+      setIntegrityCheck(integrity);
+      setActivityLog((current) => [createLog("Database status and integrity refreshed.", "info"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Database status refresh failed because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function exportPersistenceData() {
+    try {
+      const payload = await exportSystemData();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = window.URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `mission-control-export-${payload.exportedAt.replace(/[:.]/g, "-")}.json`;
+      anchor.click();
+      window.URL.revokeObjectURL(url);
+      setActivityLog((current) => [createLog("System export created from persisted backend data.", "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("System export failed because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function createDatabaseBackup() {
+    try {
+      const backup = await createSystemBackup();
+      setLastBackup(backup);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Database backup created at ${backup.backupPath}.`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Database backup failed because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function resetBackendPersistence(confirmation: string) {
+    try {
+      const result = await resetBackendLocalData({
+        confirmation,
+        createBackup: true,
+      });
+      setLastBackup((current) => current ?? (result.backupPath
+        ? { success: true, backupPath: result.backupPath, createdAt: result.resetAt, sizeBytes: 0 }
+        : undefined));
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [
+        createLog(`Backend local data reset completed. Backup: ${result.backupPath ?? "not created"}.`, "warning"),
+        ...current,
+      ]);
+    } catch {
+      setActivityLog((current) => [createLog("Backend local data reset failed or confirmation was invalid.", "warning"), ...current]);
+    }
+  }
+
   async function runAgentExecutionTest(input: {
     agentName: string;
     division: string;
@@ -1330,6 +1406,15 @@ function App() {
         <ActivityLog entries={activityLog} />
         <MemoryPanel notes={memoryNotes} onAddNote={addMemoryNote} />
         <SystemStatusPanel serviceHealth={systemStatus} onCheckBackend={testBackendHealth} />
+        <SystemDataPanel
+          databaseStatus={databaseStatus}
+          integrityCheck={integrityCheck}
+          lastBackup={lastBackup}
+          onRefresh={refreshDatabaseSystem}
+          onExport={exportPersistenceData}
+          onBackup={createDatabaseBackup}
+          onReset={resetBackendPersistence}
+        />
         <GuardrailsPanel onResetLocalData={resetLocalData} />
         <DoctrinePanel />
         <IntegrationsPanel />

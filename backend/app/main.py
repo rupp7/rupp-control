@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -5,7 +6,7 @@ from fastapi import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agent_executor import execute_agent
-from .agents import get_agent_registry
+from .database import resolve_db_path
 from .boss_agent import assess_command_with_execution
 from .execution_intelligence import (
     classify_model_info,
@@ -61,11 +62,14 @@ from .models import (
     AgentExecutionRequest,
     AgentExecutionResult,
     AgentPerformanceSummary,
+    BackupResponse,
     Division,
+    DatabaseStatusResponse,
     ExecutionOptimizationRecommendation,
     ExecutionSettings,
     ExecutionSettingsPatch,
     ExecutionStatus,
+    IntegrityCheckResponse,
     LeadFeedback,
     LeadFeedbackCreate,
     LearningInsight,
@@ -85,8 +89,11 @@ from .models import (
     RecommendationFeedbackCreate,
     RouteFeedback,
     RouteFeedbackCreate,
+    ResetLocalDataRequest,
+    ResetLocalDataResponse,
     ScoringAdjustment,
     ScoringAdjustmentPatch,
+    SystemExportResponse,
     WebsiteAudit,
     WebsiteAuditCreate,
     TrendItem,
@@ -96,10 +103,17 @@ from .utils import new_id, now_iso
 from .workflows import run_local_business_scan
 
 APP_DIR = Path(__file__).resolve().parent
-DB_PATH = APP_DIR.parent / "mission_control_backend.sqlite3"
+DB_PATH = resolve_db_path()
+logger = logging.getLogger("mission-control-backend")
 
 store = SQLiteStore(DB_PATH)
 ensure_runtime_defaults(store)
+logger.warning(
+    "Mission Control backend database initialized at %s (schema v%s). Warnings: %s",
+    store.db_path,
+    store.schema_version,
+    len(store.get_database_status().warnings),
+)
 
 app = FastAPI(title="Mission Control Local Backend", version="0.1.0")
 
@@ -117,7 +131,8 @@ def health() -> dict:
     return {
         "status": "ok",
         "mode": "local",
-        "database": str(DB_PATH),
+        "database": str(store.db_path),
+        "schemaVersion": store.schema_version,
         "externalApisEnabled": False,
         "emailSendingEnabled": False,
         "tradingEnabled": False,
@@ -127,7 +142,8 @@ def health() -> dict:
 
 @app.get("/agents")
 def agents():
-    return get_agent_registry()
+    ensure_runtime_defaults(store)
+    return store.list_agents()
 
 
 @app.post("/boss-agent/assess")
@@ -315,7 +331,9 @@ def ollama_generate(payload: OllamaGenerateRequest):
 
 @app.post("/providers/ollama/benchmark", response_model=OllamaBenchmarkResult)
 def ollama_benchmark(payload: OllamaBenchmarkRequest):
-    return OllamaClient().benchmark(payload.model, payload.prompt, payload.timeoutSeconds)
+    result = OllamaClient().benchmark(payload.model, payload.prompt, payload.timeoutSeconds)
+    store.save_model_benchmark_result(result)
+    return result
 
 
 @app.post("/providers/ollama/benchmark-all", response_model=list[OllamaBenchmarkResult])
@@ -335,8 +353,45 @@ def ollama_benchmark_all():
         ]
     results: list[OllamaBenchmarkResult] = []
     for model in health.models[:4]:
-        results.append(client.benchmark(model.name, "Reply with exactly one short sentence: benchmark ok.", 30))
+        result = client.benchmark(model.name, "Reply with exactly one short sentence: benchmark ok.", 30)
+        store.save_model_benchmark_result(result)
+        results.append(result)
     return results
+
+
+@app.get("/system/database-status", response_model=DatabaseStatusResponse)
+def system_database_status():
+    return store.get_database_status()
+
+
+@app.get("/system/export", response_model=SystemExportResponse)
+def system_export():
+    return store.export_system_data()
+
+
+@app.post("/system/backup", response_model=BackupResponse)
+def system_backup():
+    return store.create_backup()
+
+
+@app.post("/system/reset-local-data", response_model=ResetLocalDataResponse)
+def system_reset_local_data(payload: ResetLocalDataRequest):
+    if payload.confirmation != "RESET MISSION CONTROL LOCAL DATA":
+        raise HTTPException(status_code=400, detail="Invalid confirmation string")
+    backup = store.create_backup() if payload.createBackup else None
+    store.reset_local_data()
+    ensure_runtime_defaults(store)
+    return ResetLocalDataResponse(
+        success=True,
+        backupPath=backup.backupPath if backup else None,
+        resetAt=now_iso(),
+        warnings=["Defaults were reseeded after reset."],
+    )
+
+
+@app.get("/system/integrity-check", response_model=IntegrityCheckResponse)
+def system_integrity_check():
+    return store.run_integrity_check()
 
 
 @app.post("/agents/execute", response_model=AgentExecutionResult)

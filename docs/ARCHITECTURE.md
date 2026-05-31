@@ -14,7 +14,14 @@ The React app is the command cockpit. It owns the visible mission queue, Alfonzo
 
 ### Local State and Persistence
 
-Current runtime state lives in React. Missions, activity logs, memory notes, Alfonzo assessments, and business leads persist to browser `localStorage` for now. This is intentionally simple until a local database or backend persistence layer is added.
+Current runtime state lives in React. Frontend missions, activity logs, memory notes, Alfonzo assessments, and business leads persist to browser `localStorage`.
+
+Backend operational memory is now persisted to SQLite at `backend/data/mission_control.db` by default, with `MISSION_CONTROL_DB_PATH` available as an override. The backend applies versioned schema migrations on startup through `backend/app/migrations.py` and records them in `schema_migrations`.
+
+The persistence split is intentional:
+
+- React keeps local-first UI continuity.
+- FastAPI keeps durable operational state for missions, plans, leads, executions, route decisions, feedback, learning, and runtime controls.
 
 ### Service Stubs
 
@@ -24,9 +31,42 @@ Current runtime state lives in React. Missions, activity logs, memory notes, Alf
 
 The local backend agent server lives in `backend/` and is implemented with FastAPI. It currently exposes local endpoints for health, agent registry, Boss Agent assessment, backend-side missions, business leads, trend research, market opportunities, guarded local business workflows, and autonomous mission orchestration.
 
-The backend uses SQLite for local persistence at `backend/mission_control_backend.sqlite3`. It does not call paid APIs, send emails, execute trades, post listings, or publish content. The Market Trends Agent may attempt conservative public RSS reads through a source abstraction and falls back to deterministic local items when unavailable.
+The backend uses SQLite for local persistence at `backend/data/mission_control.db` by default. It does not call paid APIs, send emails, execute trades, post listings, or publish content. The Market Trends Agent may attempt conservative public RSS reads through a source abstraction and falls back to deterministic local items when unavailable.
+
+Startup responsibilities:
+
+- create the data directory if it does not exist
+- initialize the database
+- apply pending migrations
+- seed required defaults without duplication
+- report schema version and startup warnings
 
 The backend should become the execution broker. It should own credentials, queue workers, model/tool calls, file boundaries, audit logs, email queues, lead discovery integrations, and approval enforcement. React should not call external APIs directly.
+
+### Database and Migration Layer
+
+The SQLite layer is intentionally simple and versioned.
+
+- `backend/app/database.py` handles path resolution, initialization, migration execution, and backup creation.
+- `backend/app/migrations.py` defines ordered migrations and tracks them in `schema_migrations`.
+- `backend/app/storage.py` preserves the route-facing storage API and uses SQLite under the hood.
+
+Persisted categories include:
+
+- core registry/runtime data
+- mission/workflow data
+- execution records
+- Florida Business Intelligence records
+- learning and feedback records
+- app settings and benchmark results
+
+The backend also exposes operational persistence tooling:
+
+- database status
+- JSON export
+- timestamped backups
+- guarded reset with explicit confirmation
+- integrity checks for orphaned references, duplicate seeds, and missing defaults
 
 ### Alfonzo - Boss Agent
 
@@ -185,6 +225,7 @@ Backend research services use `ResearchSource` records and source clients. The f
 - Frontend must show disconnected status if backend is offline.
 - Frontend local state remains the fallback source of truth until backend sync is deliberately implemented.
 - Frontend should surface whether Alfonzo and each mission step used a real local model or deterministic fallback.
+- Frontend should surface database health, schema version, record counts, integrity status, export/backup actions, and guarded reset controls without making data loss easy.
 
 ### Approval Gates
 

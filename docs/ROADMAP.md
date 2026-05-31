@@ -98,7 +98,6 @@
 
 ## v0.8 - Execution Intelligence + Provider Controls
 
-- Current milestone.
 - Add `ExecutionSettings` with economy, balanced, high_intelligence, local_only, fallback_only, and custom modes.
 - Add `ExecutionStatus` and optimization recommendations so the user can see Ollama health, real-model/fallback counts, timeouts, failures, average duration, warnings, and recommended mode.
 - Add model benchmarking endpoints for Ollama and show benchmark results in the frontend.
@@ -106,10 +105,15 @@
 - Keep balanced mode optimized for a 16GB MacBook: Alfonzo and Critic may use Ollama; high-volume operational steps stay deterministic by default.
 - Preserve deterministic fallback and never silently escalate to paid/cloud providers.
 
-## v0.9 - SQLite Persistence + Migrations
+## v0.9 - SQLite Persistence + Migration Hardening
 
-- Replace ad hoc SQLite table creation with explicit migrations.
-- Add versioned schema upgrades and seed data migrations.
+- Current milestone.
+- Replace ad hoc persistence setup with explicit SQLite initialization and versioned migrations.
+- Default to `backend/data/mission_control.db` with `MISSION_CONTROL_DB_PATH` override support.
+- Seed required defaults without duplication across restarts.
+- Persist operational memory for missions, plans, steps, leads, executions, route decisions, feedback, learning insights, scoring adjustments, performance summaries, benchmarks, and settings.
+- Add system export, backup, integrity-check, and guarded reset tooling.
+- Surface schema version, record counts, database size, and integrity state in the frontend.
 
 ## v1.0 - E-Commerce Division Foundation
 

@@ -5,7 +5,9 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List
 
+from .database import create_database_backup, initialize_database
 from .models import (
+    Agent,
     BusinessLead,
     BusinessLeadCreate,
     BusinessLeadPatch,
@@ -33,11 +35,17 @@ from .models import (
     MissionPlan,
     MissionStep,
     NoWebsiteOpportunity,
+    OllamaBenchmarkResult,
     AgentTask,
     ApprovalGate,
+    AppSetting,
+    BackupResponse,
+    DatabaseStatusResponse,
     ExecutionOptimizationRecommendation,
     ExecutionSettings,
     ExecutionSettingsPatch,
+    IntegrityCheckResponse,
+    OutreachDraft,
     OrchestratorRun,
     ModelProvider,
     ModelProviderPatch,
@@ -47,8 +55,10 @@ from .models import (
     ResearchRun,
     RouteFeedback,
     RouteFeedbackCreate,
+    SchemaMigrationRecord,
     ScoringAdjustment,
     ScoringAdjustmentPatch,
+    SystemExportResponse,
     TrendItem,
     WebsiteAudit,
     WorkflowRun,
@@ -58,127 +68,29 @@ from .utils import now_iso, new_id
 
 class SQLiteStore:
     def __init__(self, db_path: Path) -> None:
-        self.db_path = db_path
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._init_db()
+        init_result = initialize_database(db_path)
+        self.db_path = init_result.db_path
+        self.schema_version = init_result.schema_version
+        self._applied_migrations = init_result.applied_migrations
+        self._pending_migrations = init_result.pending_migrations
+        self._startup_warnings = init_result.warnings
+        self._last_initialized_at = init_result.last_initialized_at
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.db_path)
         connection.row_factory = sqlite3.Row
         return connection
 
-    def _init_db(self) -> None:
-        with self._connect() as connection:
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS missions (
-                    id TEXT PRIMARY KEY,
-                    payload TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-                """
-            )
-            for table in [
-                "website_audits",
-                "digital_presence_audits",
-                "no_website_opportunities",
-                "market_profiles",
-                "learning_memory",
-                "agent_performance_records",
-                "lead_outcomes",
-                "mission_plans",
-                "mission_steps",
-                "approval_gates",
-                "agent_tasks",
-                "agent_executions",
-                "orchestrator_runs",
-                "agent_runtime_profiles",
-                "model_providers",
-                "model_route_decisions",
-                "divisions",
-                "agent_feedback",
-                "mission_feedback",
-                "lead_feedback",
-                "recommendation_feedback",
-                "route_feedback",
-                "learning_insights",
-                "scoring_adjustments",
-                "agent_performance_summaries",
-                "execution_settings",
-                "execution_recommendations",
-            ]:
-                connection.execute(
-                    f"""
-                    CREATE TABLE IF NOT EXISTS {table} (
-                        id TEXT PRIMARY KEY,
-                        payload TEXT NOT NULL,
-                        created_at TEXT NOT NULL
-                    )
-                    """
-                )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS leads (
-                    id TEXT PRIMARY KEY,
-                    payload TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-                """
-            )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS workflow_runs (
-                    id TEXT PRIMARY KEY,
-                    payload TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-                """
-            )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS activity_logs (
-                    id TEXT PRIMARY KEY,
-                    payload TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-                """
-            )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS trend_items (
-                    id TEXT PRIMARY KEY,
-                    payload TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-                """
-            )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS opportunities (
-                    id TEXT PRIMARY KEY,
-                    payload TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-                """
-            )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS research_runs (
-                    id TEXT PRIMARY KEY,
-                    payload TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-                """
-            )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS lead_research_tasks (
-                    id TEXT PRIMARY KEY,
-                    payload TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-                """
-            )
+    def list_agents(self) -> List[Agent]:
+        return [Agent(**json.loads(row["payload"])) for row in self._list_rows("agents")]
+
+    def save_agent(self, agent: Agent) -> Agent:
+        self._insert_payload("agents", agent.id, agent.model_dump(), agent.lastActivity, replace=True)
+        return agent
+
+    def save_agents(self, agents: List[Agent]) -> None:
+        for agent in agents:
+            self.save_agent(agent)
 
     def list_missions(self) -> List[Mission]:
         rows = self._list_rows("missions")
@@ -213,6 +125,8 @@ class SQLiteStore:
             data["locationLabel"] = data["location"]
         lead = BusinessLead(**data, id=new_id(), createdAt=now, updatedAt=now)
         self._insert_payload("leads", lead.id, lead.model_dump(), now)
+        if lead.outreachDraft is not None:
+            self.save_outreach_draft(lead.outreachDraft)
         return lead
 
     def update_lead(self, lead_id: str, patch: BusinessLeadPatch | dict) -> BusinessLead | None:
@@ -225,17 +139,27 @@ class SQLiteStore:
         data["updatedAt"] = now_iso()
         updated = BusinessLead(**data)
         self._insert_payload("leads", updated.id, updated.model_dump(), updated.createdAt, replace=True)
+        if updated.outreachDraft is not None:
+            self.save_outreach_draft(updated.outreachDraft)
         return updated
 
     def save_leads(self, leads: List[BusinessLead]) -> None:
         for lead in leads:
             self._insert_payload("leads", lead.id, lead.model_dump(), lead.createdAt, replace=True)
+            if lead.outreachDraft is not None:
+                self.save_outreach_draft(lead.outreachDraft)
 
     def save_workflow_run(self, workflow_run: WorkflowRun) -> WorkflowRun:
         self._insert_payload("workflow_runs", workflow_run.id, workflow_run.model_dump(), workflow_run.createdAt)
         for log in workflow_run.logs:
             self._insert_payload("activity_logs", log.id, log.model_dump(), log.timestamp)
         return workflow_run
+
+    def list_workflow_runs(self) -> List[WorkflowRun]:
+        return [WorkflowRun(**json.loads(row["payload"])) for row in self._list_rows("workflow_runs")]
+
+    def list_activity_logs(self) -> List[Dict[str, Any]]:
+        return [json.loads(row["payload"]) for row in self._list_rows("activity_logs")]
 
     def list_trends(self) -> List[TrendItem]:
         rows = self._list_rows("trend_items")
@@ -265,11 +189,17 @@ class SQLiteStore:
             self._insert_payload("activity_logs", log.id, log.model_dump(), log.timestamp)
         return research_run
 
+    def list_research_runs(self) -> List[ResearchRun]:
+        return [ResearchRun(**json.loads(row["payload"])) for row in self._list_rows("research_runs")]
+
     def save_lead_research_task(self, task: LeadResearchTask) -> LeadResearchTask:
         self._insert_payload("lead_research_tasks", task.id, task.model_dump(), task.createdAt)
         for log in task.logs:
             self._insert_payload("activity_logs", log.id, log.model_dump(), log.timestamp)
         return task
+
+    def list_lead_research_tasks(self) -> List[LeadResearchTask]:
+        return [LeadResearchTask(**json.loads(row["payload"])) for row in self._list_rows("lead_research_tasks")]
 
     def save_website_audit(self, audit: WebsiteAudit) -> WebsiteAudit:
         self._insert_payload("website_audits", audit.id, audit.model_dump(), audit.createdAt, replace=True)
@@ -299,6 +229,12 @@ class SQLiteStore:
         )
         return opportunity
 
+    def list_no_website_opportunities(self) -> List[NoWebsiteOpportunity]:
+        return [
+            NoWebsiteOpportunity(**json.loads(row["payload"]))
+            for row in self._list_rows("no_website_opportunities")
+        ]
+
     def save_market_profile(self, profile: LocalMarketProfile) -> LocalMarketProfile:
         self._insert_payload("market_profiles", profile.id, profile.model_dump(), profile.updatedAt, replace=True)
         return profile
@@ -316,6 +252,9 @@ class SQLiteStore:
     def save_lead_outcome(self, outcome: LeadOutcome) -> LeadOutcome:
         self._insert_payload("lead_outcomes", outcome.id, outcome.model_dump(), outcome.createdAt, replace=True)
         return outcome
+
+    def list_lead_outcomes(self) -> List[LeadOutcome]:
+        return [LeadOutcome(**json.loads(row["payload"])) for row in self._list_rows("lead_outcomes")]
 
     def save_mission_plan(self, plan: MissionPlan) -> MissionPlan:
         self._insert_payload("mission_plans", plan.id, plan.model_dump(), plan.createdAt, replace=True)
@@ -479,6 +418,23 @@ class SQLiteStore:
             for row in self._list_rows("execution_recommendations")
         ]
 
+    def save_model_benchmark_result(self, result: OllamaBenchmarkResult) -> OllamaBenchmarkResult:
+        self._insert_payload("model_benchmark_results", result.model + ":" + result.createdAt, result.model_dump(), result.createdAt, replace=True)
+        return result
+
+    def list_model_benchmark_results(self) -> List[OllamaBenchmarkResult]:
+        return [
+            OllamaBenchmarkResult(**json.loads(row["payload"]))
+            for row in self._list_rows("model_benchmark_results")
+        ]
+
+    def save_outreach_draft(self, draft: OutreachDraft) -> OutreachDraft:
+        self._insert_payload("outreach_drafts", draft.id, draft.model_dump(), draft.createdAt, replace=True)
+        return draft
+
+    def list_outreach_drafts(self) -> List[OutreachDraft]:
+        return [OutreachDraft(**json.loads(row["payload"])) for row in self._list_rows("outreach_drafts")]
+
     def create_agent_feedback(self, payload: AgentFeedbackCreate) -> AgentFeedback:
         feedback = AgentFeedback(**payload.model_dump(), id=new_id(), createdAt=now_iso())
         self._insert_payload("agent_feedback", feedback.id, feedback.model_dump(), feedback.createdAt, replace=True)
@@ -553,6 +509,157 @@ class SQLiteStore:
     def list_agent_performance_summaries(self) -> List[AgentPerformanceSummary]:
         return [AgentPerformanceSummary(**json.loads(row["payload"])) for row in self._list_rows("agent_performance_summaries")]
 
+    def get_app_setting(self, key: str) -> AppSetting | None:
+        row = self._get_row("app_settings", key)
+        return AppSetting(**json.loads(row["payload"])) if row else None
+
+    def save_app_setting(self, key: str, value: Any) -> AppSetting:
+        setting = AppSetting(id=key, key=key, value=value, updatedAt=now_iso())
+        self._insert_payload("app_settings", key, setting.model_dump(), setting.updatedAt, replace=True)
+        return setting
+
+    def list_app_settings(self) -> List[AppSetting]:
+        return [AppSetting(**json.loads(row["payload"])) for row in self._list_rows("app_settings")]
+
+    def get_database_status(self) -> DatabaseStatusResponse:
+        record_counts = self._record_counts()
+        warnings = list(self._startup_warnings)
+        if self._pending_migrations:
+            warnings.append(f"{len(self._pending_migrations)} pending migrations detected.")
+        if not self.db_path.exists():
+            warnings.append("Database file does not exist on disk.")
+        return DatabaseStatusResponse(
+            databaseConnected=True,
+            databasePath=str(self.db_path),
+            schemaVersion=self.schema_version,
+            appliedMigrations=self._applied_migrations,
+            pendingMigrations=self._pending_migrations,
+            tableCount=len(record_counts),
+            recordCounts=record_counts,
+            databaseSizeBytes=self.db_path.stat().st_size if self.db_path.exists() else 0,
+            lastInitializedAt=self._last_initialized_at,
+            lastBackup=self.get_last_backup(),
+            warnings=warnings,
+        )
+
+    def export_system_data(self) -> SystemExportResponse:
+        return SystemExportResponse(
+            metadata={
+                "databasePath": str(self.db_path),
+                "databaseConnected": True,
+                "warningCount": len(self._startup_warnings),
+            },
+            exportedAt=now_iso(),
+            schemaVersion=self.schema_version,
+            agents=self.list_agents(),
+            divisions=self.list_divisions(),
+            runtimeProfiles=self.list_runtime_profiles(),
+            modelProviders=self.list_model_providers(),
+            executionSettings=self.get_execution_settings(),
+            executionRecommendations=self.list_execution_recommendations(),
+            modelBenchmarkResults=self.list_model_benchmark_results(),
+            missions=self.list_missions(),
+            missionPlans=self.list_mission_plans(),
+            missionSteps=self.list_mission_steps(),
+            approvalGates=self.list_approval_gates(),
+            orchestratorRuns=self.list_orchestrator_runs(),
+            agentTasks=self.list_agent_tasks(),
+            agentExecutions=self.list_agent_executions(),
+            routeDecisions=self.list_model_route_decisions(),
+            leads=self.list_leads(),
+            digitalPresenceAudits=self.list_digital_presence_audits(),
+            websiteAudits=self.list_website_audits(),
+            noWebsiteOpportunities=self.list_no_website_opportunities(),
+            marketProfiles=self.list_market_profiles(),
+            trendItems=self.list_trends(),
+            marketOpportunities=self.list_opportunities(),
+            outreachDrafts=self.list_outreach_drafts(),
+            leadOutcomes=self.list_lead_outcomes(),
+            learningMemory=self.list_learning_memory(),
+            learningInsights=self.list_learning_insights(),
+            scoringAdjustments=self.list_scoring_adjustments(),
+            agentPerformanceSummaries=self.list_agent_performance_summaries(),
+            agentFeedback=self.list_agent_feedback(),
+            missionFeedback=self.list_mission_feedback(),
+            leadFeedback=self.list_lead_feedback(),
+            recommendationFeedback=self.list_recommendation_feedback(),
+            routeFeedback=self.list_route_feedback(),
+        )
+
+    def create_backup(self) -> BackupResponse:
+        backup = create_database_backup(self.db_path)
+        self.save_app_setting("system.last_backup", backup.model_dump())
+        return backup
+
+    def get_last_backup(self) -> BackupResponse | None:
+        setting = self.get_app_setting("system.last_backup")
+        return BackupResponse(**setting.value) if setting else None
+
+    def run_integrity_check(self) -> IntegrityCheckResponse:
+        orphaned_steps = [
+            step.id for step in self.list_mission_steps()
+            if self.get_mission_plan(step.missionPlanId) is None
+        ]
+        orphaned_gates = [
+            gate.id for gate in self.list_approval_gates()
+            if self.get_mission_plan(gate.missionPlanId) is None
+            or (gate.missionStepId and self.get_mission_step(gate.missionStepId) is None)
+        ]
+        orphaned_routes = []
+        valid_agents = {agent.name for agent in self.list_agents()}
+        valid_runtime_agent_names = {profile.agentName for profile in self.list_runtime_profiles()}
+        for decision in self.list_model_route_decisions():
+            if (
+                valid_agents
+                and decision.agentName not in valid_agents
+                and decision.agentName not in valid_runtime_agent_names
+            ):
+                orphaned_routes.append(decision.id)
+        invalid_references = []
+        duplicate_seed_records = self._duplicate_seed_records()
+        missing_defaults = self._missing_required_defaults()
+        warnings = []
+        if orphaned_steps:
+            warnings.append(f"{len(orphaned_steps)} orphaned mission step(s).")
+        if orphaned_gates:
+            warnings.append(f"{len(orphaned_gates)} orphaned approval gate(s).")
+        if duplicate_seed_records:
+            warnings.append(f"{len(duplicate_seed_records)} duplicate seed issue(s).")
+        if missing_defaults:
+            warnings.append(f"{len(missing_defaults)} required default(s) missing.")
+        summary = "healthy"
+        if warnings:
+            summary = "warnings"
+        if orphaned_steps or orphaned_gates or missing_defaults:
+            summary = "errors" if missing_defaults else "warnings"
+        return IntegrityCheckResponse(
+            summaryStatus=summary,
+            orphanedMissionSteps=orphaned_steps,
+            orphanedApprovalGates=orphaned_gates,
+            orphanedRouteDecisions=orphaned_routes,
+            invalidReferences=invalid_references,
+            duplicateSeedRecords=duplicate_seed_records,
+            missingRequiredDefaults=missing_defaults,
+            warnings=warnings,
+        )
+
+    def reset_local_data(self) -> None:
+        protected_keys = {"system.last_initialized_at", "system.last_backup"}
+        with self._connect() as connection:
+            for table in self._list_tables():
+                if table == "schema_migrations":
+                    continue
+                if table == "app_settings":
+                    connection.execute(
+                        "DELETE FROM app_settings WHERE id NOT IN (?, ?)",
+                        tuple(protected_keys),
+                    )
+                else:
+                    connection.execute(f"DELETE FROM {table}")
+
+    def save_status_snapshot(self, snapshot_id: str, payload: Dict[str, Any]) -> None:
+        self._insert_payload("backend_status_snapshots", snapshot_id, payload, now_iso(), replace=True)
+
     def _list_rows(self, table: str) -> List[sqlite3.Row]:
         with self._connect() as connection:
             return list(connection.execute(f"SELECT payload FROM {table} ORDER BY created_at DESC"))
@@ -575,3 +682,47 @@ class SQLiteStore:
                 f"{statement} INTO {table} (id, payload, created_at) VALUES (?, ?, ?)",
                 (item_id, json.dumps(payload), created_at),
             )
+
+    def _list_tables(self) -> List[str]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+        return [str(row["name"]) for row in rows]
+
+    def _record_counts(self) -> Dict[str, int]:
+        counts: Dict[str, int] = {}
+        with self._connect() as connection:
+            for table in self._list_tables():
+                counts[table] = int(connection.execute(f"SELECT COUNT(*) AS count FROM {table}").fetchone()["count"])
+        return counts
+
+    def _duplicate_seed_records(self) -> List[str]:
+        issues: List[str] = []
+        with self._connect() as connection:
+            duplicate_checks = {
+                "agents": "SELECT id, COUNT(*) AS count FROM agents GROUP BY id HAVING count > 1",
+                "divisions": "SELECT id, COUNT(*) AS count FROM divisions GROUP BY id HAVING count > 1",
+                "model_providers": "SELECT id, COUNT(*) AS count FROM model_providers GROUP BY id HAVING count > 1",
+                "agent_runtime_profiles": "SELECT json_extract(payload, '$.agentName') AS name, COUNT(*) AS count FROM agent_runtime_profiles GROUP BY name HAVING count > 1",
+            }
+            for table, query in duplicate_checks.items():
+                rows = connection.execute(query).fetchall()
+                for row in rows:
+                    label = row["id"] if "id" in row.keys() else row["name"]
+                    issues.append(f"{table}:{label}")
+        return issues
+
+    def _missing_required_defaults(self) -> List[str]:
+        missing: List[str] = []
+        if not self.list_agents():
+            missing.append("agents")
+        if not self.list_divisions():
+            missing.append("divisions")
+        if not self.list_runtime_profiles():
+            missing.append("agent_runtime_profiles")
+        if not self.list_model_providers():
+            missing.append("model_providers")
+        if self.get_execution_settings() is None:
+            missing.append("execution_settings")
+        return missing

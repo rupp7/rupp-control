@@ -525,6 +525,9 @@ export type ExecutionSettingsPatch = Partial<Omit<ExecutionSettings, "id" | "upd
 export interface ExecutionStatus {
   currentMode: ExecutionModeSetting;
   backendConnected: boolean;
+  databaseConnected: boolean;
+  schemaVersion?: number;
+  databaseWarningCount: number;
   ollamaConnected: boolean;
   availableOllamaModels: OllamaModelInfo[];
   configuredProviders: ModelProvider[];
@@ -539,6 +542,50 @@ export interface ExecutionStatus {
   recommendedChanges: string[];
   warnings: string[];
   healthSummary: string;
+}
+
+export interface SchemaMigrationRecord {
+  id: string;
+  name: string;
+  appliedAt: string;
+}
+
+export interface DatabaseStatus {
+  databaseConnected: boolean;
+  databasePath: string;
+  schemaVersion: number;
+  appliedMigrations: SchemaMigrationRecord[];
+  pendingMigrations: string[];
+  tableCount: number;
+  recordCounts: Record<string, number>;
+  databaseSizeBytes: number;
+  lastInitializedAt?: string;
+  lastBackup?: BackupResponse;
+  warnings: string[];
+}
+
+export interface BackupResponse {
+  success: boolean;
+  backupPath: string;
+  createdAt: string;
+  sizeBytes: number;
+}
+
+export interface IntegrityCheckResponse {
+  summaryStatus: "healthy" | "warnings" | "errors";
+  orphanedMissionSteps: string[];
+  orphanedApprovalGates: string[];
+  orphanedRouteDecisions: string[];
+  invalidReferences: string[];
+  duplicateSeedRecords: string[];
+  missingRequiredDefaults: string[];
+  warnings: string[];
+}
+
+export interface SystemExportResponse {
+  metadata: Record<string, unknown>;
+  exportedAt: string;
+  schemaVersion: number;
 }
 
 export interface ExecutionOptimizationRecommendation {

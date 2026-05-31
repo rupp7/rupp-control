@@ -14,7 +14,8 @@ The current app is a Tauri + React + TypeScript macOS desktop app. The UI is loc
 - Frontend: React + TypeScript + Vite.
 - Styling: CSS with Tailwind v4 imported through `src/styles/globals.css`.
 - State: React state in `src/App.tsx`.
-- Persistence: browser `localStorage` via `src/utils/storage.ts`.
+- Frontend persistence: browser `localStorage` via `src/utils/storage.ts`.
+- Backend persistence: SQLite via `backend/app/database.py`, `backend/app/migrations.py`, and `backend/app/storage.py`.
 - Domain types: `src/types/mission.ts`.
 - Agents: seed registry in `src/data/seedAgents.ts`.
 - Service stubs: `src/services/*`.
@@ -83,6 +84,7 @@ There is no dedicated test script yet. When tests are added, keep focused unit t
 - Do not connect real external APIs unless explicitly requested.
 - The frontend must remain functional if the backend is offline.
 - Preserve execution-mode honesty. Do not imply a real model ran when the result came from deterministic fallback or placeholder logic.
+- Preserve SQLite-backed backend persistence. Do not replace durable storage with in-memory state for persisted backend records.
 - Backend endpoints must preserve guardrails: no sends, trades, publishing, purchases, or paid API calls without explicit approval.
 - Market trend and local business research must remain research-only and draft-only. Public RSS reads are acceptable with conservative timeouts; aggressive scraping is not.
 - Florida Business Intelligence work is limited to Jacksonville, Tallahassee, Orlando, Tampa, or explicitly selected future markets. It may discover, classify, audit homepages, score, learn, and draft locally. It may not contact businesses.
@@ -104,6 +106,42 @@ There is no dedicated test script yet. When tests are added, keep focused unit t
 - Prefer service health values of `connected`, `disconnected`, or `not_configured`.
 - New integrations should start with health/status and only later add execution methods.
 - Keep local persistence backward-compatible when possible.
+- Keep backend migration behavior idempotent. Do not duplicate seeded defaults across restarts.
+- Do not store secrets, API keys, tokens, or mailbox credentials in SQLite exports, backups, localStorage, or checked-in files.
+
+## Backend Persistence
+
+- Default SQLite path: `backend/data/mission_control.db`.
+- Override path with `MISSION_CONTROL_DB_PATH`.
+- Startup must initialize the database, apply pending migrations, seed required defaults, and log schema version plus warnings.
+- Seed defaults must be stable and non-duplicating for:
+  - agents
+  - divisions
+  - agent runtime profiles
+  - model providers
+  - execution settings
+- Preserve compatibility through `backend/app/storage.py`. Route handlers should keep calling storage methods; storage owns the SQLite implementation details.
+- Export, backup, reset, and integrity-check operations are part of the product surface now. Do not remove them.
+- Reset operations must require the exact confirmation string `RESET MISSION CONTROL LOCAL DATA`.
+- Backup and export flows must avoid secrets or credentials.
+
+## Persistence Validation
+
+Minimum backend persistence validation before handoff:
+
+```bash
+python3 -m py_compile backend/app/*.py
+```
+
+Then verify this sequence:
+
+1. Start the backend.
+2. Create a mission plan.
+3. Run safe orchestrator steps.
+4. Submit at least one feedback record.
+5. Generate a learning insight.
+6. Restart the backend.
+7. Confirm those records still exist through API reads.
 
 ## Guardrails
 

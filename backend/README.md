@@ -234,7 +234,105 @@ This phase is research-only and draft-only. Website Audit Agent is limited to on
 
 ## Persistence
 
-The backend uses SQLite at `backend/mission_control_backend.sqlite3`. The storage layer is deliberately small so it can be replaced with a stronger local database layer later.
+The backend now uses SQLite at:
+
+```bash
+backend/data/mission_control.db
+```
+
+Override the database path with:
+
+```bash
+MISSION_CONTROL_DB_PATH=/absolute/path/to/mission_control.db
+```
+
+Startup behavior:
+
+- create `backend/data/` if missing
+- initialize the SQLite database
+- apply pending schema migrations
+- record applied migrations in `schema_migrations`
+- seed required defaults without duplicating rows
+- preserve existing user-modified records where reasonable
+
+Core persistence code:
+
+- `backend/app/database.py`
+- `backend/app/migrations.py`
+- `backend/app/storage.py`
+
+Seeded defaults include:
+
+- agents
+- divisions
+- agent runtime profiles
+- model providers
+- execution settings
+
+SQLite persistence now covers operational memory across backend restarts, including missions, plans, steps, agent executions, route decisions, leads, audits, opportunities, feedback, learning insights, scoring adjustments, performance summaries, model benchmarks, and app settings.
+
+Do not store secrets or API keys in this database. The export endpoint is designed for operational records only.
+
+## Persistence Endpoints
+
+- `GET /system/database-status`
+- `GET /system/export`
+- `POST /system/backup`
+- `POST /system/reset-local-data`
+- `GET /system/integrity-check`
+
+`POST /system/reset-local-data` requires the exact confirmation string:
+
+```text
+RESET MISSION CONTROL LOCAL DATA
+```
+
+The reset flow can create a backup first. It reseeds required defaults after the reset.
+
+## Backup, Export, and Integrity
+
+Create a backup:
+
+```bash
+curl -X POST http://127.0.0.1:8765/system/backup
+```
+
+Export operational data as JSON:
+
+```bash
+curl http://127.0.0.1:8765/system/export
+```
+
+Check database status:
+
+```bash
+curl http://127.0.0.1:8765/system/database-status
+```
+
+Run integrity checks:
+
+```bash
+curl http://127.0.0.1:8765/system/integrity-check
+```
+
+Backups are stored in:
+
+```bash
+backend/data/backups/
+```
+
+## Manual Persistence Validation
+
+Test persistence with this sequence:
+
+1. Start the backend.
+2. Create a mission plan.
+3. Run safe steps.
+4. Submit feedback.
+5. Generate a learning insight.
+6. Stop the backend.
+7. Restart the backend.
+8. Confirm the records still exist with `GET /system/database-status`, `GET /mission-plans`, `GET /feedback/mission`, and `GET /learning/insights`.
 
 ## Guardrails
 

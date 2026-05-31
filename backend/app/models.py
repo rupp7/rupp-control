@@ -78,6 +78,7 @@ HardwareFit = Literal["excellent", "good", "acceptable", "poor", "unknown"]
 ExpectedQuality = Literal["low", "medium", "high", "unknown"]
 RecommendationPriority = Literal["low", "medium", "high", "critical"]
 RecommendationImpact = Literal["speed", "quality", "reliability", "cost", "privacy", "stability"]
+IntegrityStatus = Literal["healthy", "warnings", "errors"]
 AgentFeedbackRating = Literal["excellent", "useful", "not_useful", "wrong", "risky", "low_quality"]
 MissionFeedbackRating = Literal["excellent", "useful", "not_useful", "failed", "too_manual", "too_risky"]
 LeadFeedbackType = Literal["good_lead", "bad_lead", "contact_later", "high_potential", "low_budget", "bad_fit", "wrong_category", "duplicate", "too_risky", "not_enough_info"]
@@ -657,6 +658,102 @@ class OllamaBenchmarkResult(BaseModel):
     createdAt: str
 
 
+class AppSetting(BaseModel):
+    id: str
+    key: str
+    value: Any
+    updatedAt: str
+
+
+class SchemaMigrationRecord(BaseModel):
+    id: str
+    name: str
+    appliedAt: str
+
+
+class DatabaseStatusResponse(BaseModel):
+    databaseConnected: bool
+    databasePath: str
+    schemaVersion: int
+    appliedMigrations: List[SchemaMigrationRecord] = Field(default_factory=list)
+    pendingMigrations: List[str] = Field(default_factory=list)
+    tableCount: int
+    recordCounts: Dict[str, int] = Field(default_factory=dict)
+    databaseSizeBytes: int
+    lastInitializedAt: Optional[str] = None
+    lastBackup: Optional["BackupResponse"] = None
+    warnings: List[str] = Field(default_factory=list)
+
+
+class SystemExportResponse(BaseModel):
+    metadata: Dict[str, Any]
+    exportedAt: str
+    schemaVersion: int
+    agents: List["Agent"] = Field(default_factory=list)
+    divisions: List["Division"] = Field(default_factory=list)
+    runtimeProfiles: List["AgentRuntimeProfile"] = Field(default_factory=list)
+    modelProviders: List["ModelProvider"] = Field(default_factory=list)
+    executionSettings: Optional["ExecutionSettings"] = None
+    executionRecommendations: List["ExecutionOptimizationRecommendation"] = Field(default_factory=list)
+    modelBenchmarkResults: List["OllamaBenchmarkResult"] = Field(default_factory=list)
+    missions: List["Mission"] = Field(default_factory=list)
+    missionPlans: List["MissionPlan"] = Field(default_factory=list)
+    missionSteps: List["MissionStep"] = Field(default_factory=list)
+    approvalGates: List["ApprovalGate"] = Field(default_factory=list)
+    orchestratorRuns: List["OrchestratorRun"] = Field(default_factory=list)
+    agentTasks: List["AgentTask"] = Field(default_factory=list)
+    agentExecutions: List["AgentExecutionResult"] = Field(default_factory=list)
+    routeDecisions: List["ModelRouteDecision"] = Field(default_factory=list)
+    leads: List["BusinessLead"] = Field(default_factory=list)
+    digitalPresenceAudits: List["DigitalPresenceAudit"] = Field(default_factory=list)
+    websiteAudits: List["WebsiteAudit"] = Field(default_factory=list)
+    noWebsiteOpportunities: List["NoWebsiteOpportunity"] = Field(default_factory=list)
+    marketProfiles: List["LocalMarketProfile"] = Field(default_factory=list)
+    trendItems: List["TrendItem"] = Field(default_factory=list)
+    marketOpportunities: List["MarketOpportunity"] = Field(default_factory=list)
+    outreachDrafts: List["OutreachDraft"] = Field(default_factory=list)
+    leadOutcomes: List["LeadOutcome"] = Field(default_factory=list)
+    learningMemory: List["LearningMemory"] = Field(default_factory=list)
+    learningInsights: List["LearningInsight"] = Field(default_factory=list)
+    scoringAdjustments: List["ScoringAdjustment"] = Field(default_factory=list)
+    agentPerformanceSummaries: List["AgentPerformanceSummary"] = Field(default_factory=list)
+    agentFeedback: List["AgentFeedback"] = Field(default_factory=list)
+    missionFeedback: List["MissionFeedback"] = Field(default_factory=list)
+    leadFeedback: List["LeadFeedback"] = Field(default_factory=list)
+    recommendationFeedback: List["RecommendationFeedback"] = Field(default_factory=list)
+    routeFeedback: List["RouteFeedback"] = Field(default_factory=list)
+
+
+class BackupResponse(BaseModel):
+    success: bool
+    backupPath: str
+    createdAt: str
+    sizeBytes: int
+
+
+class ResetLocalDataRequest(BaseModel):
+    confirmation: str
+    createBackup: bool = True
+
+
+class ResetLocalDataResponse(BaseModel):
+    success: bool
+    backupPath: Optional[str] = None
+    resetAt: str
+    warnings: List[str] = Field(default_factory=list)
+
+
+class IntegrityCheckResponse(BaseModel):
+    summaryStatus: IntegrityStatus
+    orphanedMissionSteps: List[str] = Field(default_factory=list)
+    orphanedApprovalGates: List[str] = Field(default_factory=list)
+    orphanedRouteDecisions: List[str] = Field(default_factory=list)
+    invalidReferences: List[str] = Field(default_factory=list)
+    duplicateSeedRecords: List[str] = Field(default_factory=list)
+    missingRequiredDefaults: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+
+
 class ExecutionSettings(BaseModel):
     id: str = "default"
     mode: ExecutionModeSetting = "balanced"
@@ -752,6 +849,9 @@ class ExecutionOptimizationRecommendation(BaseModel):
 class ExecutionStatus(BaseModel):
     currentMode: ExecutionModeSetting
     backendConnected: bool = True
+    databaseConnected: bool = True
+    schemaVersion: Optional[int] = None
+    databaseWarningCount: int = 0
     ollamaConnected: bool
     availableOllamaModels: List[OllamaModelInfo] = Field(default_factory=list)
     configuredProviders: List[ModelProvider] = Field(default_factory=list)

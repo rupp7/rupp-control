@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .agents import get_agent_registry
 from .models import (
     AgentRuntimeProfile,
     AgentRuntimeProfileCreate,
@@ -24,6 +25,11 @@ NEGATIVE_ROUTE_RATINGS = {"bad_route", "too_expensive", "too_weak", "too_slow", 
 
 
 def ensure_runtime_defaults(store: SQLiteStore) -> None:
+    existing_agents = {agent.id for agent in store.list_agents()}
+    for agent in get_agent_registry():
+        if agent.id not in existing_agents:
+            store.save_agent(agent)
+
     if not store.list_divisions():
         now = now_iso()
         for item in [
@@ -82,6 +88,7 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
     _migrate_runtime_profiles(store)
     ensure_execution_settings(store)
     refresh_model_provider_statuses(store)
+    store.save_app_setting("system.last_initialized_at", now_iso())
 
 
 def refresh_model_provider_statuses(store: SQLiteStore) -> list[ModelProvider]:

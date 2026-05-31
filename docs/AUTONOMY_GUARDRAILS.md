@@ -145,6 +145,19 @@ The Autonomous Mission Orchestrator may run safe local steps without asking the 
 
 Approval gates must record the requested action, reason, status, creation time, and decision time.
 
+## Persistence and Data Safety Rule
+
+Operational memory matters now. Missions, plans, leads, executions, route decisions, feedback, learning insights, scoring adjustments, and related records must persist across backend restarts through SQLite.
+
+Guardrails for persistence:
+
+- Do not delete local operational data without explicit user confirmation.
+- Reset operations must require the exact confirmation string `RESET MISSION CONTROL LOCAL DATA`.
+- Backup/export flows must be available before destructive reset.
+- Do not store secrets, API keys, access tokens, or mailbox credentials in operational exports.
+- Integrity checks should be able to report orphaned references, duplicate seed records, and missing required defaults.
+- Persistence tooling does not loosen execution guardrails. A restored or exported record still does not authorize external action.
+
 ## Model Provider Rule
 
 The Model Router may select configured providers or deterministic local fallback. It must not make real paid/cloud model calls unless the provider is explicitly configured, enabled, and allowed by user approval and cost guardrails. Missing providers must be labeled `not_configured` or `disconnected`; the system must not pretend external AI is connected.

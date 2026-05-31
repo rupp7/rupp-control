@@ -6,6 +6,8 @@ import type {
   AgentFeedbackRating,
   AgentPerformanceSummary,
   BusinessLead,
+  BackupResponse,
+  DatabaseStatus,
   DigitalPresenceAudit,
   Division,
   ExecutionOptimizationRecommendation,
@@ -36,7 +38,9 @@ import type {
   RouteFeedback,
   RouteFeedbackRating,
   ScoringAdjustment,
+  SystemExportResponse,
   TrendItem,
+  IntegrityCheckResponse,
   WebsiteAudit,
 } from "../types/mission";
 
@@ -338,6 +342,35 @@ export async function optimizeExecutionForMachine(): Promise<ExecutionSettings> 
     method: "POST",
     body: JSON.stringify({}),
   });
+}
+
+export async function getDatabaseStatus(): Promise<DatabaseStatus> {
+  return request<DatabaseStatus>("/system/database-status");
+}
+
+export async function exportSystemData(): Promise<SystemExportResponse> {
+  return request<SystemExportResponse>("/system/export", undefined, 70000);
+}
+
+export async function createSystemBackup(): Promise<BackupResponse> {
+  return request<BackupResponse>("/system/backup", {
+    method: "POST",
+    body: JSON.stringify({}),
+  }, 70000);
+}
+
+export async function runIntegrityCheck(): Promise<IntegrityCheckResponse> {
+  return request<IntegrityCheckResponse>("/system/integrity-check");
+}
+
+export async function resetBackendLocalData(input: {
+  confirmation: string;
+  createBackup: boolean;
+}): Promise<{ success: boolean; backupPath?: string; resetAt: string; warnings: string[] }> {
+  return request("/system/reset-local-data", {
+    method: "POST",
+    body: JSON.stringify(input),
+  }, 70000);
 }
 
 export async function executeAgent(input: {
