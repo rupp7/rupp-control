@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from .boss_agent import assess_command_with_execution
+from .agent_workspaces import LOCAL_BUSINESS_PIPELINE_ID, start_workflow_template
 from .models import CommandCenterRequest, CommandCenterResponse, CommandClassification
 from .orchestrator import create_mission_plan
 from .storage import SQLiteStore
 from .tools import check_tool_access, ensure_tool_defaults
-from .models import OrchestratorPlanRequest, ToolAccessCheckRequest
+from .models import OrchestratorPlanRequest, ToolAccessCheckRequest, WorkflowStartRequest
 from .utils import new_id, now_iso
 
 
@@ -39,8 +40,12 @@ def handle_command_center_request(store: SQLiteStore, payload: CommandCenterRequ
         if decision.decision != "allowed":
             tool_warnings.append(decision.reason)
 
-    can_plan = classification.canRunNow and classification.detectedIntent not in {"capability_check", "approval_review", "system_status"}
+    can_plan = classification.canRunNow and classification.detectedIntent not in {"capability_check", "approval_review", "system_status", "local_business_service_pipeline"}
     mission_plan = create_mission_plan(store, OrchestratorPlanRequest(goal=command)) if can_plan else None
+    workflow_run = None
+    if classification.detectedIntent == "local_business_service_pipeline":
+        workflow_run = start_workflow_template(store, LOCAL_BUSINESS_PIPELINE_ID, WorkflowStartRequest(goal=command))
+        timeline.append(f"Workflow run created: {workflow_run.name}; {len(workflow_run.artifactsCreated)} artifact(s), {len(workflow_run.approvalsCreated)} approval gate(s).")
     if mission_plan is not None:
         timeline.append(f"Mission plan created with {len(mission_plan.steps)} step(s).")
     if classification.approvalRequired:
@@ -57,7 +62,7 @@ def handle_command_center_request(store: SQLiteStore, payload: CommandCenterRequ
         missionPlan=mission_plan,
         timeline=timeline,
         toolWarnings=tool_warnings,
-        recommendedNextActions=_recommended_actions(classification, bool(mission_plan)),
+        recommendedNextActions=_recommended_actions(classification, bool(mission_plan) or workflow_run is not None),
     )
 
 
@@ -87,6 +92,34 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
         risk = "low"
         if any(term in text for term in ["use real data only", "no placeholder", "real data only"]):
             blockers.append("Real Data Mode can block placeholder workflows, but real providers must be configured before real-only scans can run.")
+    elif any(term in text for term in ["service pipeline", "prepare assets", "qa it", "qa the", "prepare a website/social offer", "find a business and prepare", "agents find a lead", "local business service pipeline"]):
+        division = "Local Business"
+        intent = "local_business_service_pipeline"
+        workflow = "Local Business Service Pipeline"
+        agents = [
+            "Alfonzo - Boss Agent",
+            "Market Trends Agent",
+            "Florida Local Business Scout",
+            "Digital Presence Detective",
+            "Website Audit Agent",
+            "No-Website Opportunity Agent",
+            "Social Media Audit Agent",
+            "Offer Strategy Agent",
+            "Service Asset Builder Agent",
+            "QA/Test Agent",
+            "Critic / Risk Agent",
+            "Email Draft Agent",
+            "Learning Memory Agent",
+        ]
+        tools = ["deterministic-local-reasoning", "local-database", "rss-news-fetch", "website-homepage-fetch", "email-draft"]
+        risk = "medium"
+    elif any(term in text for term in ["agent hubs", "agent hub", "what agents are working", "what artifacts", "artifacts did agents", "show agent hubs"]):
+        division = "Command"
+        intent = "agent_workspace_review"
+        workflow = "Agent Hubs review"
+        agents = ["Alfonzo - Boss Agent"]
+        tools = ["deterministic-local-reasoning", "local-database"]
+        risk = "low"
     elif any(term in text for term in ["florida", "local business", "businesses", "website help", "web services", "social media marketing", "lead"]):
         division = "Local Business"
         intent = "local_business_research"
@@ -172,6 +205,8 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
 
     external_terms = ["send", "publish", "post", "buy", "purchase", "trade", "delete", "spend", "email", "dm"]
     requires_approval = approval_required or any(term in text for term in external_terms) or risk in {"high", "critical"}
+    if intent == "local_business_service_pipeline":
+        requires_approval = False
     blocking_missing_setup = any("not configured" in blocker.lower() or "disabled" in blocker.lower() for blocker in blockers)
     if intent == "ecommerce_opportunity_scan":
         blocking_missing_setup = False
@@ -194,6 +229,10 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
 
 
 def _recommended_actions(classification: CommandClassification, has_plan: bool) -> list[str]:
+    if classification.detectedIntent == "local_business_service_pipeline":
+        return ["Open Agent Hubs to inspect workspace events and artifacts.", "Review QA/risk artifacts before approving outreach.", "Use Approval Console only when you are ready for a specific external contact action."]
+    if classification.detectedIntent == "agent_workspace_review":
+        return ["Open Agent Hubs.", "Review recent events, artifacts, blocked tools, and approval requests.", "Use artifact review controls before approving external action."]
     if classification.detectedIntent == "ecommerce_opportunity_scan":
         return ["Run E-Commerce Opportunity Scan in draft/research mode.", "Review ideas, pricing, SEO, and IP risk before preparing anything external.", "Keep publishing, orders, samples, ads, and paid APIs blocked until approval."]
     if classification.detectedIntent == "mail_admin_review":

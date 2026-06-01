@@ -26,7 +26,11 @@ from .models import (
     AgentFeedback,
     AgentFeedbackCreate,
     AgentExecutionResult,
+    AgentArtifact,
+    AgentArtifactPatch,
     AgentPerformanceSummary,
+    AgentWorkspace,
+    AgentWorkspaceEvent,
     Division,
     EcommerceFeedback,
     EcommerceFeedbackCreate,
@@ -105,7 +109,9 @@ from .models import (
     RealDataSettingsPatch,
     UsageLedgerEntry,
     WebsiteAudit,
+    WorkflowTemplate,
     WorkflowRun,
+    EndToEndWorkflowRun,
     MailDraftTask,
     AdminTaskCreate,
     AdminTaskPatch,
@@ -206,6 +212,69 @@ class SQLiteStore:
 
     def list_workflow_runs(self) -> List[WorkflowRun]:
         return [WorkflowRun(**json.loads(row["payload"])) for row in self._list_rows("workflow_runs")]
+
+    def save_agent_workspace(self, workspace: AgentWorkspace) -> AgentWorkspace:
+        self._insert_payload("agent_workspaces", workspace.id, workspace.model_dump(), workspace.lastActivityAt, replace=True)
+        return workspace
+
+    def list_agent_workspaces(self) -> List[AgentWorkspace]:
+        return [AgentWorkspace(**json.loads(row["payload"])) for row in self._list_rows("agent_workspaces")]
+
+    def get_agent_workspace(self, agent_name: str) -> AgentWorkspace | None:
+        workspace_id = _workspace_id(agent_name)
+        row = self._get_row("agent_workspaces", workspace_id)
+        return AgentWorkspace(**json.loads(row["payload"])) if row else None
+
+    def save_agent_workspace_event(self, event: AgentWorkspaceEvent) -> AgentWorkspaceEvent:
+        self._insert_payload("agent_workspace_events", event.id, event.model_dump(), event.createdAt, replace=True)
+        return event
+
+    def list_agent_workspace_events(self, agent_name: str | None = None) -> List[AgentWorkspaceEvent]:
+        events = [AgentWorkspaceEvent(**json.loads(row["payload"])) for row in self._list_rows("agent_workspace_events")]
+        return [event for event in events if event.agentName == agent_name] if agent_name else events
+
+    def save_agent_artifact(self, artifact: AgentArtifact) -> AgentArtifact:
+        self._insert_payload("agent_artifacts", artifact.id, artifact.model_dump(), artifact.createdAt, replace=True)
+        return artifact
+
+    def list_agent_artifacts(self) -> List[AgentArtifact]:
+        return [AgentArtifact(**json.loads(row["payload"])) for row in self._list_rows("agent_artifacts")]
+
+    def get_agent_artifact(self, artifact_id: str) -> AgentArtifact | None:
+        row = self._get_row("agent_artifacts", artifact_id)
+        return AgentArtifact(**json.loads(row["payload"])) if row else None
+
+    def update_agent_artifact(self, artifact_id: str, patch: AgentArtifactPatch | dict) -> AgentArtifact | None:
+        current = self.get_agent_artifact(artifact_id)
+        if current is None:
+            return None
+        patch_data = patch if isinstance(patch, dict) else patch.model_dump(exclude_unset=True)
+        data = current.model_dump()
+        data.update({key: value for key, value in patch_data.items() if value is not None})
+        data["updatedAt"] = now_iso()
+        return self.save_agent_artifact(AgentArtifact(**data))
+
+    def save_workflow_template(self, template: WorkflowTemplate) -> WorkflowTemplate:
+        self._insert_payload("workflow_templates", template.id, template.model_dump(), template.createdAt, replace=True)
+        return template
+
+    def list_workflow_templates(self) -> List[WorkflowTemplate]:
+        return [WorkflowTemplate(**json.loads(row["payload"])) for row in self._list_rows("workflow_templates")]
+
+    def get_workflow_template(self, template_id: str) -> WorkflowTemplate | None:
+        row = self._get_row("workflow_templates", template_id)
+        return WorkflowTemplate(**json.loads(row["payload"])) if row else None
+
+    def save_end_to_end_workflow_run(self, run: EndToEndWorkflowRun) -> EndToEndWorkflowRun:
+        self._insert_payload("end_to_end_workflow_runs", run.id, run.model_dump(), run.startedAt, replace=True)
+        return run
+
+    def list_end_to_end_workflow_runs(self) -> List[EndToEndWorkflowRun]:
+        return [EndToEndWorkflowRun(**json.loads(row["payload"])) for row in self._list_rows("end_to_end_workflow_runs")]
+
+    def get_end_to_end_workflow_run(self, run_id: str) -> EndToEndWorkflowRun | None:
+        row = self._get_row("end_to_end_workflow_runs", run_id)
+        return EndToEndWorkflowRun(**json.loads(row["payload"])) if row else None
 
     def list_activity_logs(self) -> List[Dict[str, Any]]:
         return [json.loads(row["payload"]) for row in self._list_rows("activity_logs")]
@@ -1154,7 +1223,6 @@ class SQLiteStore:
             for table in self._list_tables():
                 counts[table] = int(connection.execute(f"SELECT COUNT(*) AS count FROM {table}").fetchone()["count"])
         return counts
-
     def _duplicate_seed_records(self) -> List[str]:
         issues: List[str] = []
         with self._connect() as connection:
@@ -1191,3 +1259,7 @@ class SQLiteStore:
         if self.get_mail_provider_status() is None:
             missing.append("mail_provider_status")
         return missing
+
+
+def _workspace_id(agent_name: str) -> str:
+    return agent_name.lower().replace("—", "-").replace("/", "-").replace(" ", "-")

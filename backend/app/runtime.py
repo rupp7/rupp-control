@@ -39,7 +39,7 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
     existing_divisions = {division.id for division in store.list_divisions()}
     for item in [
             ("command", "Command", "Executive planning, orchestration, approvals, and final judgment.", ["Alfonzo - Boss Agent", "Critic / Risk Agent"], False),
-            ("local-business", "Local Business", "Florida and future local-business lead intelligence workflows.", ["Florida Local Business Scout", "Digital Presence Detective", "Website Audit Agent"], False),
+            ("local-business", "Local Business", "Florida and future local-business lead intelligence workflows.", ["Florida Local Business Scout", "Digital Presence Detective", "Website Audit Agent", "Service Asset Builder Agent", "QA/Test Agent"], False),
             ("ecommerce", "E-Commerce", "Researches, validates, scores, and drafts product opportunities for Etsy, Printify, Shopify, and dropshipping. Live integrations are not configured.", ["E-Commerce Product Trend Scout", "Niche Validation Agent", "Printify Product Concept Agent", "Etsy Listing Draft Agent", "IP / Trademark Risk Agent"], True),
             ("content", "Content Creation", "Content strategy, drafts, repurposing, and publishing preparation.", ["Content Strategy Agent"], True),
             ("market-intel", "Market Intelligence", "Trends, news, competitive signals, and opportunity research.", ["Market Trends Agent"], False),
@@ -51,10 +51,12 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
     ]:
         if item[0] not in existing_divisions:
             store.save_division(Division(id=item[0], name=item[1], description=item[2], status="needs_setup" if item[4] else "active", agents=item[3], requiresSetup=item[4], createdAt=now, updatedAt=now))
-        elif item[0] == "ecommerce":
+        elif item[0] in {"ecommerce", "local-business"}:
             current = next((division for division in store.list_divisions() if division.id == "ecommerce"), None)
+            if item[0] == "local-business":
+                current = next((division for division in store.list_divisions() if division.id == "local-business"), None)
             if current is not None:
-                store.save_division(current.model_copy(update={"description": item[2], "agents": item[3], "requiresSetup": item[4], "status": "needs_setup", "updatedAt": now}))
+                store.save_division(current.model_copy(update={"description": item[2], "agents": item[3], "requiresSetup": item[4], "status": "needs_setup" if item[4] else "active", "updatedAt": now}))
 
     if not store.list_model_providers():
         for provider in [
@@ -76,6 +78,8 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
             ("Digital Presence Detective", "Local Business", "Classifies website, social, Google Business, and funnel signals.", "deterministic-local", "presence-rules", "deterministic-local", "presence-rules", ["classification", "scoring"], "autonomous_safe_only", "low", "high"),
             ("No-Website Opportunity Agent", "Local Business", "Scores no-website and unknown-website starter offers.", "deterministic-local", "no-website-rules", "deterministic-local", "no-website-rules", ["scoring", "offer_support"], "autonomous_safe_only", "low", "high"),
             ("Offer Strategy Agent", "Local Business", "Turns detected weaknesses into service offers.", "deterministic-local", "offer-template-rules", "deterministic-local", "offer-template-rules", ["offer_generation"], "autonomous_safe_only", "low", "medium"),
+            ("Service Asset Builder Agent", "Local Business", "Creates local service briefs, landing page copy, homepage outlines, social plans, and implementation checklists.", "deterministic-local", "service-asset-rules", "deterministic-local", "service-asset-rules", ["asset_drafting", "local_build"], "assisted", "medium", "medium"),
+            ("QA/Test Agent", "Command", "Verifies artifacts before Alfonzo review and flags missing evidence, weak CTAs, tone issues, and hallucinated claims.", "deterministic-local", "qa-review-rules", "deterministic-local", "qa-review-rules", ["qa", "review"], "autonomous_safe_only", "medium", "medium"),
             ("Outreach Draft Agent", "Local Business", "Creates draft-only outreach copy requiring approval before contact.", "deterministic-local", "outreach-template-rules", "deterministic-local", "outreach-template-rules", ["drafting"], "assisted", "low", "medium"),
             ("E-Commerce Product Research Agent", "E-Commerce", "Product, market, and marketplace draft research.", "openai-cloud", "mid/high reasoning", "deterministic-local", "commerce-research-stub", ["product_research"], "autonomous_safe_only", "medium", "medium"),
             ("Listing Draft Agent", "E-Commerce", "Marketplace listing draft writing.", "openai-cloud", "writing model", "deterministic-local", "listing-template-stub", ["drafting"], "assisted", "low", "medium"),

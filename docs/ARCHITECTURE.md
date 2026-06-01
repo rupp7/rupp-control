@@ -232,6 +232,18 @@ The Live Operations status endpoint reports whether Alfonzo is actually on `open
 
 Live Pilot defaults are intentionally strict: daily budget `$1.00`, monthly budget `$20.00`, per-run budget `$0.05`, per-cycle budget `$0.15`, max 3 cloud calls per run, max 5 cloud calls per cycle, and no broad sub-agent OpenAI fanout. GPU pods are a future optional infrastructure choice after usage patterns justify sustained local/open-source inference.
 
+## Agent Workspaces And Workflow Templates
+
+v1.7 adds durable agent workspaces and reusable workflow templates.
+
+`AgentWorkspace` records show each agent's current status, current task, mission/run references, completed/failed task counts, approvals requested, XP/level, reliability, usefulness, and notes. `AgentWorkspaceEvent` records are the logs-first evidence trail: assigned, started, tool used, model called, drafted, tested, reviewed, blocked, approval requested, completed, failed, and learned.
+
+`AgentArtifact` records are local outputs produced by agents. Artifacts move through `draft -> reviewed -> approved/rejected -> archived`. Artifact approval only approves internal package use; it does not approve external sending, publishing, spending, deploying, or contacting.
+
+`WorkflowTemplate` defines a reusable end-to-end pipeline with agents, tools, steps, output artifact types, approval rules, and success criteria. `EndToEndWorkflowRun` records started runs, step results, artifacts, approvals, summary, and learning summary.
+
+The first template is `Local Business Service Pipeline`. It finds or organizes a local lead, prepares service assets locally, runs QA/test and risk review, drafts outreach, creates an approval gate before contact, and stores learning notes. No external action is executed by this workflow.
+
 The Real Source Readiness dashboard reports each division's connected tools, missing tools, real record count, placeholder/sample count, next connector, and approval rules. The Approval Console centralizes approval gates and shows requested action, requesting agent, division, risk, payload preview, expected result, and rollback notes.
 
 ### Feedback and Learning Loop

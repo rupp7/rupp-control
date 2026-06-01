@@ -91,6 +91,8 @@ python3 backend/scripts/smoke_test.py
 - Do not store OpenAI API keys or other secrets in SQLite, localStorage, exports, docs, or source files.
 - Preserve app-level cost governance. OpenAI project budget alerts are not hard stops; Mission Control must check its own cost settings before cloud execution.
 - Preserve Live Pilot behavior. `live_pilot` is the low-cost default for early real operations: Alfonzo may use OpenAI for compact executive tasks, Critic/Risk may use OpenAI only when needed, and high-volume sub-agents must stay deterministic/local unless explicitly allowlisted. Keep the default daily `$1.00`, monthly `$20.00`, per-run `$0.05`, max 3 cloud calls per run, and max 5 cloud calls per cycle unless the user asks to change them.
+- Preserve Agent Hubs and workflow engine behavior. Agent workspace status, events, artifacts, workflow templates, workflow runs, QA/review steps, approval gates, and learning summaries are durable operational records and must not be replaced with fake UI-only activity.
+- Preserve artifact guardrails. Artifact approval means internal review, not permission to send, publish, deploy, buy, spend, contact, or make destructive changes.
 - Preserve ModelRoleConfig routing. Do not hardcode one model everywhere.
 - Preserve Real Data Mode and source labels. Do not silently convert sample/placeholder data into real evidence.
 - Preserve Live Operations Setup and Approval Console behavior. Guided Live should make OpenAI primary for Alfonzo only when configured, enabled, role-mapped, and budget-allowed; dangerous actions still require approval.

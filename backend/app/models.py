@@ -88,6 +88,28 @@ EstimatedSpeed = Literal["fast", "moderate", "slow", "very_slow", "unknown"]
 HardwareFit = Literal["excellent", "good", "acceptable", "poor", "unknown"]
 ExpectedQuality = Literal["low", "medium", "high", "unknown"]
 RecommendationPriority = Literal["low", "medium", "high", "critical"]
+AgentWorkspaceStatus = Literal["idle", "queued", "working", "waiting_on_tool", "waiting_on_agent", "blocked", "needs_approval", "completed", "failed"]
+AgentWorkspaceEventType = Literal["assigned", "started", "tool_used", "model_called", "drafted", "tested", "reviewed", "blocked", "approval_requested", "completed", "failed", "learned"]
+AgentArtifactType = Literal[
+    "research_summary",
+    "lead_list",
+    "website_audit",
+    "website_brief",
+    "landing_page_draft",
+    "social_media_plan",
+    "offer_strategy",
+    "outreach_draft",
+    "qa_report",
+    "risk_review",
+    "ecommerce_listing_draft",
+    "mail_draft",
+    "codebase_improvement_plan",
+    "other",
+]
+ArtifactSourceType = Literal["real", "manual", "imported", "model_generated", "placeholder", "sample"]
+ArtifactStatus = Literal["draft", "reviewed", "approved", "rejected", "archived"]
+WorkflowStepType = Literal["research", "analyze", "draft", "build_local", "test", "review", "approval", "external_action_blocked", "learning"]
+WorkflowRunStatus = Literal["planned", "running", "paused_for_approval", "completed", "failed"]
 RecommendationImpact = Literal["speed", "quality", "reliability", "cost", "privacy", "stability"]
 IntegrityStatus = Literal["healthy", "warnings", "errors"]
 AgentFeedbackRating = Literal["excellent", "useful", "not_useful", "wrong", "risky", "low_quality"]
@@ -292,6 +314,120 @@ class WorkflowRun(BaseModel):
     updatedAt: str
     logs: List[ActivityLogEntry]
     createdLeadIds: List[str]
+
+
+class AgentWorkspace(BaseModel):
+    id: str
+    agentName: str
+    division: str
+    role: str
+    status: AgentWorkspaceStatus = "idle"
+    currentMissionPlanId: Optional[str] = None
+    currentMissionStepId: Optional[str] = None
+    currentTaskSummary: Optional[str] = None
+    lastActivityAt: str
+    totalTasksCompleted: int = 0
+    totalTasksFailed: int = 0
+    totalApprovalsRequested: int = 0
+    totalLearningNotesCreated: int = 0
+    xp: int = 0
+    level: int = 1
+    reliabilityScore: int = Field(default=80, ge=0, le=100)
+    usefulnessScore: int = Field(default=75, ge=0, le=100)
+    notes: str = ""
+
+
+class AgentWorkspaceEvent(BaseModel):
+    id: str
+    workspaceId: str
+    agentName: str
+    division: str
+    eventType: AgentWorkspaceEventType
+    title: str
+    description: str
+    relatedMissionPlanId: Optional[str] = None
+    relatedMissionStepId: Optional[str] = None
+    relatedToolExecutionId: Optional[str] = None
+    relatedApprovalGateId: Optional[str] = None
+    createdAt: str
+
+
+class AgentArtifact(BaseModel):
+    id: str
+    agentName: str
+    division: str
+    artifactType: AgentArtifactType
+    title: str
+    content: str
+    sourceType: ArtifactSourceType = "model_generated"
+    status: ArtifactStatus = "draft"
+    relatedLeadId: Optional[str] = None
+    relatedMissionPlanId: Optional[str] = None
+    relatedMissionStepId: Optional[str] = None
+    createdAt: str
+    updatedAt: str
+
+
+class AgentArtifactPatch(BaseModel):
+    title: Optional[str] = None
+    content: Optional[str] = None
+    sourceType: Optional[ArtifactSourceType] = None
+    status: Optional[ArtifactStatus] = None
+
+
+class WorkflowTemplateStep(BaseModel):
+    id: str
+    templateId: str
+    stepNumber: int
+    title: str
+    assignedAgent: str
+    stepType: WorkflowStepType
+    requiredTools: List[str] = Field(default_factory=list)
+    outputArtifactType: Optional[AgentArtifactType] = None
+    approvalRequired: bool = False
+    safeToAutoRun: bool = True
+    successCriteria: List[str] = Field(default_factory=list)
+    failureHandling: str = "Record blocker, keep external actions stopped, and ask Alfonzo for review."
+
+
+class WorkflowTemplate(BaseModel):
+    id: str
+    name: str
+    division: str
+    description: str
+    enabled: bool = True
+    defaultPriority: MissionPriority = "high"
+    riskLevel: RiskLevel = "medium"
+    requiredAgents: List[str] = Field(default_factory=list)
+    requiredTools: List[str] = Field(default_factory=list)
+    steps: List[WorkflowTemplateStep] = Field(default_factory=list)
+    approvalRules: List[str] = Field(default_factory=list)
+    successCriteria: List[str] = Field(default_factory=list)
+    createdAt: str
+    updatedAt: str
+
+
+class WorkflowStartRequest(BaseModel):
+    goal: str = "Find a local business opportunity and prepare service assets."
+    city: FloridaCity | Literal["all"] = "Jacksonville"
+    category: Optional[str] = None
+    maxLeads: int = Field(default=1, ge=1, le=10)
+    mode: Literal["placeholder", "manual", "imported", "live_researched"] = "placeholder"
+
+
+class EndToEndWorkflowRun(BaseModel):
+    id: str
+    templateId: str
+    name: str
+    division: str
+    status: WorkflowRunStatus = "planned"
+    startedAt: str
+    completedAt: Optional[str] = None
+    artifactsCreated: List[str] = Field(default_factory=list)
+    approvalsCreated: List[str] = Field(default_factory=list)
+    summary: str = ""
+    learningSummary: str = ""
+    stepResults: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 class ResearchSource(BaseModel):

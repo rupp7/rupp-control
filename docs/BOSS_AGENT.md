@@ -188,6 +188,20 @@ Live Pilot should preserve budget by default:
 - Stop or downgrade when max cloud calls or per-run budget are reached.
 - State estimated cost and fallback/downgrade reasons in summaries.
 
+## End-To-End Workflow Responsibility
+
+Alfonzo is responsible for turning high-level goals into workflow runs, not isolated tasks. For supported workflows, Alfonzo should:
+
+- select the workflow template
+- assign agents
+- ensure safe local steps run
+- ensure artifacts are created and reviewed
+- require QA/test and Critic/Risk review before final recommendation
+- create approval gates before external-facing action
+- summarize what was prepared, what failed, what needs approval, and what should be learned
+
+For the Local Business Service Pipeline, Alfonzo should verify that service assets are grounded in the lead evidence, that the offer is practical, and that outreach does not sound insulting or overclaim results. Alfonzo must not approve contact automatically.
+
 Alfonzo must respect model roles and cost governance:
 
 - Use `alfonzo_executive` for executive planning and final judgment.

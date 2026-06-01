@@ -1,6 +1,10 @@
 import type {
   ActivityLogEntry,
   AgentExecutionResult,
+  AgentArtifact,
+  AgentArtifactPatch,
+  AgentWorkspace,
+  AgentWorkspaceEvent,
   AlfonzoStatus,
   AgentRuntimeProfile,
   AgentFeedback,
@@ -22,6 +26,7 @@ import type {
   EcommercePlatformFocus,
   EcommerceProductIdea,
   EcommerceWorkflowRun,
+  EndToEndWorkflowRun,
   ExecutionOptimizationRecommendation,
   ExecutionSettings,
   ExecutionSettingsPatch,
@@ -90,6 +95,8 @@ import type {
   IPRiskReview,
   ListingDraft,
   WebsiteAudit,
+  WorkflowStartRequest,
+  WorkflowTemplate,
   PricingAnalysis,
   ProductConcept,
 } from "../types/mission";
@@ -934,4 +941,48 @@ export async function fetchApprovals(): Promise<ApprovalGate[]> {
 
 export async function fetchPendingApprovals(): Promise<ApprovalGate[]> {
   return request<ApprovalGate[]>("/approvals/pending");
+}
+
+export async function fetchAgentWorkspaces(): Promise<AgentWorkspace[]> {
+  return request<AgentWorkspace[]>("/agent-workspaces");
+}
+
+export async function fetchAgentWorkspaceEvents(agentName: string): Promise<AgentWorkspaceEvent[]> {
+  return request<AgentWorkspaceEvent[]>(`/agent-workspaces/${encodeURIComponent(agentName)}/events`);
+}
+
+export async function fetchAllAgentWorkspaceEvents(): Promise<AgentWorkspaceEvent[]> {
+  return request<AgentWorkspaceEvent[]>("/agent-workspace-events");
+}
+
+export async function fetchAgentArtifacts(): Promise<AgentArtifact[]> {
+  return request<AgentArtifact[]>("/agent-artifacts");
+}
+
+export async function patchAgentArtifact(artifactId: string, patch: AgentArtifactPatch): Promise<AgentArtifact> {
+  return request<AgentArtifact>(`/agent-artifacts/${artifactId}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export async function reviewAgentArtifact(artifactId: string): Promise<AgentArtifact> {
+  return request<AgentArtifact>(`/agent-artifacts/${artifactId}/review`, { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function approveAgentArtifact(artifactId: string): Promise<AgentArtifact> {
+  return request<AgentArtifact>(`/agent-artifacts/${artifactId}/approve`, { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function rejectAgentArtifact(artifactId: string): Promise<AgentArtifact> {
+  return request<AgentArtifact>(`/agent-artifacts/${artifactId}/reject`, { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function fetchWorkflowTemplates(): Promise<WorkflowTemplate[]> {
+  return request<WorkflowTemplate[]>("/workflow-templates");
+}
+
+export async function startWorkflowTemplate(templateId: string, input: WorkflowStartRequest): Promise<EndToEndWorkflowRun> {
+  return request<EndToEndWorkflowRun>(`/workflow-templates/${templateId}/start`, { method: "POST", body: JSON.stringify(input) }, 90000);
+}
+
+export async function fetchWorkflowRuns(): Promise<EndToEndWorkflowRun[]> {
+  return request<EndToEndWorkflowRun[]>("/workflow-runs");
 }

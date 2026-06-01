@@ -187,27 +187,37 @@
 - Keep fallback for emergency/offline/smoke tests, not as the normal path when OpenAI is configured.
 - Document GPU pods as optional later after real usage patterns justify sustained local/open-source inference capacity.
 
-## v1.7 - Real Gmail OAuth + Draft/Read Integration
+## v1.7 - Agent Workspaces + End-to-End Workflow Engine
+
+- Current milestone.
+- Add Agent Hubs so each agent has a visible workspace, status, events, artifacts, XP/level, reliability/usefulness scores, and approval history.
+- Add reusable workflow templates and workflow runs.
+- Add the Local Business Service Pipeline: lead selection, digital presence review, offer strategy, local service asset drafts, QA/test report, risk review, outreach draft, Alfonzo review, approval gate, and learning note.
+- Add Service Asset Builder Agent and QA/Test Agent.
+- Add artifact review flow: draft -> reviewed -> approved/rejected -> archived.
+- Keep all contact, email sending, publishing, domain purchase, production deploy, paid tools, and destructive actions approval-gated or disabled.
+
+## v1.8 - Real Gmail OAuth + Draft/Read Integration
 
 - Add safe Gmail OAuth, inbox read, and provider draft support. Sending remains approval-gated.
 
-## v1.8 - Scheduler / Recurring Autonomous Operations
+## v1.9 - Scheduler / Recurring Autonomous Operations
 
 - Add recurring autonomous scans and review queues.
 
-## v1.9 - Codex Builder Agent Integration
+## v2.0 - Codex Builder Agent Integration
 
 - Add supervised Codex Builder Agent integration with reviewable diffs and approval before file changes.
 
-## v2.0 - E-Commerce Real Draft Integrations
+## v2.1 - E-Commerce Real Draft Integrations
 
 - Add sandbox/draft-only Etsy, Shopify, and Printify provider readiness where safe.
 
-## v2.1 - Content Creation Division
+## v2.2 - Content Creation Division
 
 - Add content strategy, draft workflows, repurposing, and publishing approval gates.
 
-## v2.2 - Agent Hubs / Gamified UI
+## v2.3 - Advanced Agent Hubs / Gamified UI
 
 - Add individual agent hubs, progression, agent unlock/progression, and command center state.
 

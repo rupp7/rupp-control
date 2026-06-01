@@ -1251,6 +1251,120 @@ export interface SourceReadinessItem {
   approvalRules: string[];
 }
 
+export type AgentWorkspaceStatus = "idle" | "queued" | "working" | "waiting_on_tool" | "waiting_on_agent" | "blocked" | "needs_approval" | "completed" | "failed";
+export type AgentWorkspaceEventType = "assigned" | "started" | "tool_used" | "model_called" | "drafted" | "tested" | "reviewed" | "blocked" | "approval_requested" | "completed" | "failed" | "learned";
+export type AgentArtifactStatus = "draft" | "reviewed" | "approved" | "rejected" | "archived";
+export type AgentArtifactType = "research_summary" | "lead_list" | "website_audit" | "website_brief" | "landing_page_draft" | "social_media_plan" | "offer_strategy" | "outreach_draft" | "qa_report" | "risk_review" | "ecommerce_listing_draft" | "mail_draft" | "codebase_improvement_plan" | "other";
+
+export interface AgentWorkspace {
+  id: string;
+  agentName: string;
+  division: string;
+  role: string;
+  status: AgentWorkspaceStatus;
+  currentMissionPlanId?: string;
+  currentMissionStepId?: string;
+  currentTaskSummary?: string;
+  lastActivityAt: string;
+  totalTasksCompleted: number;
+  totalTasksFailed: number;
+  totalApprovalsRequested: number;
+  totalLearningNotesCreated: number;
+  xp: number;
+  level: number;
+  reliabilityScore: number;
+  usefulnessScore: number;
+  notes: string;
+}
+
+export interface AgentWorkspaceEvent {
+  id: string;
+  workspaceId: string;
+  agentName: string;
+  division: string;
+  eventType: AgentWorkspaceEventType;
+  title: string;
+  description: string;
+  relatedMissionPlanId?: string;
+  relatedMissionStepId?: string;
+  relatedToolExecutionId?: string;
+  relatedApprovalGateId?: string;
+  createdAt: string;
+}
+
+export interface AgentArtifact {
+  id: string;
+  agentName: string;
+  division: string;
+  artifactType: AgentArtifactType;
+  title: string;
+  content: string;
+  sourceType: "real" | "manual" | "imported" | "model_generated" | "placeholder" | "sample";
+  status: AgentArtifactStatus;
+  relatedLeadId?: string;
+  relatedMissionPlanId?: string;
+  relatedMissionStepId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AgentArtifactPatch = Partial<Pick<AgentArtifact, "title" | "content" | "sourceType" | "status">>;
+
+export interface WorkflowTemplateStep {
+  id: string;
+  templateId: string;
+  stepNumber: number;
+  title: string;
+  assignedAgent: string;
+  stepType: "research" | "analyze" | "draft" | "build_local" | "test" | "review" | "approval" | "external_action_blocked" | "learning";
+  requiredTools: string[];
+  outputArtifactType?: AgentArtifactType;
+  approvalRequired: boolean;
+  safeToAutoRun: boolean;
+  successCriteria: string[];
+  failureHandling: string;
+}
+
+export interface WorkflowTemplate {
+  id: string;
+  name: string;
+  division: string;
+  description: string;
+  enabled: boolean;
+  defaultPriority: MissionPriority;
+  riskLevel: RiskLevel;
+  requiredAgents: string[];
+  requiredTools: string[];
+  steps: WorkflowTemplateStep[];
+  approvalRules: string[];
+  successCriteria: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkflowStartRequest {
+  goal?: string;
+  city?: "Jacksonville" | "Tallahassee" | "Orlando" | "Tampa" | "all";
+  category?: string;
+  maxLeads?: number;
+  mode?: "placeholder" | "manual" | "imported" | "live_researched";
+}
+
+export interface EndToEndWorkflowRun {
+  id: string;
+  templateId: string;
+  name: string;
+  division: string;
+  status: "planned" | "running" | "paused_for_approval" | "completed" | "failed";
+  startedAt: string;
+  completedAt?: string;
+  artifactsCreated: string[];
+  approvalsCreated: string[];
+  summary: string;
+  learningSummary: string;
+  stepResults: Array<Record<string, unknown>>;
+}
+
 export interface OperationsActivitySummary {
   generatedAt: string;
   completedCycles: number;

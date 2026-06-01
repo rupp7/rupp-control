@@ -207,6 +207,24 @@ Default limits:
 
 Every OpenAI call must pass cost governance first. If a cloud call is blocked to preserve budget, the system should downgrade to local/Ollama/deterministic execution where safe and record the reason. Fallback remains emergency, offline, and smoke-test continuity, not something to disguise as live model work.
 
+## Workflow And Artifact Guardrails
+
+End-to-end workflows may autonomously create local research summaries, service briefs, landing page copy drafts, social media plans, offer strategies, outreach drafts, QA reports, risk reviews, and learning notes.
+
+They may not autonomously:
+
+- send emails or DMs
+- contact businesses
+- publish websites or landing pages
+- buy domains
+- deploy to production
+- post to social media
+- publish marketplace listings
+- spend money or use paid APIs
+- delete files or perform destructive actions
+
+Artifact approval is not external action approval. A draft artifact may be approved for internal package use, but sending, publishing, deploying, buying, or contacting still requires a separate approval gate and a configured safe tool.
+
 ## Tool Access Rule
 
 Agents do not get implicit tool access because they have a model route or mission step. Tool access must be checked through the Tool Access Framework.

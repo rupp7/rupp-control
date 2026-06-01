@@ -81,6 +81,11 @@ PAYLOAD_TABLES = [
     "model_pricing_configs",
     "real_data_settings",
     "live_operations_settings",
+    "agent_workspaces",
+    "agent_workspace_events",
+    "agent_artifacts",
+    "workflow_templates",
+    "end_to_end_workflow_runs",
 ]
 
 
@@ -135,6 +140,11 @@ def _create_tool_access_tables(connection) -> None:
         "model_pricing_configs",
         "real_data_settings",
         "live_operations_settings",
+        "agent_workspaces",
+        "agent_workspace_events",
+        "agent_artifacts",
+        "workflow_templates",
+        "end_to_end_workflow_runs",
     ]:
         connection.execute(
             f"""
@@ -159,4 +169,5 @@ MIGRATIONS = [
     Migration(version=6, name="create_ecommerce_tables", apply=_create_tool_access_tables),
     Migration(version=7, name="create_model_cost_real_data_tables", apply=_create_tool_access_tables),
     Migration(version=8, name="create_live_operations_tables", apply=_create_tool_access_tables),
+    Migration(version=9, name="create_agent_workspace_workflow_tables", apply=_create_tool_access_tables),
 ]

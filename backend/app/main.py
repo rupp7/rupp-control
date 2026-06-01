@@ -8,6 +8,13 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agent_executor import execute_agent
+from .agent_workspaces import (
+    approve_artifact,
+    ensure_agent_workspace_defaults,
+    reject_artifact,
+    review_artifact,
+    start_workflow_template,
+)
 from .autonomous import (
     ensure_autonomous_defaults,
     get_run_state,
@@ -115,6 +122,8 @@ from .models import (
     OrchestratorPlanRequest,
     OrchestratorRun,
     ApprovalGate,
+    AgentArtifact,
+    AgentArtifactPatch,
     AgentRuntimeProfile,
     AgentRuntimeProfileCreate,
     AgentRuntimeProfilePatch,
@@ -123,6 +132,8 @@ from .models import (
     AgentExecutionRequest,
     AgentExecutionResult,
     AgentPerformanceSummary,
+    AgentWorkspace,
+    AgentWorkspaceEvent,
     AlfonzoStatus,
     AdminTask,
     AdminTaskCreate,
@@ -209,6 +220,9 @@ from .models import (
     RealDataSettingsPatch,
     UsageLedgerEntry,
     WebsiteAudit,
+    WorkflowStartRequest,
+    WorkflowTemplate,
+    EndToEndWorkflowRun,
     SourceReadinessItem,
     WebsiteAuditCreate,
     TrendItem,
@@ -229,6 +243,7 @@ ensure_model_role_defaults(store)
 ensure_cost_defaults(store)
 ensure_real_data_settings(store)
 ensure_live_operations_settings(store)
+ensure_agent_workspace_defaults(store)
 get_mail_provider_status(store)
 logger.warning(
     "Mission Control backend database initialized at %s (schema v%s). Warnings: %s",
@@ -348,6 +363,114 @@ def orchestrator_run(mission_plan_id: str):
 @app.get("/orchestrator/runs", response_model=list[OrchestratorRun])
 def orchestrator_runs():
     return store.list_orchestrator_runs()
+
+
+@app.get("/agent-workspaces", response_model=list[AgentWorkspace])
+def agent_workspaces():
+    ensure_agent_workspace_defaults(store)
+    return store.list_agent_workspaces()
+
+
+@app.get("/agent-workspaces/{agent_name}", response_model=AgentWorkspace)
+def agent_workspace(agent_name: str):
+    ensure_agent_workspace_defaults(store)
+    workspace = store.get_agent_workspace(agent_name)
+    if workspace is None:
+        raise HTTPException(status_code=404, detail="Agent workspace not found.")
+    return workspace
+
+
+@app.get("/agent-workspaces/{agent_name}/events", response_model=list[AgentWorkspaceEvent])
+def agent_workspace_events(agent_name: str):
+    ensure_agent_workspace_defaults(store)
+    return store.list_agent_workspace_events(agent_name)
+
+
+@app.get("/agent-workspace-events", response_model=list[AgentWorkspaceEvent])
+def all_agent_workspace_events():
+    ensure_agent_workspace_defaults(store)
+    return store.list_agent_workspace_events()
+
+
+@app.get("/agent-artifacts", response_model=list[AgentArtifact])
+def agent_artifacts():
+    return store.list_agent_artifacts()
+
+
+@app.get("/agent-artifacts/{artifact_id}", response_model=AgentArtifact)
+def agent_artifact(artifact_id: str):
+    artifact = store.get_agent_artifact(artifact_id)
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="Agent artifact not found.")
+    return artifact
+
+
+@app.patch("/agent-artifacts/{artifact_id}", response_model=AgentArtifact)
+def patch_agent_artifact(artifact_id: str, payload: AgentArtifactPatch):
+    artifact = store.update_agent_artifact(artifact_id, payload)
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="Agent artifact not found.")
+    return artifact
+
+
+@app.post("/agent-artifacts/{artifact_id}/review", response_model=AgentArtifact)
+def review_agent_artifact(artifact_id: str):
+    artifact = review_artifact(store, artifact_id)
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="Agent artifact not found.")
+    return artifact
+
+
+@app.post("/agent-artifacts/{artifact_id}/approve", response_model=AgentArtifact)
+def approve_agent_artifact(artifact_id: str):
+    artifact = approve_artifact(store, artifact_id)
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="Agent artifact not found.")
+    return artifact
+
+
+@app.post("/agent-artifacts/{artifact_id}/reject", response_model=AgentArtifact)
+def reject_agent_artifact(artifact_id: str):
+    artifact = reject_artifact(store, artifact_id)
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="Agent artifact not found.")
+    return artifact
+
+
+@app.get("/workflow-templates", response_model=list[WorkflowTemplate])
+def workflow_templates():
+    ensure_agent_workspace_defaults(store)
+    return store.list_workflow_templates()
+
+
+@app.get("/workflow-templates/{template_id}", response_model=WorkflowTemplate)
+def workflow_template(template_id: str):
+    ensure_agent_workspace_defaults(store)
+    template = store.get_workflow_template(template_id)
+    if template is None:
+        raise HTTPException(status_code=404, detail="Workflow template not found.")
+    return template
+
+
+@app.post("/workflow-templates/{template_id}/start", response_model=EndToEndWorkflowRun)
+def start_workflow_template_endpoint(template_id: str, payload: WorkflowStartRequest):
+    try:
+        return start_workflow_template(store, template_id, payload)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.get("/workflow-runs", response_model=list[EndToEndWorkflowRun])
+def end_to_end_workflow_runs():
+    return store.list_end_to_end_workflow_runs()
+
+
+@app.get("/workflow-runs/{workflow_run_id}", response_model=EndToEndWorkflowRun)
+def end_to_end_workflow_run(workflow_run_id: str):
+    run = store.get_end_to_end_workflow_run(workflow_run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Workflow run not found.")
+    return run
 
 
 @app.get("/mission-plans", response_model=list[MissionPlan])

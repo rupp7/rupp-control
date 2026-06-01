@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AgentRegistry } from "./components/agents/AgentRegistry";
+import { AgentHubsPanel } from "./components/agents/AgentHubsPanel";
 import { ApprovalConsole } from "./components/approvals/ApprovalConsole";
 import { ApprovalPanel } from "./components/approvals/ApprovalPanel";
 import { BusinessOpportunitiesPanel } from "./components/business/BusinessOpportunitiesPanel";
@@ -82,6 +83,11 @@ import {
   generateLeadOffer,
   fetchApprovalGates,
   fetchAgentRuntimeProfiles,
+  fetchAgentWorkspaces,
+  fetchAllAgentWorkspaceEvents,
+  fetchAgentArtifacts,
+  fetchWorkflowTemplates,
+  fetchWorkflowRuns,
   fetchDivisions,
   fetchMissionPlan,
   fetchModelProviders,
@@ -111,6 +117,10 @@ import {
   importSampleMailMessages,
   optimizeExecutionForMachine,
   patchAutonomousRoutine,
+  reviewAgentArtifact,
+  approveAgentArtifact,
+  rejectAgentArtifact,
+  startWorkflowTemplate,
   patchCostSettings,
   patchEcommerceIdea,
   patchExecutionSettings,
@@ -162,6 +172,9 @@ import { assessOperatorCommand } from "./services/operator";
 import type {
   ActivityLogEntry,
   Agent,
+  AgentArtifact,
+  AgentWorkspace,
+  AgentWorkspaceEvent,
   AgentExecutionResult,
   AgentFeedback,
   AgentFeedbackRating,
@@ -247,6 +260,8 @@ import type {
   ToolPermission,
   UsageLedgerEntry,
   WebsiteAudit,
+  WorkflowTemplate,
+  EndToEndWorkflowRun,
 } from "./types/mission";
 import {
   clearMissionControlStorage,
@@ -265,7 +280,7 @@ import { timestamp } from "./utils/time";
 import "./styles/globals.css";
 
 type MissionInput = Omit<Mission, "id" | "createdAt" | "updatedAt" | "status">;
-type AppSection = "command" | "live" | "operations" | "divisions" | "tools" | "learning" | "system";
+type AppSection = "command" | "live" | "agents" | "operations" | "divisions" | "tools" | "learning" | "system";
 
 const terminalStatuses: MissionStatus[] = ["completed", "failed", "rejected"];
 
@@ -363,6 +378,11 @@ function App() {
   const [alfonzoLiveTestResult, setAlfonzoLiveTestResult] = useState<LiveAlfonzoTestResult>();
   const [sourceReadiness, setSourceReadiness] = useState<SourceReadinessItem[]>([]);
   const [operationsActivitySummary, setOperationsActivitySummary] = useState<OperationsActivitySummary>();
+  const [agentWorkspaces, setAgentWorkspaces] = useState<AgentWorkspace[]>([]);
+  const [agentWorkspaceEvents, setAgentWorkspaceEvents] = useState<AgentWorkspaceEvent[]>([]);
+  const [agentArtifacts, setAgentArtifacts] = useState<AgentArtifact[]>([]);
+  const [workflowTemplates, setWorkflowTemplates] = useState<WorkflowTemplate[]>([]);
+  const [workflowRuns, setWorkflowRuns] = useState<EndToEndWorkflowRun[]>([]);
   const [openAIKeychainStatus, setOpenAIKeychainStatus] = useState<OpenAIKeychainStatus>();
   const [autonomousRunState, setAutonomousRunState] = useState<AutonomousRunState>();
   const [autonomousCycles, setAutonomousCycles] = useState<AutonomousRunCycle[]>([]);
@@ -788,6 +808,11 @@ function App() {
         sourceReadinessData,
         operationsSummaryData,
         openAIKeychainData,
+        agentWorkspaceData,
+        agentWorkspaceEventData,
+        agentArtifactData,
+        workflowTemplateData,
+        workflowRunData,
         autonomousRunStateData,
         autonomousCycleData,
         autonomousRoutineData,
@@ -847,6 +872,11 @@ function App() {
         fetchSourceReadiness(),
         fetchOperationsActivitySummary(),
         fetchOpenAIKeychainStatus(),
+        fetchAgentWorkspaces(),
+        fetchAllAgentWorkspaceEvents(),
+        fetchAgentArtifacts(),
+        fetchWorkflowTemplates(),
+        fetchWorkflowRuns(),
         fetchAutonomousRunState(),
         fetchAutonomousCycles(),
         fetchAutonomousRoutines(),
@@ -899,6 +929,11 @@ function App() {
       setSourceReadiness(sourceReadinessData);
       setOperationsActivitySummary(operationsSummaryData);
       setOpenAIKeychainStatus(openAIKeychainData);
+      setAgentWorkspaces(agentWorkspaceData);
+      setAgentWorkspaceEvents(agentWorkspaceEventData);
+      setAgentArtifacts(agentArtifactData);
+      setWorkflowTemplates(workflowTemplateData);
+      setWorkflowRuns(workflowRunData);
       setAutonomousRunState(autonomousRunStateData);
       setAutonomousCycles(autonomousCycleData);
       setAutonomousRoutines(autonomousRoutineData);
@@ -1423,6 +1458,38 @@ function App() {
       setActivityLog((current) => [createLog(`Alfonzo live test: ${result.message}`, result.status.includes("blocked") ? "warning" : "success"), ...current]);
     } catch {
       setActivityLog((current) => [createLog("Alfonzo live test failed before a provider response was returned.", "warning"), ...current]);
+    }
+  }
+
+  async function startLocalBusinessServicePipeline(input: { goal: string; city: "Jacksonville" | "Tallahassee" | "Orlando" | "Tampa" | "all"; category?: string }) {
+    try {
+      const run = await startWorkflowTemplate("local-business-service-pipeline", {
+        goal: input.goal,
+        city: input.city,
+        category: input.category,
+        maxLeads: 1,
+        mode: "placeholder",
+      });
+      setWorkflowRuns((current) => [run, ...current.filter((item) => item.id !== run.id)]);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Workflow started: ${run.summary}`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Local Business Service Pipeline could not start.", "warning"), ...current]);
+    }
+  }
+
+  async function updateArtifactReview(artifactId: string, action: "review" | "approve" | "reject") {
+    try {
+      const updated = action === "review"
+        ? await reviewAgentArtifact(artifactId)
+        : action === "approve"
+          ? await approveAgentArtifact(artifactId)
+          : await rejectAgentArtifact(artifactId);
+      setAgentArtifacts((current) => current.map((artifact) => artifact.id === updated.id ? updated : artifact));
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Artifact ${action} recorded: ${updated.title}.`, action === "reject" ? "warning" : "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog(`Artifact ${action} failed.`, "warning"), ...current]);
     }
   }
 
@@ -1972,6 +2039,7 @@ function App() {
   const sectionPurpose: Record<AppSection, string> = {
     command: "Tell Alfonzo what outcome you want. He routes divisions, tools, agents, plans, and approvals.",
     live: "Move from development mode into live-safe operation: OpenAI setup, real source readiness, approvals, and work logs.",
+    agents: "Watch agent workspaces, produced artifacts, workflow templates, QA/review status, XP, and approval blockers.",
     operations: "Watch mission plans, steps, approvals, run history, manual missions, and logs.",
     divisions: "Inspect specialized business areas and the workflows each division owns.",
     tools: "See what agents can actually use, what is connected, and what remains blocked.",
@@ -1982,6 +2050,7 @@ function App() {
   const sections: { id: AppSection; label: string }[] = [
     { id: "command", label: "Command Center" },
     { id: "live", label: "Live Ops" },
+    { id: "agents", label: "Agent Hubs" },
     { id: "operations", label: "Operations" },
     { id: "divisions", label: "Divisions" },
     { id: "tools", label: "Tools & Access" },
@@ -2069,6 +2138,23 @@ function App() {
               onRefresh={refreshRuntimeLayer}
             />
           </>
+        )}
+
+        {activeSection === "agents" && (
+          <AgentHubsPanel
+            workspaces={agentWorkspaces}
+            events={agentWorkspaceEvents}
+            artifacts={agentArtifacts}
+            workflowTemplates={workflowTemplates}
+            workflowRuns={workflowRuns}
+            routeDecisions={routeDecisions}
+            tools={toolDefinitions}
+            onRefresh={refreshRuntimeLayer}
+            onStartLocalBusinessPipeline={startLocalBusinessServicePipeline}
+            onReviewArtifact={(artifactId) => updateArtifactReview(artifactId, "review")}
+            onApproveArtifact={(artifactId) => updateArtifactReview(artifactId, "approve")}
+            onRejectArtifact={(artifactId) => updateArtifactReview(artifactId, "reject")}
+          />
         )}
 
         {activeSection === "operations" && (

@@ -705,6 +705,36 @@ Current behavior:
 - Any publishing, product creation, paid API use, supplier contact, ad spend, purchase, or store change must create an approval gate before a future integration can act.
 - E-Commerce records persist in SQLite after backend restart.
 
+## Agent Workspaces + Workflow Engine
+
+v1.7 adds the first reusable end-to-end workflow layer.
+
+Endpoints:
+
+- `GET /agent-workspaces`
+- `GET /agent-workspaces/{agentName}`
+- `GET /agent-workspaces/{agentName}/events`
+- `GET /agent-workspace-events`
+- `GET /agent-artifacts`
+- `GET /agent-artifacts/{artifactId}`
+- `PATCH /agent-artifacts/{artifactId}`
+- `POST /agent-artifacts/{artifactId}/review`
+- `POST /agent-artifacts/{artifactId}/approve`
+- `POST /agent-artifacts/{artifactId}/reject`
+- `GET /workflow-templates`
+- `GET /workflow-templates/{templateId}`
+- `POST /workflow-templates/{templateId}/start`
+- `GET /workflow-runs`
+- `GET /workflow-runs/{workflowRunId}`
+
+Initial template:
+
+- `local-business-service-pipeline`
+
+The Local Business Service Pipeline creates local artifacts only: research summary, lead list, digital presence review, offer strategy, service asset package, QA report, risk review, outreach draft, Alfonzo review, and learning summary. It creates an approval gate before any outreach/contact action. It does not send email, contact businesses, publish websites, buy domains, deploy production systems, spend money, or use paid APIs.
+
+Agent workspaces are durable SQLite-backed records. They show current agent status, recent events, artifacts produced, approvals requested, XP/level, and reliability/usefulness scores. These are operational visibility records, not claims of consciousness.
+
 ## QA and Repair Checklist
 
 Before handing off runtime repair work:
