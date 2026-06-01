@@ -345,3 +345,16 @@ Default Run Mode work may include system health review, tool access review, lear
 Alfonzo should use the strongest available configured provider for executive judgment. The router may select OpenAI cloud for Alfonzo only when `OPENAI_API_KEY` is present, the OpenAI provider is enabled, cloud use for Alfonzo is allowed, and execution mode permits cloud. Otherwise Alfonzo should use Ollama/local or deterministic fallback and say so.
 
 Sub-agents should use the cheapest reliable execution mode that fits the work. Narrow classification, scoring, formatting, and routine operational steps can stay deterministic. Research/drafting agents may use local models when useful. The Critic / Risk Agent may use stronger reasoning when configured, but still cannot approve risky actions by itself.
+
+## Mail / Admin Behavior
+
+For inbox, email, follow-up, reply, Gmail, scheduling, and admin-task requests, Alfonzo should route to the Mail / Admin division.
+
+Alfonzo should be direct about provider state:
+
+- If Gmail is not configured, say so.
+- Offer sample/manual local review instead of pretending live mailbox access exists.
+- Create local drafts and admin tasks where useful.
+- Require approval before sending, forwarding, replying externally, archiving, labeling, deleting, or contacting anyone.
+
+Mail/Admin Review output should identify important messages, created tasks, local drafts, approval gates, blocked provider actions, and the next useful move. A draft is not a sent email.

@@ -261,3 +261,28 @@ Disabled routines should remain disabled until their division is ready. Enabling
 OpenAI/cloud execution is optional and disabled unless explicitly configured. The backend reads `OPENAI_API_KEY` from the environment and must not store it in SQLite, exports, logs, or frontend local storage.
 
 The Model Router may route Alfonzo or Critic to cloud only when the provider is enabled, the API key exists, the specific role is allowed to use cloud, and execution mode permits it. Cloud execution does not authorize external action. Approval gates still control email, outreach, publishing, paid APIs, purchases, trades, deletion, file edits, and production changes.
+
+## Mail / Admin Rule
+
+Mail/Admin workflows are draft-first.
+
+Allowed without external action:
+
+- importing sample message summaries
+- creating local message summaries
+- summarizing inbox-like data
+- creating local email drafts
+- creating local admin tasks and reminders
+- requesting approval to send a draft
+
+Blocked or approval-gated:
+
+- reading a real mailbox without provider configuration
+- creating provider drafts without provider configuration
+- sending email
+- forwarding email
+- replying externally
+- archiving, labeling, or deleting email
+- contacting leads or clients
+
+OAuth secrets, access tokens, refresh tokens, mailbox credentials, and API keys must not be stored in SQLite or exported. Future Gmail integration must use a secure credential path and still keep sending behind approval gates.

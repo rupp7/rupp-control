@@ -290,3 +290,16 @@ Pressing Run must execute only safe routines by default. System health, tool rev
 OpenAI provider support must use `OPENAI_API_KEY` from the environment. Never store API keys, tokens, or mailbox credentials in SQLite, exports, docs, or frontend state. Do not make cloud calls unless the provider is explicitly enabled and allowed by settings. If cloud is unavailable, route Alfonzo to Ollama or deterministic fallback and show the reason.
 
 Codebase improvement is suggestion-only in v1.1. Do not let Alfonzo modify files, run Codex, delete files, commit, or push automatically. Those actions require explicit user approval.
+
+## Mail / Admin Draft Integration
+
+v1.2 adds the Mail / Admin division. Preserve these rules:
+
+- Gmail/mail provider status is `not_configured` by default.
+- Local/sample message summaries, local drafts, and local admin tasks can work without Gmail.
+- Do not read a real mailbox unless a future provider is explicitly configured.
+- Do not send, forward, archive, label, delete, or reply externally without approval.
+- Do not store OAuth secrets, access tokens, refresh tokens, mailbox credentials, or API keys in SQLite or frontend local storage.
+- Sending remains blocked in this milestone even if a draft has approval, because live Gmail sending is not implemented yet.
+
+Mail/Admin agents include Mail Triage Agent, Email Draft Agent, Follow-Up Agent, Admin Task Agent, Inbox Summary Agent, Outreach Review Agent, and Mail Risk / Compliance Agent. Keep their work draft-first and local unless a future secure provider layer is added.

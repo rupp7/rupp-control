@@ -1293,6 +1293,27 @@ textarea:focus {
   min-height: 150px;
 }
 
+.mail-admin-panel {
+  grid-column: span 2;
+}
+
+.compact-form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.compact-form input,
+.compact-form textarea {
+  min-width: 0;
+  width: 100%;
+}
+
+.compact-form textarea {
+  min-height: 86px;
+  resize: vertical;
+}
+
 @keyframes grid-drift {
   from {
     background-position: 0 0;
@@ -1309,6 +1330,7 @@ textarea:focus {
 
   .operator-panel,
   .command-center-panel,
+  .mail-admin-panel,
   .tool-access-panel,
   .autonomous-panel,
   .runtime-panel,

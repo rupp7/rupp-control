@@ -468,3 +468,34 @@ Provider endpoints:
 - `PATCH /providers/openai/settings`
 
 Cloud routing is allowed only when OpenAI settings are enabled, the environment variable is present, the relevant role is explicitly allowed to use cloud, and execution mode is not `local_only` or `fallback_only`. If cloud is unavailable, the router falls back to Ollama/local or deterministic fallback and records why.
+
+## Mail / Admin Draft Integration
+
+v1.2 adds a draft-first Mail / Admin foundation. Gmail is not live by default.
+
+Endpoints:
+
+- `GET /mail/provider-status`
+- `POST /mail/provider/test`
+- `GET /mail/messages`
+- `POST /mail/messages/import-sample`
+- `GET /mail/drafts`
+- `POST /mail/drafts`
+- `PATCH /mail/drafts/{draftId}`
+- `POST /mail/drafts/{draftId}/request-send-approval`
+- `POST /mail/drafts/{draftId}/send-approved`
+- `GET /admin/tasks`
+- `POST /admin/tasks`
+- `PATCH /admin/tasks/{taskId}`
+- `POST /workflows/mail-admin-review`
+
+Current behavior:
+
+- Provider status returns `not_configured` unless future Gmail configuration is added.
+- Sample messages can be imported for local workflow testing.
+- Local drafts can be created without Gmail.
+- Local admin tasks can be created without Gmail.
+- Mail/Admin Review can process sample/manual data and create local drafts, admin tasks, and approval gates.
+- Sending remains blocked unless the approval gate is approved and a provider is connected. Live Gmail sending is not implemented in v1.2.
+
+Secrets rule: do not store OAuth secrets, access tokens, refresh tokens, mailbox credentials, or API keys in SQLite or exports.

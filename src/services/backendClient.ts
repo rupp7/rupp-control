@@ -25,6 +25,13 @@ import type {
   LeadFeedbackType,
   LocalMarketProfile,
   MarketOpportunity,
+  AdminTask,
+  AdminTaskCreate,
+  MailDraft,
+  MailDraftCreate,
+  MailMessageSummary,
+  MailProviderStatus,
+  MailWorkflowRun,
   ModelProvider,
   ModelRouteDecision,
   Mission,
@@ -329,6 +336,75 @@ export async function fetchOllamaModels(): Promise<OllamaModelInfo[]> {
 
 export async function fetchOpenAIProviderStatus(): Promise<OpenAIProviderStatus> {
   return request<OpenAIProviderStatus>("/providers/openai/status");
+}
+
+export async function fetchMailProviderStatus(): Promise<MailProviderStatus> {
+  return request<MailProviderStatus>("/mail/provider-status");
+}
+
+export async function testMailProvider(): Promise<MailProviderStatus> {
+  return request<MailProviderStatus>("/mail/provider/test", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function fetchMailMessages(): Promise<MailMessageSummary[]> {
+  return request<MailMessageSummary[]>("/mail/messages");
+}
+
+export async function importSampleMailMessages(): Promise<MailMessageSummary[]> {
+  return request<MailMessageSummary[]>("/mail/messages/import-sample", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function fetchMailDrafts(): Promise<MailDraft[]> {
+  return request<MailDraft[]>("/mail/drafts");
+}
+
+export async function createMailDraft(input: MailDraftCreate): Promise<MailDraft> {
+  return request<MailDraft>("/mail/drafts", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function requestMailSendApproval(draftId: string): Promise<MailDraft> {
+  return request<MailDraft>(`/mail/drafts/${draftId}/request-send-approval`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function sendApprovedMailDraft(draftId: string): Promise<MailDraft> {
+  return request<MailDraft>(`/mail/drafts/${draftId}/send-approved`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function fetchAdminTasks(): Promise<AdminTask[]> {
+  return request<AdminTask[]>("/admin/tasks");
+}
+
+export async function createAdminTask(input: AdminTaskCreate): Promise<AdminTask> {
+  return request<AdminTask>("/admin/tasks", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function runMailAdminReview(input: {
+  goal?: string;
+  mode: "sample" | "manual" | "provider";
+  maxMessages?: number;
+}): Promise<MailWorkflowRun> {
+  return request<MailWorkflowRun>("/workflows/mail-admin-review", {
+    method: "POST",
+    body: JSON.stringify(input),
+  }, 90000);
 }
 
 export async function testOpenAIProvider(): Promise<OpenAIProviderStatus> {

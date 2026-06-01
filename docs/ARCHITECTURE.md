@@ -395,6 +395,39 @@ Alfonzo can prefer a higher-capability cloud model for executive planning, compl
 
 If cloud is unavailable or disabled, Alfonzo uses Ollama when local settings permit it, then deterministic fallback if needed. High-volume sub-agents remain deterministic/local by default unless the user explicitly enables broader cloud routing. The router must record why cloud, local, or fallback was selected.
 
+## Mail / Admin Division
+
+v1.2 adds the Mail / Admin division as the first practical admin-labor reducer. It is draft-first and approval-first.
+
+Agents:
+
+- Mail Triage Agent: classifies message summaries, urgency, category, and action requirements.
+- Inbox Summary Agent: produces practical inbox briefs.
+- Email Draft Agent: creates local reply drafts.
+- Follow-Up Agent: prepares follow-up reminders.
+- Admin Task Agent: creates local admin tasks and reminders.
+- Outreach Review Agent: reviews outbound copy for tone and risk.
+- Mail Risk / Compliance Agent: blocks unsafe sending and sensitive external actions.
+
+Current provider behavior:
+
+- Gmail provider status reports `not_configured` by default.
+- OAuth/token storage is not implemented.
+- No mailbox is read unless a future provider is explicitly configured.
+- Local/sample message summaries, local drafts, and local admin tasks work without Gmail.
+
+Mail/Admin workflow:
+
+1. Alfonzo starts Mail/Admin Review.
+2. Mail Triage Agent reviews sample/manual/provider message summaries.
+3. Inbox Summary Agent summarizes important items.
+4. Admin Task Agent creates local tasks.
+5. Email Draft Agent creates local drafts.
+6. Mail Risk / Compliance Agent reviews risk.
+7. Alfonzo summarizes messages, drafts, tasks, and approvals.
+
+Sending remains blocked unless a draft has an approved approval gate and a provider is connected. In v1.2, live Gmail sending is still not implemented.
+
 ## Design Constraints
 
 - Keep the UI truthful about connection state.

@@ -29,6 +29,16 @@ from .execution_intelligence import (
 )
 from .local_business_scout import run_local_business_scout
 from .market_trends import create_missions_from_opportunities, run_market_trends_research
+from .mail_admin import (
+    create_admin_task as create_mail_admin_task,
+    create_mail_draft,
+    import_sample_messages,
+    request_send_approval,
+    run_mail_admin_review,
+    send_approved_draft,
+    update_mail_draft,
+)
+from .mail_provider import get_mail_provider_status, test_mail_provider
 from .ollama_client import OllamaClient, OllamaError
 from .openai_provider import openai_status, test_openai_provider, update_openai_settings
 from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
@@ -76,6 +86,9 @@ from .models import (
     AgentExecutionRequest,
     AgentExecutionResult,
     AgentPerformanceSummary,
+    AdminTask,
+    AdminTaskCreate,
+    AdminTaskPatch,
     AutonomousRoutine,
     AutonomousRoutinePatch,
     AutonomousRunCycle,
@@ -108,6 +121,13 @@ from .models import (
     OpenAIProviderSettings,
     OpenAIProviderSettingsPatch,
     OpenAIProviderStatus,
+    MailAdminReviewRequest,
+    MailDraft,
+    MailDraftCreate,
+    MailDraftPatch,
+    MailMessageSummary,
+    MailProviderStatus,
+    MailWorkflowRun,
     RecommendationFeedback,
     RecommendationFeedbackCreate,
     RouteFeedback,
@@ -141,6 +161,7 @@ store = SQLiteStore(DB_PATH)
 ensure_runtime_defaults(store)
 ensure_tool_defaults(store)
 ensure_autonomous_defaults(store)
+get_mail_provider_status(store)
 logger.warning(
     "Mission Control backend database initialized at %s (schema v%s). Warnings: %s",
     store.db_path,
@@ -446,6 +467,85 @@ def ollama_models():
     if not health.available:
         return []
     return [classify_model_info(model) for model in health.models]
+
+
+@app.get("/mail/provider-status", response_model=MailProviderStatus)
+def mail_provider_status():
+    return get_mail_provider_status(store)
+
+
+@app.post("/mail/provider/test", response_model=MailProviderStatus)
+def mail_provider_test():
+    return test_mail_provider(store)
+
+
+@app.get("/mail/messages", response_model=list[MailMessageSummary])
+def mail_messages():
+    return store.list_mail_message_summaries()
+
+
+@app.post("/mail/messages/import-sample", response_model=list[MailMessageSummary])
+def mail_import_sample_messages():
+    return import_sample_messages(store)
+
+
+@app.get("/mail/drafts", response_model=list[MailDraft])
+def mail_drafts():
+    return store.list_mail_drafts()
+
+
+@app.post("/mail/drafts", response_model=MailDraft)
+def mail_create_draft(payload: MailDraftCreate):
+    return create_mail_draft(store, payload)
+
+
+@app.patch("/mail/drafts/{draft_id}", response_model=MailDraft)
+def mail_patch_draft(draft_id: str, payload: MailDraftPatch):
+    draft = update_mail_draft(store, draft_id, payload)
+    if draft is None:
+        raise HTTPException(status_code=404, detail="Mail draft not found")
+    return draft
+
+
+@app.post("/mail/drafts/{draft_id}/request-send-approval", response_model=MailDraft)
+def mail_request_send_approval(draft_id: str):
+    try:
+        return request_send_approval(store, draft_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/mail/drafts/{draft_id}/send-approved", response_model=MailDraft)
+def mail_send_approved(draft_id: str):
+    try:
+        return send_approved_draft(store, draft_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
+
+
+@app.get("/admin/tasks", response_model=list[AdminTask])
+def admin_tasks():
+    return store.list_admin_tasks()
+
+
+@app.post("/admin/tasks", response_model=AdminTask)
+def admin_create_task(payload: AdminTaskCreate):
+    return create_mail_admin_task(store, payload)
+
+
+@app.patch("/admin/tasks/{task_id}", response_model=AdminTask)
+def admin_patch_task(task_id: str, payload: AdminTaskPatch):
+    task = store.update_admin_task(task_id, payload)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Admin task not found")
+    return task
+
+
+@app.post("/workflows/mail-admin-review", response_model=MailWorkflowRun)
+def workflow_mail_admin_review(payload: MailAdminReviewRequest):
+    return run_mail_admin_review(store, payload)
 
 
 @app.get("/providers/openai/status", response_model=OpenAIProviderStatus)

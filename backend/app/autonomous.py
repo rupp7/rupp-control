@@ -4,6 +4,7 @@ from .agent_executor import execute_agent
 from .execution_intelligence import get_execution_status
 from .florida_intelligence import run_florida_business_scan
 from .learning import generate_learning_insights
+from .mail_admin import run_mail_admin_review
 from .market_trends import run_market_trends_research
 from .models import (
     AdminTask,
@@ -14,6 +15,7 @@ from .models import (
     AutonomousRunCycle,
     AutonomousRunState,
     FloridaBusinessScanRequest,
+    MailAdminReviewRequest,
     MissionCreate,
 )
 from .openai_provider import ensure_openai_settings, openai_status
@@ -201,6 +203,9 @@ def _run_routine(store: SQLiteStore, routine: AutonomousRoutine, cycle_number: i
     if routine.id == "florida-opportunity-scan":
         workflow = run_florida_business_scan(store, FloridaBusinessScanRequest(city="all", maxLeads=6, mode="placeholder"))
         return f"Florida Local Business Scout completed workflow {workflow.id} and created {len(workflow.createdLeadIds)} lead candidate(s)."
+    if routine.id == "mail-admin-review":
+        run = run_mail_admin_review(store, MailAdminReviewRequest(mode="sample", maxMessages=5))
+        return f"Mail/Admin Review completed workflow {run.id}: {run.summary}"
     if routine.id == "learning-insight-review":
         insights = generate_learning_insights(store)
         return f"Learning Memory Agent generated {len(insights)} practical insight(s)."
@@ -297,6 +302,7 @@ def _default_routines() -> list[AutonomousRoutine]:
         AutonomousRoutine(id="database-backup-reminder", name="Database Backup Reminder", description="Create a local reminder to export or back up data; do not reset or export automatically.", division="System", enabled=True, priority="low", cadence="each_run", safeToAutoRun=True, requiresApproval=False, requiredTools=["backup-export"], assignedAgents=["Alfonzo - Boss Agent"], lastRunAt=None, nextRunAt=None),
         AutonomousRoutine(id="codebase-improvement-review", name="Codebase Improvement Review", description="Suggestion-only review for future code improvements. File edits require approval.", division="Builder / Coding", enabled=False, priority="medium", cadence="manual", safeToAutoRun=False, requiresApproval=True, requiredTools=["codex-cli"], assignedAgents=["Builder Agent"], lastRunAt=None, nextRunAt=None),
         AutonomousRoutine(id="email-draft-routine", name="Email Draft Routine", description="Future mail draft workflow. Sending remains disabled.", division="Automation", enabled=False, priority="medium", cadence="manual", safeToAutoRun=False, requiresApproval=True, requiredTools=["email-draft", "email-send"], assignedAgents=["Mail Agent"], lastRunAt=None, nextRunAt=None),
+        AutonomousRoutine(id="mail-admin-review", name="Mail/Admin Review", description="Draft-first inbox/admin review. Sample/manual mode is safe; provider mode requires mail configuration. Sending remains approval-gated.", division="Mail / Admin", enabled=False, priority="medium", cadence="manual", safeToAutoRun=True, requiresApproval=False, requiredTools=["email-draft", "admin-task", "local-database"], assignedAgents=["Mail Triage Agent", "Email Draft Agent", "Admin Task Agent"], lastRunAt=None, nextRunAt=None),
         AutonomousRoutine(id="ecommerce-routine", name="E-Commerce Routine", description="Future product/listing draft workflow. Publishing remains disabled.", division="E-Commerce", enabled=False, priority="medium", cadence="manual", safeToAutoRun=False, requiresApproval=True, requiredTools=["etsy-draft", "shopify-draft", "printify-draft"], assignedAgents=["E-Commerce Product Research Agent"], lastRunAt=None, nextRunAt=None),
         AutonomousRoutine(id="content-creation-routine", name="Content Creation Routine", description="Future content draft workflow. Publishing remains disabled.", division="Content Creation", enabled=False, priority="medium", cadence="manual", safeToAutoRun=False, requiresApproval=True, requiredTools=["social-media-draft"], assignedAgents=["Content Strategy Agent"], lastRunAt=None, nextRunAt=None),
     ]

@@ -31,9 +31,9 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
         if agent.id not in existing_agents:
             store.save_agent(agent)
 
-    if not store.list_divisions():
-        now = now_iso()
-        for item in [
+    now = now_iso()
+    existing_divisions = {division.id for division in store.list_divisions()}
+    for item in [
             ("command", "Command", "Executive planning, orchestration, approvals, and final judgment.", ["Alfonzo - Boss Agent", "Critic / Risk Agent"], False),
             ("local-business", "Local Business", "Florida and future local-business lead intelligence workflows.", ["Florida Local Business Scout", "Digital Presence Detective", "Website Audit Agent"], False),
             ("ecommerce", "E-Commerce", "Product research, listing drafts, marketplace operations, and commerce guardrails.", ["E-Commerce Product Research Agent", "Listing Draft Agent"], True),
@@ -42,8 +42,10 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
             ("builder", "Builder / Coding", "Codex-backed software build, test, and refactor missions.", ["Builder Agent"], True),
             ("finance", "Finance Watcher", "Market watchlists, risk briefs, and finance monitoring. Trading remains disabled.", ["Finance Watcher Agent"], True),
             ("automation", "Automation", "n8n and workflow automation planning/execution with approval gates.", ["Automation Agent"], True),
+            ("mail-admin", "Mail / Admin", "Inbox summaries, reply drafts, follow-up tasks, scheduling prep, and approval-gated admin workflows.", ["Mail Triage Agent", "Email Draft Agent", "Admin Task Agent", "Inbox Summary Agent", "Mail Risk / Compliance Agent"], True),
             ("memory", "Memory / Learning", "Lessons, outcomes, preferences, scoring patterns, and agent learning.", ["Memory Learning Agent"], False),
-        ]:
+    ]:
+        if item[0] not in existing_divisions:
             store.save_division(Division(id=item[0], name=item[1], description=item[2], status="needs_setup" if item[4] else "active", agents=item[3], requiresSetup=item[4], createdAt=now, updatedAt=now))
 
     if not store.list_model_providers():
@@ -72,6 +74,13 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
             ("Content Strategy Agent", "Content Creation", "Content strategy and draft creation.", "deterministic-local", "content-template-stub", "deterministic-local", "content-template-stub", ["content_strategy", "drafting"], "assisted", "low", "medium"),
             ("Builder Agent", "Builder / Coding", "Code changes, tests, scaffolding, and build work.", "codex-cli", "Codex CLI", "deterministic-local", "coding-plan-stub", ["coding", "tests"], "approval_required", "low", "low"),
             ("Memory Learning Agent", "Memory / Learning", "Pattern summaries, lessons, and scoring memory.", "deterministic-local", "memory-summary-rules", "deterministic-local", "memory-summary-rules", ["summarization", "learning"], "autonomous_safe_only", "low", "high"),
+            ("Mail Triage Agent", "Mail / Admin", "Classifies message summaries, urgency, category, and action requirements.", "deterministic-local", "mail-triage-rules", "deterministic-local", "mail-triage-rules", ["mail_triage", "classification"], "assisted", "medium", "high"),
+            ("Email Draft Agent", "Mail / Admin", "Creates local reply drafts. Sending requires approval and provider configuration.", "deterministic-local", "email-draft-rules", "deterministic-local", "email-draft-rules", ["drafting", "reply"], "assisted", "low", "medium"),
+            ("Follow-Up Agent", "Mail / Admin", "Creates follow-up reminders and next-action lists from admin context.", "deterministic-local", "follow-up-rules", "deterministic-local", "follow-up-rules", ["follow_up", "task_creation"], "assisted", "low", "high"),
+            ("Admin Task Agent", "Mail / Admin", "Creates local admin tasks and reminders.", "deterministic-local", "admin-task-rules", "deterministic-local", "admin-task-rules", ["task_creation"], "autonomous_safe_only", "medium", "high"),
+            ("Inbox Summary Agent", "Mail / Admin", "Summarizes message batches into a practical inbox brief.", "deterministic-local", "inbox-summary-rules", "deterministic-local", "inbox-summary-rules", ["summarization"], "assisted", "medium", "high"),
+            ("Outreach Review Agent", "Mail / Admin", "Reviews outbound drafts for tone, clarity, and risk.", "deterministic-local", "outreach-review-rules", "deterministic-local", "outreach-review-rules", ["risk_review", "draft_review"], "assisted", "medium", "medium"),
+            ("Mail Risk / Compliance Agent", "Mail / Admin", "Blocks unsafe sending and flags sensitive external communication risks.", "deterministic-local", "mail-risk-rules", "deterministic-local", "mail-risk-rules", ["risk_review", "approval_check"], "autonomous_safe_only", "medium", "medium"),
     ]
     existing_profile_names = {profile.agentName for profile in store.list_runtime_profiles()}
     for item in profiles:

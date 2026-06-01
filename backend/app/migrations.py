@@ -61,6 +61,10 @@ PAYLOAD_TABLES = [
     "autonomous_routines",
     "openai_provider_settings",
     "mail_draft_tasks",
+    "mail_provider_status",
+    "mail_message_summaries",
+    "mail_drafts",
+    "mail_workflow_runs",
     "admin_tasks",
 ]
 
@@ -96,6 +100,10 @@ def _create_tool_access_tables(connection) -> None:
         "autonomous_routines",
         "openai_provider_settings",
         "mail_draft_tasks",
+        "mail_provider_status",
+        "mail_message_summaries",
+        "mail_drafts",
+        "mail_workflow_runs",
         "admin_tasks",
     ]:
         connection.execute(
@@ -117,4 +125,5 @@ MIGRATIONS = [
     Migration(version=2, name="create_payload_indexes", apply=_create_indexes),
     Migration(version=3, name="create_tool_access_tables", apply=_create_tool_access_tables),
     Migration(version=4, name="create_autonomous_run_tables", apply=_create_tool_access_tables),
+    Migration(version=5, name="create_mail_admin_tables", apply=_create_tool_access_tables),
 ]

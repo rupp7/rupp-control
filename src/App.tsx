@@ -10,6 +10,7 @@ import { TopStatusBar } from "./components/layout/TopStatusBar";
 import { ActivityLog } from "./components/logs/ActivityLog";
 import { MemoryPanel } from "./components/memory/MemoryPanel";
 import { LearningCenterPanel } from "./components/learning/LearningCenterPanel";
+import { MailAdminPanel } from "./components/mail/MailAdminPanel";
 import { MissionCreator } from "./components/missions/MissionCreator";
 import { MissionQueue } from "./components/missions/MissionQueue";
 import { OperatorConsole } from "./components/operator/OperatorConsole";
@@ -29,12 +30,18 @@ import {
   assessBossAgentCommand,
   benchmarkAllOllamaModels,
   benchmarkOllamaModel,
+  createAdminTask,
+  createMailDraft,
   executeAgent,
   executeTool,
   fetchBackendOpportunities,
   fetchBackendTrends,
   fetchAgentExecutions,
+  fetchAdminTasks,
   fetchLearningMemory,
+  fetchMailDrafts,
+  fetchMailMessages,
+  fetchMailProviderStatus,
   fetchOllamaHealth,
   fetchOllamaModels,
   fetchOpenAIProviderStatus,
@@ -72,6 +79,7 @@ import {
   fetchRouteFeedback,
   fetchScoringAdjustments,
   generateLearningInsights,
+  importSampleMailMessages,
   optimizeExecutionForMachine,
   patchAutonomousRoutine,
   patchExecutionSettings,
@@ -80,10 +88,12 @@ import {
   recalculateScoringAdjustments,
   recommendExecutionSettings,
   rejectApprovalGate,
+  requestMailSendApproval,
   resumeAutonomousRun,
   resetExecutionSettings,
   resetBackendLocalData,
   runIntegrityCheck,
+  runMailAdminReview,
   recordLeadOutcome,
   runDigitalPresenceAudit,
   runBackendLocalBusinessScout,
@@ -94,6 +104,7 @@ import {
   runOrchestratorPlan,
   startAutonomousRun,
   stopAutonomousRun,
+  sendApprovedMailDraft,
   summarizeLearningLessons,
   submitAgentFeedback,
   submitLeadFeedback,
@@ -134,6 +145,12 @@ import type {
   LearningInsight,
   LearningMemory,
   MarketOpportunity,
+  AdminTask,
+  AdminTaskCreate,
+  MailDraft,
+  MailMessageSummary,
+  MailProviderStatus,
+  MailWorkflowRun,
   MemoryNote,
   Mission,
   MissionPlanDetail,
@@ -265,6 +282,11 @@ function App() {
   const [autonomousRunState, setAutonomousRunState] = useState<AutonomousRunState>();
   const [autonomousCycles, setAutonomousCycles] = useState<AutonomousRunCycle[]>([]);
   const [autonomousRoutines, setAutonomousRoutines] = useState<AutonomousRoutine[]>([]);
+  const [mailProviderStatus, setMailProviderStatus] = useState<MailProviderStatus>();
+  const [mailMessages, setMailMessages] = useState<MailMessageSummary[]>([]);
+  const [mailDrafts, setMailDrafts] = useState<MailDraft[]>([]);
+  const [adminTasks, setAdminTasks] = useState<AdminTask[]>([]);
+  const [mailWorkflowRuns, setMailWorkflowRuns] = useState<MailWorkflowRun[]>([]);
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
     loadOperatorAssessments(),
   );
@@ -660,6 +682,10 @@ function App() {
         autonomousRunStateData,
         autonomousCycleData,
         autonomousRoutineData,
+        mailProviderData,
+        mailMessageData,
+        mailDraftData,
+        adminTaskData,
       ] = await Promise.all([
         fetchDivisions(),
         fetchAgentRuntimeProfiles(),
@@ -696,6 +722,10 @@ function App() {
         fetchAutonomousRunState(),
         fetchAutonomousCycles(),
         fetchAutonomousRoutines(),
+        fetchMailProviderStatus(),
+        fetchMailMessages(),
+        fetchMailDrafts(),
+        fetchAdminTasks(),
       ]);
       setDivisions(divisionData);
       setRuntimeProfiles(profileData);
@@ -725,6 +755,10 @@ function App() {
       setAutonomousRunState(autonomousRunStateData);
       setAutonomousCycles(autonomousCycleData);
       setAutonomousRoutines(autonomousRoutineData);
+      setMailProviderStatus(mailProviderData);
+      setMailMessages(mailMessageData);
+      setMailDrafts(mailDraftData);
+      setAdminTasks(adminTaskData);
     } catch {
       // Backend-offline fallback: leave runtime panels empty and keep the rest of the app usable.
     }
@@ -1408,6 +1442,99 @@ function App() {
     }
   }
 
+  async function importMailSamples() {
+    try {
+      const messages = await importSampleMailMessages();
+      setMailMessages(messages);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Imported ${messages.length} sample mail message(s).`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Sample mail import failed because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function createLocalMailDraft(input: { to: string; subject: string; body: string }) {
+    try {
+      const draft = await createMailDraft({
+        purpose: "manual",
+        to: input.to,
+        subject: input.subject,
+        body: input.body,
+        tone: "professional",
+        status: "local_draft",
+        approvalRequired: true,
+        createdByAgent: "Email Draft Agent",
+      });
+      setMailDrafts((current) => [draft, ...current]);
+      setActivityLog((current) => [createLog(`Created local mail draft "${draft.subject}". No email sent.`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Local mail draft creation failed.", "warning"), ...current]);
+    }
+  }
+
+  async function createLocalAdminTask(input: { title: string; description: string }) {
+    try {
+      const taskInput: AdminTaskCreate = {
+        title: input.title,
+        description: input.description,
+        category: "other",
+        priority: "medium",
+        status: "todo",
+        source: "manual",
+        assignedAgent: "Admin Task Agent",
+        approvalRequired: false,
+      };
+      const task = await createAdminTask(taskInput);
+      setAdminTasks((current) => [task, ...current]);
+      setActivityLog((current) => [createLog(`Created admin task "${task.title}".`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Admin task creation failed.", "warning"), ...current]);
+    }
+  }
+
+  async function runMailReview() {
+    try {
+      const run = await runMailAdminReview({ mode: "sample", maxMessages: 5 });
+      const [messages, drafts, tasks, gates] = await Promise.all([
+        fetchMailMessages(),
+        fetchMailDrafts(),
+        fetchAdminTasks(),
+        fetchApprovalGates(),
+      ]);
+      setMailWorkflowRuns((current) => [run, ...current]);
+      setMailMessages(messages);
+      setMailDrafts(drafts);
+      setAdminTasks(tasks);
+      setApprovalGates(gates);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(run.summary, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Mail/Admin Review failed because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function requestDraftSendApproval(draftId: string) {
+    try {
+      const draft = await requestMailSendApproval(draftId);
+      const gates = await fetchApprovalGates();
+      setMailDrafts((current) => current.map((item) => item.id === draft.id ? draft : item));
+      setApprovalGates(gates);
+      setActivityLog((current) => [createLog(`Send approval requested for "${draft.subject}".`, "warning"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Could not request send approval for mail draft.", "warning"), ...current]);
+    }
+  }
+
+  async function sendApprovedDraft(draftId: string) {
+    try {
+      const draft = await sendApprovedMailDraft(draftId);
+      setMailDrafts((current) => current.map((item) => item.id === draft.id ? draft : item));
+      setActivityLog((current) => [createLog(`Mail draft sent: ${draft.subject}.`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Send blocked. Approval and a configured mail provider are required; live sending is not implemented yet.", "warning"), ...current]);
+    }
+  }
+
   async function decideGate(gateId: string, approved: boolean) {
     try {
       await (approved ? approveApprovalGate(gateId) : rejectApprovalGate(gateId));
@@ -1606,6 +1733,20 @@ function App() {
               onRunTrendScan={runMarketTrendsScan}
               onGenerateMissions={generateMissionsFromOpportunities}
               onRunScout={runLocalBusinessScout}
+            />
+            <MailAdminPanel
+              providerStatus={mailProviderStatus}
+              messages={mailMessages}
+              drafts={mailDrafts}
+              tasks={adminTasks}
+              approvalGates={approvalGates}
+              latestRun={mailWorkflowRuns[0]}
+              onImportSamples={importMailSamples}
+              onCreateDraft={createLocalMailDraft}
+              onCreateTask={createLocalAdminTask}
+              onRunReview={runMailReview}
+              onRequestSendApproval={requestDraftSendApproval}
+              onSendApproved={sendApprovedDraft}
             />
             <AgentRegistry agents={agents} />
           </>

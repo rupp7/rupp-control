@@ -32,6 +32,13 @@ from .models import (
     LeadResearchTask,
     LearningMemory,
     LocalMarketProfile,
+    MailDraft,
+    MailDraftCreate,
+    MailDraftPatch,
+    MailMessageSummary,
+    MailMessageSummaryCreate,
+    MailProviderStatus,
+    MailWorkflowRun,
     MarketOpportunity,
     Mission,
     MissionCreate,
@@ -76,6 +83,8 @@ from .models import (
     WebsiteAudit,
     WorkflowRun,
     MailDraftTask,
+    AdminTaskCreate,
+    AdminTaskPatch,
 )
 from .utils import now_iso, new_id
 
@@ -485,12 +494,93 @@ class SQLiteStore:
     def list_mail_draft_tasks(self) -> List[MailDraftTask]:
         return [MailDraftTask(**json.loads(row["payload"])) for row in self._list_rows("mail_draft_tasks")]
 
+    def get_mail_provider_status(self) -> MailProviderStatus | None:
+        row = self._get_row("mail_provider_status", "default")
+        return MailProviderStatus(**json.loads(row["payload"])) if row else None
+
+    def save_mail_provider_status(self, status: MailProviderStatus) -> MailProviderStatus:
+        self._insert_payload("mail_provider_status", status.id, status.model_dump(), status.lastCheckedAt, replace=True)
+        return status
+
+    def create_mail_message_summary(self, payload: MailMessageSummaryCreate | dict) -> MailMessageSummary:
+        now = now_iso()
+        data = payload if isinstance(payload, dict) else payload.model_dump()
+        message = MailMessageSummary(**data, id=new_id(), createdAt=now, updatedAt=now)
+        self._insert_payload("mail_message_summaries", message.id, message.model_dump(), message.createdAt, replace=True)
+        return message
+
+    def save_mail_message_summary(self, message: MailMessageSummary) -> MailMessageSummary:
+        self._insert_payload("mail_message_summaries", message.id, message.model_dump(), message.createdAt, replace=True)
+        return message
+
+    def list_mail_message_summaries(self) -> List[MailMessageSummary]:
+        return [MailMessageSummary(**json.loads(row["payload"])) for row in self._list_rows("mail_message_summaries")]
+
+    def get_mail_message_summary(self, message_id: str) -> MailMessageSummary | None:
+        row = self._get_row("mail_message_summaries", message_id)
+        return MailMessageSummary(**json.loads(row["payload"])) if row else None
+
+    def create_mail_draft(self, payload: MailDraftCreate | dict) -> MailDraft:
+        now = now_iso()
+        data = payload if isinstance(payload, dict) else payload.model_dump()
+        draft = MailDraft(**data, id=new_id(), createdAt=now, updatedAt=now)
+        self._insert_payload("mail_drafts", draft.id, draft.model_dump(), draft.createdAt, replace=True)
+        return draft
+
+    def save_mail_draft(self, draft: MailDraft) -> MailDraft:
+        self._insert_payload("mail_drafts", draft.id, draft.model_dump(), draft.createdAt, replace=True)
+        return draft
+
+    def list_mail_drafts(self) -> List[MailDraft]:
+        return [MailDraft(**json.loads(row["payload"])) for row in self._list_rows("mail_drafts")]
+
+    def get_mail_draft(self, draft_id: str) -> MailDraft | None:
+        row = self._get_row("mail_drafts", draft_id)
+        return MailDraft(**json.loads(row["payload"])) if row else None
+
+    def update_mail_draft(self, draft_id: str, patch: MailDraftPatch | dict) -> MailDraft | None:
+        current = self.get_mail_draft(draft_id)
+        if current is None:
+            return None
+        patch_data = patch if isinstance(patch, dict) else patch.model_dump(exclude_none=True)
+        data = current.model_dump()
+        data.update(patch_data)
+        data["updatedAt"] = now_iso()
+        return self.save_mail_draft(MailDraft(**data))
+
+    def save_mail_workflow_run(self, run: MailWorkflowRun) -> MailWorkflowRun:
+        self._insert_payload("mail_workflow_runs", run.id, run.model_dump(), run.createdAt, replace=True)
+        return run
+
+    def list_mail_workflow_runs(self) -> List[MailWorkflowRun]:
+        return [MailWorkflowRun(**json.loads(row["payload"])) for row in self._list_rows("mail_workflow_runs")]
+
     def save_admin_task(self, task: AdminTask) -> AdminTask:
         self._insert_payload("admin_tasks", task.id, task.model_dump(), task.createdAt, replace=True)
         return task
 
+    def create_admin_task(self, payload: AdminTaskCreate | dict) -> AdminTask:
+        now = now_iso()
+        data = payload if isinstance(payload, dict) else payload.model_dump()
+        task = AdminTask(**data, id=new_id(), createdAt=now, updatedAt=now)
+        return self.save_admin_task(task)
+
     def list_admin_tasks(self) -> List[AdminTask]:
         return [AdminTask(**json.loads(row["payload"])) for row in self._list_rows("admin_tasks")]
+
+    def get_admin_task(self, task_id: str) -> AdminTask | None:
+        row = self._get_row("admin_tasks", task_id)
+        return AdminTask(**json.loads(row["payload"])) if row else None
+
+    def update_admin_task(self, task_id: str, patch: AdminTaskPatch | dict) -> AdminTask | None:
+        current = self.get_admin_task(task_id)
+        if current is None:
+            return None
+        patch_data = patch if isinstance(patch, dict) else patch.model_dump(exclude_none=True)
+        data = current.model_dump()
+        data.update(patch_data)
+        data["updatedAt"] = now_iso()
+        return self.save_admin_task(AdminTask(**data))
 
     def save_tool_execution(self, execution: ToolExecutionRecord) -> ToolExecutionRecord:
         self._insert_payload("tool_executions", execution.id, execution.model_dump(), execution.startedAt, replace=True)
@@ -696,6 +786,10 @@ class SQLiteStore:
             autonomousRoutines=self.list_autonomous_routines(),
             openAIProviderSettings=self.get_openai_settings(),
             mailDraftTasks=self.list_mail_draft_tasks(),
+            mailProviderStatus=self.get_mail_provider_status(),
+            mailMessageSummaries=self.list_mail_message_summaries(),
+            mailDrafts=self.list_mail_drafts(),
+            mailWorkflowRuns=self.list_mail_workflow_runs(),
             adminTasks=self.list_admin_tasks(),
             executionSettings=self.get_execution_settings(),
             executionRecommendations=self.list_execution_recommendations(),
@@ -745,7 +839,7 @@ class SQLiteStore:
         orphaned_gates = [
             gate.id for gate in self.list_approval_gates()
             if (
-                gate.missionPlanId != "autonomous-run"
+                gate.missionPlanId not in {"autonomous-run", "mail-admin", "tool-access"}
                 and self.get_mission_plan(gate.missionPlanId) is None
             )
             or (gate.missionStepId and self.get_mission_step(gate.missionStepId) is None)
@@ -875,4 +969,6 @@ class SQLiteStore:
             missing.append("tool_definitions")
         if not self.list_autonomous_routines():
             missing.append("autonomous_routines")
+        if self.get_mail_provider_status() is None:
+            missing.append("mail_provider_status")
         return missing

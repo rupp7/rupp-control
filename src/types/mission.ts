@@ -598,6 +598,96 @@ export interface OpenAIProviderStatus {
   detail: string;
 }
 
+export type MailProviderConnectionStatus = "not_configured" | "configured" | "connected" | "error" | "disabled";
+export type MailImportance = "low" | "medium" | "high" | "unknown";
+export type MailCategory = "work" | "lead" | "support" | "personal" | "finance" | "school" | "spam" | "other" | "unknown";
+export type MailDraftStatus = "local_draft" | "provider_draft_created" | "needs_review" | "approved_to_send" | "sent" | "rejected" | "archived";
+export type AdminTaskCategory = "email" | "follow_up" | "research" | "scheduling" | "document" | "project" | "finance" | "other";
+export type AdminTaskStatus = "todo" | "in_progress" | "waiting_approval" | "completed" | "archived";
+
+export interface MailProviderStatus {
+  id: string;
+  provider: "gmail" | "smtp" | "other";
+  status: MailProviderConnectionStatus;
+  connectedEmail?: string;
+  scopes: string[];
+  lastCheckedAt: string;
+  error?: string;
+  notes: string;
+}
+
+export interface MailMessageSummary {
+  id: string;
+  providerMessageId?: string;
+  threadId?: string;
+  fromName?: string;
+  fromEmail?: string;
+  subject: string;
+  snippet: string;
+  receivedAt?: string;
+  labels: string[];
+  importance: MailImportance;
+  category: MailCategory;
+  actionRequired: boolean;
+  summary: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MailDraft {
+  id: string;
+  providerDraftId?: string;
+  relatedMessageId?: string;
+  purpose: string;
+  to: string;
+  cc?: string;
+  bcc?: string;
+  subject: string;
+  body: string;
+  tone: string;
+  status: MailDraftStatus;
+  approvalRequired: boolean;
+  approvalGateId?: string;
+  createdByAgent: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MailDraftCreate = Omit<MailDraft, "id" | "providerDraftId" | "approvalGateId" | "createdAt" | "updatedAt">;
+
+export interface AdminTask {
+  id: string;
+  title: string;
+  description: string;
+  category: AdminTaskCategory | string;
+  priority: MissionPriority;
+  status: AdminTaskStatus | string;
+  source: string;
+  relatedMailDraftId?: string;
+  relatedMessageId?: string;
+  assignedAgent: string;
+  approvalRequired: boolean;
+  dueAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AdminTaskCreate = Omit<AdminTask, "id" | "createdAt" | "updatedAt">;
+
+export interface MailWorkflowRun {
+  id: string;
+  goal: string;
+  status: "queued" | "running" | "completed" | "failed";
+  provider: "gmail" | "smtp" | "other";
+  messagesReviewed: string[];
+  draftsCreated: string[];
+  tasksCreated: string[];
+  approvalsCreated: string[];
+  summary: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ModelRouteDecision {
   id: string;
   agentName: string;

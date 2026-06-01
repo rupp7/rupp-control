@@ -102,6 +102,21 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
         agents = ["Alfonzo - Boss Agent", "Content Strategy Agent", "Critic / Risk Agent"]
         tools = ["deterministic-local-reasoning", "local-database", "social-media-draft"]
         risk = "medium"
+    elif any(term in text for term in ["email", "inbox", "reply", "follow up", "follow-up", "draft response", "admin task", "scheduling", "message", "outreach draft", "gmail", "client follow-up"]):
+        division = "Mail / Admin"
+        intent = "mail_admin_review"
+        workflow = "Mail/Admin Review"
+        agents = [
+            "Alfonzo - Boss Agent",
+            "Mail Triage Agent",
+            "Inbox Summary Agent",
+            "Admin Task Agent",
+            "Email Draft Agent",
+            "Mail Risk / Compliance Agent",
+        ]
+        tools = ["deterministic-local-reasoning", "local-database", "email-read", "email-draft", "admin-task", "email-send"]
+        risk = "medium"
+        blockers.append("Mail provider is not connected; sample/manual local draft workflow can run, but Gmail is not live.")
     elif any(term in text for term in ["market scan", "news", "rss", "trends", "research"]):
         division = "Market Intelligence"
         intent = "market_scan"
@@ -150,6 +165,8 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
 
 
 def _recommended_actions(classification: CommandClassification, has_plan: bool) -> list[str]:
+    if classification.detectedIntent == "mail_admin_review":
+        return ["Run Mail/Admin Review in sample or manual mode.", "Review local drafts and admin tasks.", "Request send approval only after provider configuration."]
     if classification.detectedIntent == "capability_check":
         return ["Review Tools & Access.", "Check agent capability cards.", "Use fallback_only mode for fast UI validation."]
     if classification.detectedIntent == "approval_review":
@@ -160,6 +177,12 @@ def _recommended_actions(classification: CommandClassification, has_plan: bool) 
 
 
 def _agent_for_tool(tool_id: str, agents: list[str]) -> str:
+    if tool_id == "email-read":
+        return "Mail Triage Agent"
+    if tool_id == "admin-task":
+        return "Admin Task Agent"
+    if tool_id in {"email-draft", "email-send"}:
+        return "Email Draft Agent"
     if tool_id == "rss-news-fetch":
         return "Market Trends Agent"
     if tool_id == "website-homepage-fetch":
@@ -170,6 +193,8 @@ def _agent_for_tool(tool_id: str, agents: list[str]) -> str:
 
 
 def _division_for_tool(tool_id: str, detected_division: str) -> str:
+    if tool_id in {"email-read", "email-draft", "email-send", "admin-task"}:
+        return "Mail / Admin"
     if tool_id == "rss-news-fetch":
         return "Market Intelligence"
     if tool_id in {"website-homepage-fetch", "email-draft"}:
@@ -182,4 +207,8 @@ def _risk_for_tool(tool_id: str, fallback: str) -> str:
         return "low"
     if tool_id == "website-homepage-fetch":
         return "medium"
+    if tool_id in {"email-read", "email-draft", "admin-task"}:
+        return "medium"
+    if tool_id == "email-send":
+        return "critical"
     return fallback

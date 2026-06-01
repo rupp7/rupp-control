@@ -123,8 +123,6 @@
 - Keep email, store publishing, social posting, trades, spending, paid APIs, destructive actions, and external-facing automation blocked or approval-gated.
 
 ## v1.1 - Autonomous Run Mode + Provider Upgrade
-
-- Current milestone.
 - Add global autonomous run state, run cycles, and routine management.
 - Let Alfonzo run safe routines from the Command Center: system health review, tool access review, learning insight review, market trend scan, Florida opportunity scan, pending approval review, and database backup reminder.
 - Keep Codebase Improvement, Email Draft, E-Commerce, and Content routines disabled by default until those divisions are ready.
@@ -134,7 +132,12 @@
 
 ## v1.2 - Mail/Admin Draft Integration
 
+- Current milestone.
 - Add mail draft/admin task workflows. No sending without approval.
+- Add Mail / Admin division, mail triage agents, inbox summaries, local email drafts, admin tasks, and sample/manual review workflow.
+- Add provider-status endpoints for Gmail preparation without storing OAuth secrets in SQLite.
+- Keep Gmail live read/send disabled until OAuth and approval-safe sending are implemented.
+- Add disabled-by-default Mail/Admin Review routine for Run Mode.
 
 ## v1.3 - E-Commerce Division Foundation
 

@@ -95,6 +95,13 @@ AutonomousCycleStatus = Literal["planned", "running", "paused_for_approval", "co
 AutonomousTriggerType = Literal["manual_run", "scheduled", "resumed"]
 AutonomousCadence = Literal["manual", "each_run", "hourly", "daily", "weekly"]
 MailDraftStatus = Literal["draft", "needs_review", "approved_to_send", "sent", "rejected"]
+MailProviderKind = Literal["gmail", "smtp", "other"]
+MailProviderConnectionStatus = Literal["not_configured", "configured", "connected", "error", "disabled"]
+MailImportance = Literal["low", "medium", "high", "unknown"]
+MailCategory = Literal["work", "lead", "support", "personal", "finance", "school", "spam", "other", "unknown"]
+MailDraftStatusV2 = Literal["local_draft", "provider_draft_created", "needs_review", "approved_to_send", "sent", "rejected", "archived"]
+AdminTaskCategory = Literal["email", "follow_up", "research", "scheduling", "document", "project", "finance", "other"]
+AdminTaskStatus = Literal["todo", "in_progress", "waiting_approval", "completed", "archived"]
 
 
 class Agent(BaseModel):
@@ -823,12 +830,153 @@ class AdminTask(BaseModel):
     id: str
     title: str
     description: str
-    category: str
-    status: str = "draft"
+    category: AdminTaskCategory | str = "other"
+    priority: MissionPriority = "medium"
+    status: AdminTaskStatus | str = "todo"
+    source: str = "local"
+    relatedMailDraftId: Optional[str] = None
+    relatedMessageId: Optional[str] = None
     assignedAgent: str
     approvalRequired: bool = True
+    dueAt: Optional[str] = None
     createdAt: str
     updatedAt: str
+
+
+class MailProviderStatus(BaseModel):
+    id: str = "default"
+    provider: MailProviderKind = "gmail"
+    status: MailProviderConnectionStatus = "not_configured"
+    connectedEmail: Optional[str] = None
+    scopes: List[str] = Field(default_factory=list)
+    lastCheckedAt: str
+    error: Optional[str] = None
+    notes: str = "Gmail OAuth is not configured. Local/sample mail workflows remain available."
+
+
+class MailMessageSummary(BaseModel):
+    id: str
+    providerMessageId: Optional[str] = None
+    threadId: Optional[str] = None
+    fromName: Optional[str] = None
+    fromEmail: Optional[str] = None
+    subject: str
+    snippet: str
+    receivedAt: Optional[str] = None
+    labels: List[str] = Field(default_factory=list)
+    importance: MailImportance = "unknown"
+    category: MailCategory = "unknown"
+    actionRequired: bool = False
+    summary: str = ""
+    createdAt: str
+    updatedAt: str
+
+
+class MailMessageSummaryCreate(BaseModel):
+    providerMessageId: Optional[str] = None
+    threadId: Optional[str] = None
+    fromName: Optional[str] = None
+    fromEmail: Optional[str] = None
+    subject: str
+    snippet: str
+    receivedAt: Optional[str] = None
+    labels: List[str] = Field(default_factory=list)
+    importance: MailImportance = "unknown"
+    category: MailCategory = "unknown"
+    actionRequired: bool = False
+    summary: str = ""
+
+
+class MailDraftCreate(BaseModel):
+    relatedMessageId: Optional[str] = None
+    purpose: str = "reply"
+    to: str
+    cc: Optional[str] = None
+    bcc: Optional[str] = None
+    subject: str
+    body: str
+    tone: str = "professional"
+    status: MailDraftStatusV2 = "local_draft"
+    approvalRequired: bool = True
+    createdByAgent: str = "Email Draft Agent"
+
+
+class MailDraft(BaseModel):
+    id: str
+    providerDraftId: Optional[str] = None
+    relatedMessageId: Optional[str] = None
+    purpose: str
+    to: str
+    cc: Optional[str] = None
+    bcc: Optional[str] = None
+    subject: str
+    body: str
+    tone: str = "professional"
+    status: MailDraftStatusV2 = "local_draft"
+    approvalRequired: bool = True
+    approvalGateId: Optional[str] = None
+    createdByAgent: str = "Email Draft Agent"
+    createdAt: str
+    updatedAt: str
+
+
+class MailDraftPatch(BaseModel):
+    to: Optional[str] = None
+    cc: Optional[str] = None
+    bcc: Optional[str] = None
+    subject: Optional[str] = None
+    body: Optional[str] = None
+    tone: Optional[str] = None
+    status: Optional[MailDraftStatusV2] = None
+    approvalGateId: Optional[str] = None
+
+
+class AdminTaskCreate(BaseModel):
+    title: str
+    description: str
+    category: AdminTaskCategory = "other"
+    priority: MissionPriority = "medium"
+    status: AdminTaskStatus = "todo"
+    source: str = "manual"
+    relatedMailDraftId: Optional[str] = None
+    relatedMessageId: Optional[str] = None
+    assignedAgent: str = "Admin Task Agent"
+    approvalRequired: bool = False
+    dueAt: Optional[str] = None
+
+
+class AdminTaskPatch(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    category: Optional[AdminTaskCategory] = None
+    priority: Optional[MissionPriority] = None
+    status: Optional[AdminTaskStatus] = None
+    source: Optional[str] = None
+    relatedMailDraftId: Optional[str] = None
+    relatedMessageId: Optional[str] = None
+    assignedAgent: Optional[str] = None
+    approvalRequired: Optional[bool] = None
+    dueAt: Optional[str] = None
+
+
+class MailWorkflowRun(BaseModel):
+    id: str
+    goal: str
+    status: Literal["queued", "running", "completed", "failed"] = "completed"
+    provider: MailProviderKind = "gmail"
+    messagesReviewed: List[str] = Field(default_factory=list)
+    draftsCreated: List[str] = Field(default_factory=list)
+    tasksCreated: List[str] = Field(default_factory=list)
+    approvalsCreated: List[str] = Field(default_factory=list)
+    summary: str
+    createdAt: str
+    updatedAt: str
+
+
+class MailAdminReviewRequest(BaseModel):
+    goal: str = "Review inbox/admin items and prepare draft-only follow-ups."
+    mode: Literal["sample", "manual", "provider"] = "sample"
+    maxMessages: int = Field(default=5, ge=1, le=25)
 
 
 class ModelRouteRequest(BaseModel):
@@ -969,6 +1117,10 @@ class SystemExportResponse(BaseModel):
     autonomousRoutines: List["AutonomousRoutine"] = Field(default_factory=list)
     openAIProviderSettings: Optional["OpenAIProviderSettings"] = None
     mailDraftTasks: List["MailDraftTask"] = Field(default_factory=list)
+    mailProviderStatus: Optional["MailProviderStatus"] = None
+    mailMessageSummaries: List["MailMessageSummary"] = Field(default_factory=list)
+    mailDrafts: List["MailDraft"] = Field(default_factory=list)
+    mailWorkflowRuns: List["MailWorkflowRun"] = Field(default_factory=list)
     adminTasks: List["AdminTask"] = Field(default_factory=list)
     executionSettings: Optional["ExecutionSettings"] = None
     executionRecommendations: List["ExecutionOptimizationRecommendation"] = Field(default_factory=list)
