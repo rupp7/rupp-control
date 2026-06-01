@@ -20,15 +20,24 @@ def ensure_cost_defaults(store: SQLiteStore) -> None:
     existing = {(item.provider, item.model) for item in store.list_model_pricing_configs()}
     now = now_iso()
     defaults = [
-        ModelPricingConfig(id="openai-gpt-5.1", provider="openai-cloud", model="gpt-5.1", inputPricePerMillionTokens=None, outputPricePerMillionTokens=None, notes="Pricing placeholder. Configure exact current pricing before trusting estimates.", updatedAt=now),
-        ModelPricingConfig(id="openai-gpt-5.1-mini", provider="openai-cloud", model="gpt-5.1-mini", inputPricePerMillionTokens=None, outputPricePerMillionTokens=None, notes="Pricing placeholder. Configure exact current pricing before trusting estimates.", updatedAt=now),
-        ModelPricingConfig(id="openai-gpt-5.1-nano", provider="openai-cloud", model="gpt-5.1-nano", inputPricePerMillionTokens=None, outputPricePerMillionTokens=None, notes="Pricing placeholder. Configure exact current pricing before trusting estimates.", updatedAt=now),
+        ModelPricingConfig(id="openai-gpt-5.1", provider="openai-cloud", model="gpt-5.1", inputPricePerMillionTokens=5.0, outputPricePerMillionTokens=15.0, notes="Local safety estimate for app-level budgeting. Verify exact pricing in OpenAI billing before trusting estimates.", updatedAt=now),
+        ModelPricingConfig(id="openai-gpt-5.1-mini", provider="openai-cloud", model="gpt-5.1-mini", inputPricePerMillionTokens=0.4, outputPricePerMillionTokens=1.6, notes="Local safety estimate for Live Pilot budgeting. Verify exact pricing in OpenAI billing before trusting estimates.", updatedAt=now),
+        ModelPricingConfig(id="openai-gpt-5.1-nano", provider="openai-cloud", model="gpt-5.1-nano", inputPricePerMillionTokens=0.1, outputPricePerMillionTokens=0.4, notes="Local safety estimate for cheapest classification/summarization. Verify exact pricing in OpenAI billing before trusting estimates.", updatedAt=now),
         ModelPricingConfig(id="ollama-local", provider="ollama-local", model="local", inputPricePerMillionTokens=0, outputPricePerMillionTokens=0, notes="Local model execution has no API usage cost, but may use local compute.", updatedAt=now),
         ModelPricingConfig(id="deterministic-local", provider="deterministic-local", model="local-fallback-rules", inputPricePerMillionTokens=0, outputPricePerMillionTokens=0, notes="Deterministic fallback has no API usage cost.", updatedAt=now),
     ]
     for config in defaults:
         if (config.provider, config.model) not in existing:
             store.save_model_pricing_config(config)
+        elif config.provider == "openai-cloud":
+            current = next((item for item in store.list_model_pricing_configs() if item.provider == config.provider and item.model == config.model), None)
+            if current and (current.inputPricePerMillionTokens is None or current.outputPricePerMillionTokens is None):
+                store.save_model_pricing_config(current.model_copy(update={
+                    "inputPricePerMillionTokens": config.inputPricePerMillionTokens,
+                    "outputPricePerMillionTokens": config.outputPricePerMillionTokens,
+                    "notes": config.notes,
+                    "updatedAt": now,
+                }))
 
 
 def ensure_cost_settings(store: SQLiteStore) -> CostGovernanceSettings:

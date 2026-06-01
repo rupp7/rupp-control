@@ -46,12 +46,37 @@ def summarize(payload: Any) -> str:
 
 def main() -> int:
     original_mode = None
+    original_real_data = None
     try:
         status, settings = request("GET", "/execution-settings", timeout=10)
         if status == 200 and isinstance(settings, dict):
             original_mode = settings.get("mode")
             request("PATCH", "/execution-settings", {"mode": "fallback_only"}, timeout=10)
             print(f"Temporarily set execution mode to fallback_only for smoke speed. Original mode: {original_mode}")
+        status, real_data = request("GET", "/real-data-settings", timeout=10)
+        if status == 200 and isinstance(real_data, dict):
+            original_real_data = {
+                "mode": real_data.get("mode"),
+                "allowSampleData": real_data.get("allowSampleData"),
+                "allowPlaceholderLeads": real_data.get("allowPlaceholderLeads"),
+                "allowPlaceholderEcommerceIdeas": real_data.get("allowPlaceholderEcommerceIdeas"),
+                "allowSampleMail": real_data.get("allowSampleMail"),
+                "requireSourceLabels": real_data.get("requireSourceLabels"),
+            }
+            request(
+                "PATCH",
+                "/real-data-settings",
+                {
+                    "mode": "placeholder_allowed",
+                    "allowSampleData": True,
+                    "allowPlaceholderLeads": True,
+                    "allowPlaceholderEcommerceIdeas": True,
+                    "allowSampleMail": True,
+                    "requireSourceLabels": True,
+                },
+                timeout=10,
+            )
+            print(f"Temporarily allowed placeholder/sample data for smoke workflows. Original mode: {original_real_data.get('mode')}")
     except Exception as exc:  # noqa: BLE001 - smoke setup should continue and report endpoint failures.
         print(f"Warning: could not set fallback_only before smoke test: {exc}")
 
@@ -63,10 +88,22 @@ def main() -> int:
         ("Execution status", "GET", "/execution-status", None, 15),
         ("Alfonzo status", "GET", "/alfonzo/status", None, 20),
         ("OpenAI status", "GET", "/providers/openai/status", None, 10),
+        ("OpenAI keychain status", "GET", "/providers/openai/keychain-status", None, 10),
         ("Model roles", "GET", "/model-roles", None, 10),
         ("Cost settings", "GET", "/cost/settings", None, 10),
         ("Cost summary", "GET", "/cost/summary", None, 10),
         ("Real data settings", "GET", "/real-data-settings", None, 10),
+        ("Live Operations status", "GET", "/live-operations/status", None, 15),
+        (
+            "Live Pilot cost preview",
+            "POST",
+            "/live-operations/preview-run-cost",
+            {"selectedRoutines": ["System Health Review"], "mode": "live_pilot"},
+            15,
+        ),
+        ("Source readiness", "GET", "/live-operations/source-readiness", None, 15),
+        ("Approval console", "GET", "/approvals/pending", None, 10),
+        ("Operations activity summary", "GET", "/operations/activity-summary", None, 10),
         ("Tools", "GET", "/tools", None, 10),
         ("Command Center", "POST", "/command-center/submit", {"command": "Check system status."}, 30),
         ("Autonomous run", "POST", "/autonomous/run", {"triggerType": "manual_run"}, 120),
@@ -118,6 +155,13 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001 - report but keep original test result.
             failures += 1
             print(f"[FAIL] Restore execution mode: {exc}")
+    if original_real_data:
+        try:
+            request("PATCH", "/real-data-settings", original_real_data, timeout=10)
+            print(f"Restored real data mode to {original_real_data.get('mode')}.")
+        except Exception as exc:  # noqa: BLE001 - report but keep original test result.
+            failures += 1
+            print(f"[FAIL] Restore real data mode: {exc}")
 
     if failures:
         print(f"Smoke test failed: {failures} check(s) failed.")

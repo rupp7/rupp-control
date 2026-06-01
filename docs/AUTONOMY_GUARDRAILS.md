@@ -183,13 +183,29 @@ Paid/cloud providers remain disabled unless explicitly configured and allowed. N
 
 OpenAI primary execution is allowed only when:
 
-- `OPENAI_API_KEY` is present in the environment.
+- `OPENAI_API_KEY` is present in the environment or a local macOS Keychain OpenAI key is present.
 - The OpenAI provider is enabled in Mission Control.
 - The role-based model mapping selects OpenAI for that task.
 - The current execution mode permits cloud use.
 - App-level cost governance allows the call.
 
 The API key must never be stored in SQLite, localStorage, exports, logs, or source files. Cost governance is mandatory before cloud execution because provider budget alerts are not execution hard stops.
+
+### Live Pilot Cloud Limits
+
+`live_pilot` mode is the default low-cost live operating mode. It allows OpenAI for Alfonzo executive tasks when configured, but it prevents uncontrolled agent loops and broad sub-agent cloud fanout.
+
+Default limits:
+
+- daily app budget: `$1.00`
+- monthly app budget: `$20.00`
+- per-run budget: `$0.05`
+- per-cycle budget: `$0.15`
+- max cloud calls per run: `3`
+- max cloud calls per cycle: `5`
+- cloud sub-agents disabled except explicit allowlist, initially Critic/Risk only
+
+Every OpenAI call must pass cost governance first. If a cloud call is blocked to preserve budget, the system should downgrade to local/Ollama/deterministic execution where safe and record the reason. Fallback remains emergency, offline, and smoke-test continuity, not something to disguise as live model work.
 
 ## Tool Access Rule
 
@@ -252,6 +268,18 @@ Runtime repair work should validate safe paths with `backend/scripts/smoke_test.
 Workflows should prefer real configured sources. Placeholder/sample data is acceptable only when Real Data Mode allows it and records are labeled clearly. In `no_placeholder` mode, placeholder/sample workflows must block with a setup explanation instead of inventing data.
 
 Learning insights should treat real outcomes and user feedback as high-quality evidence. Placeholder/sample data should be low-confidence unless later validated by the user.
+
+## Live Operations Rule
+
+Guided Live and Live Safe modes are monitoring-first modes. They may let Alfonzo run safe planning, summarization, research, drafting, scoring, tool checks, and learning updates, but they do not reduce approval requirements.
+
+In Guided Live or Live Safe mode:
+
+- Alfonzo executive tasks should use OpenAI when configured, enabled, role-mapped, and budget-allowed.
+- If OpenAI is required for Alfonzo and unavailable, the executive run must block with setup steps instead of silently falling back.
+- If emergency fallback is allowed, fallback output must be labeled `deterministic_emergency_fallback`.
+- Email sends, social posts, marketplace publishing, trades, purchases, paid APIs, file deletion, production changes, and external contact still require explicit approval.
+- Approval Console must show the action, agent, division, risk, preview, expected result, and rollback note before the user decides.
 
 ## Feedback and Learning Rule
 

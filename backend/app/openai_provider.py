@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
-import os
 import time
 import urllib.error
 import urllib.request
 
 from .cost_governance import estimate_cost
 from .models import OpenAIProviderSettings, OpenAIProviderSettingsPatch, OpenAIProviderStatus
+from .openai_keychain import get_openai_api_key, keychain_status
 from .storage import SQLiteStore
 from .utils import now_iso
 
@@ -24,7 +24,17 @@ def ensure_openai_settings(store: SQLiteStore) -> OpenAIProviderSettings:
     settings = store.get_openai_settings()
     if settings is not None:
         return settings
-    return store.save_openai_settings(OpenAIProviderSettings(updatedAt=now_iso()))
+    return store.save_openai_settings(
+        OpenAIProviderSettings(
+            enabled=True,
+            allowCloudForAlfonzo=True,
+            allowCloudForCritic=True,
+            defaultModel="gpt-5.1-mini",
+            alfonzoModel="gpt-5.1-mini",
+            criticModel="gpt-5.1-mini",
+            updatedAt=now_iso(),
+        )
+    )
 
 
 def update_openai_settings(store: SQLiteStore, patch: OpenAIProviderSettingsPatch) -> OpenAIProviderSettings:
@@ -33,16 +43,17 @@ def update_openai_settings(store: SQLiteStore, patch: OpenAIProviderSettingsPatc
 
 def openai_status(store: SQLiteStore) -> OpenAIProviderStatus:
     settings = ensure_openai_settings(store)
-    api_key_present = bool(os.environ.get("OPENAI_API_KEY"))
+    key_status = keychain_status()
+    api_key_present = key_status.stored
     if not api_key_present:
         status = "not_configured"
-        detail = "OPENAI_API_KEY is not set. Cloud model calls are disabled."
+        detail = "No OpenAI key is configured. Set OPENAI_API_KEY or store a key in macOS Keychain. Cloud calls are disabled."
     elif not settings.enabled:
         status = "disabled"
-        detail = "OPENAI_API_KEY is present, but the OpenAI provider is disabled in Mission Control."
+        detail = f"OpenAI key source: {key_status.source}. Provider is disabled in Mission Control."
     else:
         status = "enabled"
-        detail = "OpenAI provider is enabled and configured. Use the test endpoint to verify connectivity."
+        detail = f"OpenAI provider is enabled with key source: {key_status.source}. Use the test endpoint to verify connectivity."
     return OpenAIProviderStatus(
         status=status,
         enabled=settings.enabled,
@@ -86,9 +97,9 @@ def test_openai_provider(store: SQLiteStore) -> OpenAIProviderStatus:
 
 
 def generate_openai_response(prompt: str, model: str, system_prompt: str | None = None, timeout_seconds: int = 60, max_output_tokens: int = 700) -> dict:
-    api_key = os.environ.get("OPENAI_API_KEY")
+    api_key = get_openai_api_key()
     if not api_key:
-        raise OpenAIProviderError("OPENAI_API_KEY is not set.", "missing_api_key")
+        raise OpenAIProviderError("No OpenAI key is configured. Set OPENAI_API_KEY or store one in macOS Keychain.", "missing_api_key")
     input_text = prompt if not system_prompt else f"{system_prompt}\n\nUser task:\n{prompt}"
     payload = json.dumps({"model": model, "input": input_text, "max_output_tokens": max_output_tokens}).encode("utf-8")
     request = urllib.request.Request(

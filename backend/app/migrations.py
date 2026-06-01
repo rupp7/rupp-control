@@ -80,6 +80,7 @@ PAYLOAD_TABLES = [
     "cost_decisions",
     "model_pricing_configs",
     "real_data_settings",
+    "live_operations_settings",
 ]
 
 
@@ -133,6 +134,7 @@ def _create_tool_access_tables(connection) -> None:
         "cost_decisions",
         "model_pricing_configs",
         "real_data_settings",
+        "live_operations_settings",
     ]:
         connection.execute(
             f"""
@@ -156,4 +158,5 @@ MIGRATIONS = [
     Migration(version=5, name="create_mail_admin_tables", apply=_create_tool_access_tables),
     Migration(version=6, name="create_ecommerce_tables", apply=_create_tool_access_tables),
     Migration(version=7, name="create_model_cost_real_data_tables", apply=_create_tool_access_tables),
+    Migration(version=8, name="create_live_operations_tables", apply=_create_tool_access_tables),
 ]

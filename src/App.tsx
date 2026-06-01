@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AgentRegistry } from "./components/agents/AgentRegistry";
+import { ApprovalConsole } from "./components/approvals/ApprovalConsole";
 import { ApprovalPanel } from "./components/approvals/ApprovalPanel";
 import { BusinessOpportunitiesPanel } from "./components/business/BusinessOpportunitiesPanel";
 import { AlfonzoCommandCenter } from "./components/command/AlfonzoCommandCenter";
@@ -7,6 +8,7 @@ import { DoctrinePanel } from "./components/doctrine/DoctrinePanel";
 import { ExecutionControlCenter } from "./components/execution/ExecutionControlCenter";
 import { ModelCostControlCenter } from "./components/execution/ModelCostControlCenter";
 import { DashboardGrid } from "./components/layout/DashboardGrid";
+import { LiveOperationsPanel } from "./components/live/LiveOperationsPanel";
 import { TopStatusBar } from "./components/layout/TopStatusBar";
 import { ActivityLog } from "./components/logs/ActivityLog";
 import { MemoryPanel } from "./components/memory/MemoryPanel";
@@ -47,6 +49,14 @@ import {
   fetchCostSettings,
   fetchCostSummary,
   fetchCostUsage,
+  fetchLiveOperationsSettings,
+  fetchLiveOperationsStatus,
+  enableLivePilotOperations,
+  previewLiveRunCost,
+  testAlfonzoLive,
+  fetchOpenAIKeychainStatus,
+  fetchOperationsActivitySummary,
+  fetchSourceReadiness,
   fetchEcommerceFeedback,
   fetchEcommerceIdeas,
   fetchEcommerceNiches,
@@ -107,6 +117,7 @@ import {
   patchModelRoleConfig,
   patchOpenAIProviderSettings,
   patchRealDataSettings,
+  patchLiveOperationsSettings,
   pauseAutonomousRun,
   recalculateAgentPerformance,
   recalculateScoringAdjustments,
@@ -116,6 +127,8 @@ import {
   resumeAutonomousRun,
   resetExecutionSettings,
   resetLocalUsageLedger,
+  enableGuidedLiveOperations,
+  pauseLiveOperations,
   resetBackendLocalData,
   runIntegrityCheck,
   runMailAdminReview,
@@ -141,6 +154,7 @@ import {
   submitCommandCenterCommand,
   submitEcommerceFeedback,
   testOpenAIProvider,
+  storeOpenAIKeychainKey,
   exportSystemData,
 } from "./services/backendClient";
 import type { ServiceHealth } from "./services";
@@ -183,6 +197,11 @@ import type {
   IPRiskReview,
   LearningInsight,
   LearningMemory,
+  LiveOperationsSettings,
+  LiveOperationsSettingsPatch,
+  LiveOperationsStatus,
+  LiveRunCostPreview,
+  LiveAlfonzoTestResult,
   ListingDraft,
   MarketOpportunity,
   AdminTask,
@@ -207,7 +226,9 @@ import type {
   OllamaHealth,
   OllamaModelInfo,
   OpenAIProviderStatus,
+  OpenAIKeychainStatus,
   OpenAIProviderSettingsPatch,
+  OperationsActivitySummary,
   OrchestratorRun,
   PricingAnalysis,
   ProductConcept,
@@ -218,6 +239,7 @@ import type {
   ScoringAdjustment,
   RealDataSettings,
   RealDataSettingsPatch,
+  SourceReadinessItem,
   TrendItem,
   ToolAccessDecision,
   ToolDefinition,
@@ -243,7 +265,7 @@ import { timestamp } from "./utils/time";
 import "./styles/globals.css";
 
 type MissionInput = Omit<Mission, "id" | "createdAt" | "updatedAt" | "status">;
-type AppSection = "command" | "operations" | "divisions" | "tools" | "learning" | "system";
+type AppSection = "command" | "live" | "operations" | "divisions" | "tools" | "learning" | "system";
 
 const terminalStatuses: MissionStatus[] = ["completed", "failed", "rejected"];
 
@@ -335,6 +357,13 @@ function App() {
   const [usageLedger, setUsageLedger] = useState<UsageLedgerEntry[]>([]);
   const [openAIModelConfigs, setOpenAIModelConfigs] = useState<ModelPricingConfig[]>([]);
   const [realDataSettings, setRealDataSettings] = useState<RealDataSettings>();
+  const [liveOperationsSettings, setLiveOperationsSettings] = useState<LiveOperationsSettings>();
+  const [liveOperationsStatus, setLiveOperationsStatus] = useState<LiveOperationsStatus>();
+  const [liveRunCostPreview, setLiveRunCostPreview] = useState<LiveRunCostPreview>();
+  const [alfonzoLiveTestResult, setAlfonzoLiveTestResult] = useState<LiveAlfonzoTestResult>();
+  const [sourceReadiness, setSourceReadiness] = useState<SourceReadinessItem[]>([]);
+  const [operationsActivitySummary, setOperationsActivitySummary] = useState<OperationsActivitySummary>();
+  const [openAIKeychainStatus, setOpenAIKeychainStatus] = useState<OpenAIKeychainStatus>();
   const [autonomousRunState, setAutonomousRunState] = useState<AutonomousRunState>();
   const [autonomousCycles, setAutonomousCycles] = useState<AutonomousRunCycle[]>([]);
   const [autonomousRoutines, setAutonomousRoutines] = useState<AutonomousRoutine[]>([]);
@@ -754,6 +783,11 @@ function App() {
         costSummaryData,
         costUsageData,
         realDataSettingsData,
+        liveSettingsData,
+        liveStatusData,
+        sourceReadinessData,
+        operationsSummaryData,
+        openAIKeychainData,
         autonomousRunStateData,
         autonomousCycleData,
         autonomousRoutineData,
@@ -808,6 +842,11 @@ function App() {
         fetchCostSummary(),
         fetchCostUsage(),
         fetchRealDataSettings(),
+        fetchLiveOperationsSettings(),
+        fetchLiveOperationsStatus(),
+        fetchSourceReadiness(),
+        fetchOperationsActivitySummary(),
+        fetchOpenAIKeychainStatus(),
         fetchAutonomousRunState(),
         fetchAutonomousCycles(),
         fetchAutonomousRoutines(),
@@ -855,6 +894,11 @@ function App() {
       setCostSummary(costSummaryData);
       setUsageLedger(costUsageData);
       setRealDataSettings(realDataSettingsData);
+      setLiveOperationsSettings(liveSettingsData);
+      setLiveOperationsStatus(liveStatusData);
+      setSourceReadiness(sourceReadinessData);
+      setOperationsActivitySummary(operationsSummaryData);
+      setOpenAIKeychainStatus(openAIKeychainData);
       setAutonomousRunState(autonomousRunStateData);
       setAutonomousCycles(autonomousCycleData);
       setAutonomousRoutines(autonomousRoutineData);
@@ -1304,6 +1348,103 @@ function App() {
       setActivityLog((current) => [createLog(`Real Data Mode updated: ${settings.mode.replace(/_/g, " ")}.`, "success"), ...current]);
     } catch {
       setActivityLog((current) => [createLog("Real Data Mode could not be updated.", "warning"), ...current]);
+    }
+  }
+
+  async function updateLiveOperations(patch: LiveOperationsSettingsPatch) {
+    try {
+      const settings = await patchLiveOperationsSettings(patch);
+      setLiveOperationsSettings(settings);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Live Operations updated: ${settings.mode.replace(/_/g, " ")}.`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Live Operations settings could not be updated.", "warning"), ...current]);
+    }
+  }
+
+  async function enableGuidedLive() {
+    try {
+      const status = await enableGuidedLiveOperations();
+      setLiveOperationsStatus(status);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("Guided Live mode enabled. Alfonzo is configured for OpenAI when a key and cost budget are available.", "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Guided Live setup failed. Check backend status and OpenAI configuration.", "warning"), ...current]);
+    }
+  }
+
+  async function enableLivePilot() {
+    try {
+      const status = await enableLivePilotOperations();
+      setLiveOperationsStatus(status);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("Live Pilot enabled. OpenAI is reserved for Alfonzo and capped by low-cost budgets.", "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Live Pilot setup failed. Check backend status and OpenAI configuration.", "warning"), ...current]);
+    }
+  }
+
+  async function previewLowCostLiveRun() {
+    try {
+      const preview = await previewLiveRunCost({
+        selectedRoutines: autonomousRoutines.filter((routine) => routine.enabled).map((routine) => routine.name),
+        mode: "live_pilot",
+      });
+      setLiveRunCostPreview(preview);
+      setActivityLog((current) => [createLog(`Live Pilot cost preview: ${preview.projectedCloudCalls} cloud call(s), ${preview.willRun ? "within limits" : "blocked"}.`, preview.willRun ? "info" : "warning"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Live Pilot cost preview failed because the backend is offline or not ready.", "warning"), ...current]);
+    }
+  }
+
+  async function runLowCostLivePilot() {
+    try {
+      await enableLivePilot();
+      const preview = await previewLiveRunCost({
+        selectedRoutines: autonomousRoutines.filter((routine) => routine.enabled).map((routine) => routine.name),
+        mode: "live_pilot",
+      });
+      setLiveRunCostPreview(preview);
+      if (!preview.willRun) {
+        setActivityLog((current) => [createLog(`Live Pilot run blocked: ${preview.blockers.join(" ") || "cost/setup limits require attention."}`, "warning"), ...current]);
+        return;
+      }
+      await runAutonomousMode();
+    } catch {
+      setActivityLog((current) => [createLog("Low-Cost Live Pilot could not start.", "warning"), ...current]);
+    }
+  }
+
+  async function testAlfonzoLiveCall() {
+    try {
+      const result = await testAlfonzoLive();
+      setAlfonzoLiveTestResult(result);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Alfonzo live test: ${result.message}`, result.status.includes("blocked") ? "warning" : "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Alfonzo live test failed before a provider response was returned.", "warning"), ...current]);
+    }
+  }
+
+  async function pauseLiveMode() {
+    try {
+      const settings = await pauseLiveOperations();
+      setLiveOperationsSettings(settings);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("Live Operations paused.", "warning"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Live Operations could not be paused.", "warning"), ...current]);
+    }
+  }
+
+  async function storeOpenAIKey(apiKey: string) {
+    try {
+      const status = await storeOpenAIKeychainKey(apiKey);
+      setOpenAIKeychainStatus(status);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("OpenAI key stored in macOS Keychain. The key was not stored in SQLite.", "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("OpenAI key could not be stored. Use OPENAI_API_KEY or check macOS Keychain access.", "warning"), ...current]);
     }
   }
 
@@ -1830,6 +1971,7 @@ function App() {
 
   const sectionPurpose: Record<AppSection, string> = {
     command: "Tell Alfonzo what outcome you want. He routes divisions, tools, agents, plans, and approvals.",
+    live: "Move from development mode into live-safe operation: OpenAI setup, real source readiness, approvals, and work logs.",
     operations: "Watch mission plans, steps, approvals, run history, manual missions, and logs.",
     divisions: "Inspect specialized business areas and the workflows each division owns.",
     tools: "See what agents can actually use, what is connected, and what remains blocked.",
@@ -1839,6 +1981,7 @@ function App() {
 
   const sections: { id: AppSection; label: string }[] = [
     { id: "command", label: "Command Center" },
+    { id: "live", label: "Live Ops" },
     { id: "operations", label: "Operations" },
     { id: "divisions", label: "Divisions" },
     { id: "tools", label: "Tools & Access" },
@@ -1893,6 +2036,39 @@ function App() {
             onToggleRoutine={updateAutonomousRoutine}
             onTestOpenAIProvider={testOpenAIProviderConnection}
           />
+        )}
+
+        {activeSection === "live" && (
+          <>
+            <LiveOperationsPanel
+              settings={liveOperationsSettings}
+              status={liveOperationsStatus}
+              costPreview={liveRunCostPreview}
+              alfonzoLiveTestResult={alfonzoLiveTestResult}
+              sourceReadiness={sourceReadiness}
+              activitySummary={operationsActivitySummary}
+              openAIStatus={openAIStatus}
+              keychainStatus={openAIKeychainStatus}
+              alfonzoStatus={alfonzoStatus}
+              costSummary={costSummary}
+              onRefresh={refreshRuntimeLayer}
+              onEnableGuidedLive={enableGuidedLive}
+              onEnableLivePilot={enableLivePilot}
+              onPreviewLiveRunCost={previewLowCostLiveRun}
+              onRunLowCostLivePilot={runLowCostLivePilot}
+              onTestAlfonzoLive={testAlfonzoLiveCall}
+              onPauseLive={pauseLiveMode}
+              onPatchSettings={updateLiveOperations}
+              onStoreOpenAIKey={storeOpenAIKey}
+              onTestOpenAI={testOpenAIProviderConnection}
+            />
+            <ApprovalConsole
+              approvals={approvalGates}
+              onApprove={(gateId) => decideGate(gateId, true)}
+              onReject={(gateId) => decideGate(gateId, false)}
+              onRefresh={refreshRuntimeLayer}
+            />
+          </>
         )}
 
         {activeSection === "operations" && (

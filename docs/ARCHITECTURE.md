@@ -222,6 +222,18 @@ The development smoke test lives at `backend/scripts/smoke_test.py`, with curl e
 
 Learning and scoring should weight user feedback and real outcomes above placeholder/sample data. Records from placeholder workflows must remain visibly labeled as placeholder, sample, manual, imported, or model-generated.
 
+## Live Operations Setup
+
+v1.6 adds a Live Operations layer over the existing Command Center, Runtime, Tool Access, and approval systems.
+
+`LiveOperationsSettings` supports `development`, `guided_live`, `live_safe`, `live_pilot`, and `paused` modes. `live_pilot` is the recommended first real OpenAI mode: Alfonzo can use an efficient OpenAI model for executive work, Critic/Risk can use OpenAI only when useful, and sub-agents stay local/deterministic unless explicitly allowlisted. It caps cloud calls, requires cost preview, compresses prompts, and keeps outputs short.
+
+The Live Operations status endpoint reports whether Alfonzo is actually on `openai_live`, `ollama_local`, `deterministic_emergency_fallback`, or blocked by missing provider, cost governance, or real-data rules. The UI must not quietly treat fallback as normal in guided/live-safe operation.
+
+Live Pilot defaults are intentionally strict: daily budget `$1.00`, monthly budget `$20.00`, per-run budget `$0.05`, per-cycle budget `$0.15`, max 3 cloud calls per run, max 5 cloud calls per cycle, and no broad sub-agent OpenAI fanout. GPU pods are a future optional infrastructure choice after usage patterns justify sustained local/open-source inference.
+
+The Real Source Readiness dashboard reports each division's connected tools, missing tools, real record count, placeholder/sample count, next connector, and approval rules. The Approval Console centralizes approval gates and shows requested action, requesting agent, division, risk, payload preview, expected result, and rollback notes.
+
 ### Feedback and Learning Loop
 
 v0.6 adds a practical feedback loop across the operating system. It is not a vague "AI is learning" claim. The backend stores explicit feedback and turns it into concrete operational records.
@@ -415,7 +427,7 @@ Autonomous run mode is not a scheduler yet. It is a manual Run/Pause/Stop/Resume
 
 ## Provider Upgrade
 
-The OpenAI Cloud Provider is represented as an optional configurable provider. The backend reads `OPENAI_API_KEY` from the environment only; API keys are not stored in SQLite or exported.
+The OpenAI Cloud Provider is represented as an optional configurable provider. The backend reads `OPENAI_API_KEY` from the environment first and can also read a local macOS Keychain key. API keys are not stored in SQLite or exported.
 
 Alfonzo can prefer a higher-capability cloud model for executive planning, complex orchestration, strategic review, and final summaries only when:
 

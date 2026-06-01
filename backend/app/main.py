@@ -41,6 +41,18 @@ from .ecommerce import (
     validate_niche,
 )
 from .local_business_scout import run_local_business_scout
+from .live_operations import (
+    enable_live_pilot,
+    enable_guided_live,
+    ensure_live_operations_settings,
+    live_operations_status,
+    operations_activity_summary,
+    pause_live_operations,
+    preview_run_cost,
+    source_readiness,
+    test_alfonzo_live,
+    update_live_operations_settings,
+)
 from .market_trends import create_missions_from_opportunities, run_market_trends_research
 from .mail_admin import (
     create_admin_task as create_mail_admin_task,
@@ -53,6 +65,7 @@ from .mail_admin import (
 )
 from .mail_provider import get_mail_provider_status, test_mail_provider
 from .ollama_client import OllamaClient, OllamaError
+from .openai_keychain import delete_openai_api_key, keychain_status, store_openai_api_key
 from .openai_provider import openai_status, test_openai_provider, update_openai_settings
 from .model_roles import ensure_model_role_defaults, update_model_role_config
 from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
@@ -138,6 +151,12 @@ from .models import (
     LeadFeedbackCreate,
     LearningInsight,
     ListingDraft,
+    LiveAlfonzoTestResult,
+    LiveOperationsSettings,
+    LiveOperationsSettingsPatch,
+    LiveOperationsStatus,
+    LiveRunCostPreview,
+    LiveRunCostPreviewRequest,
     ModelPricingConfig,
     ModelPricingConfigPatch,
     ModelProvider,
@@ -157,6 +176,9 @@ from .models import (
     OpenAIProviderSettings,
     OpenAIProviderSettingsPatch,
     OpenAIProviderStatus,
+    OpenAIKeychainStatus,
+    OpenAIKeychainStoreRequest,
+    OperationsActivitySummary,
     PricingAnalysis,
     ProductConcept,
     MailAdminReviewRequest,
@@ -187,6 +209,7 @@ from .models import (
     RealDataSettingsPatch,
     UsageLedgerEntry,
     WebsiteAudit,
+    SourceReadinessItem,
     WebsiteAuditCreate,
     TrendItem,
 )
@@ -205,6 +228,7 @@ ensure_autonomous_defaults(store)
 ensure_model_role_defaults(store)
 ensure_cost_defaults(store)
 ensure_real_data_settings(store)
+ensure_live_operations_settings(store)
 get_mail_provider_status(store)
 logger.warning(
     "Mission Control backend database initialized at %s (schema v%s). Warnings: %s",
@@ -342,6 +366,41 @@ def mission_plan(mission_plan_id: str):
 @app.get("/approval-gates", response_model=list[ApprovalGate])
 def approval_gates():
     return store.list_approval_gates()
+
+
+@app.get("/approvals", response_model=list[ApprovalGate])
+def approvals():
+    return store.list_approval_gates()
+
+
+@app.get("/approvals/pending", response_model=list[ApprovalGate])
+def approvals_pending():
+    return [gate for gate in store.list_approval_gates() if gate.status == "pending"]
+
+
+@app.patch("/approvals/{approval_gate_id}", response_model=ApprovalGate)
+def approval_patch(approval_gate_id: str, payload: dict):
+    gate = store.get_approval_gate(approval_gate_id)
+    if gate is None:
+        raise HTTPException(status_code=404, detail="Approval gate not found")
+    allowed = {key: value for key, value in payload.items() if key in {"reason", "requestedAction"}}
+    return store.save_approval_gate(gate.model_copy(update=allowed))
+
+
+@app.post("/approvals/{approval_gate_id}/approve", response_model=ApprovalGate)
+def approval_approve(approval_gate_id: str):
+    try:
+        return decide_approval_gate(store, approval_gate_id, True)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/approvals/{approval_gate_id}/reject", response_model=ApprovalGate)
+def approval_reject(approval_gate_id: str):
+    try:
+        return decide_approval_gate(store, approval_gate_id, False)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
 
 
 @app.post("/approval-gates/{approval_gate_id}/approve", response_model=ApprovalGate)
@@ -535,6 +594,56 @@ def real_data_settings():
 @app.patch("/real-data-settings", response_model=RealDataSettings)
 def patch_real_data_settings(payload: RealDataSettingsPatch):
     return update_real_data_settings(store, payload)
+
+
+@app.get("/live-operations/settings", response_model=LiveOperationsSettings)
+def live_operations_settings():
+    return ensure_live_operations_settings(store)
+
+
+@app.patch("/live-operations/settings", response_model=LiveOperationsSettings)
+def patch_live_operations_settings(payload: LiveOperationsSettingsPatch):
+    return update_live_operations_settings(store, payload)
+
+
+@app.get("/live-operations/status", response_model=LiveOperationsStatus)
+def live_ops_status():
+    return live_operations_status(store)
+
+
+@app.post("/live-operations/enable-guided-live", response_model=LiveOperationsStatus)
+def live_ops_enable_guided_live():
+    return enable_guided_live(store)
+
+
+@app.post("/live-operations/enable-live-pilot", response_model=LiveOperationsStatus)
+def live_ops_enable_live_pilot():
+    return enable_live_pilot(store)
+
+
+@app.post("/live-operations/preview-run-cost", response_model=LiveRunCostPreview)
+def live_ops_preview_run_cost(payload: LiveRunCostPreviewRequest):
+    return preview_run_cost(store, payload)
+
+
+@app.post("/live-operations/test-alfonzo-live", response_model=LiveAlfonzoTestResult)
+def live_ops_test_alfonzo_live():
+    return test_alfonzo_live(store)
+
+
+@app.post("/live-operations/pause", response_model=LiveOperationsSettings)
+def live_ops_pause():
+    return pause_live_operations(store)
+
+
+@app.get("/live-operations/source-readiness", response_model=list[SourceReadinessItem])
+def live_ops_source_readiness():
+    return source_readiness(store)
+
+
+@app.get("/operations/activity-summary", response_model=OperationsActivitySummary)
+def operations_summary():
+    return operations_activity_summary(store)
 
 
 @app.get("/autonomous/run-state", response_model=AutonomousRunState)
@@ -829,6 +938,33 @@ def workflow_ecommerce_opportunity_scan(payload: EcommerceOpportunityScanRequest
 @app.get("/providers/openai/status", response_model=OpenAIProviderStatus)
 def provider_openai_status():
     return openai_status(store)
+
+
+@app.get("/providers/openai/keychain-status", response_model=OpenAIKeychainStatus)
+def provider_openai_keychain_status():
+    return keychain_status()
+
+
+@app.post("/providers/openai/keychain", response_model=OpenAIKeychainStatus)
+def provider_openai_store_key(payload: OpenAIKeychainStoreRequest):
+    try:
+        status = store_openai_api_key(payload.apiKey)
+        refresh_model_provider_statuses(store)
+        return status
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+
+@app.delete("/providers/openai/keychain", response_model=OpenAIKeychainStatus)
+def provider_openai_delete_key():
+    try:
+        status = delete_openai_api_key()
+        refresh_model_provider_statuses(store)
+        return status
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
 
 @app.post("/providers/openai/test", response_model=OpenAIProviderStatus)

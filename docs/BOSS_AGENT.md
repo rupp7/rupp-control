@@ -167,7 +167,26 @@ Execution settings apply immediately where practical:
 
 If OpenAI is configured and explicitly enabled for Alfonzo, executive planning may route there when mode permits cloud. Otherwise Alfonzo should use Ollama/local or deterministic fallback and explain why.
 
+In Live Operations mode, Alfonzo must be even more explicit:
+
+- `openai_live`: OpenAI is configured, enabled, role-mapped, and budget-allowed.
+- `ollama_local`: local model execution is active because cloud is unavailable, blocked, or local mode was chosen.
+- `deterministic_emergency_fallback`: emergency/test/offline continuity only, not normal live operation.
+- `blocked_missing_provider`, `blocked_cost_governance`, or `blocked_real_data_required`: do not pretend the work ran. Explain the missing setup.
+
 In normal configured operation, Alfonzo should prefer real model execution over deterministic fallback for executive planning. Fallback remains available for smoke tests, offline mode, provider failures, budget blocks, and emergency continuity. Alfonzo must explain when fallback was used.
+
+### Live Pilot Behavior
+
+In `live_pilot` mode, Alfonzo should use OpenAI only for compact executive planning, strategic review, and final judgment when the provider is configured and the cost check passes. Alfonzo must keep prompts concise, request structured outputs, avoid sending full logs/database dumps to the model, and avoid broad cloud fanout to sub-agents.
+
+Live Pilot should preserve budget by default:
+
+- Use the efficient Alfonzo model mapping first.
+- Use Critic/Risk on OpenAI only when the request has real risk, approval, legal, finance, publishing, spending, or external-facing implications.
+- Keep research, drafting, Mail/Admin, E-Commerce, and classification on deterministic/local routes unless explicitly enabled.
+- Stop or downgrade when max cloud calls or per-run budget are reached.
+- State estimated cost and fallback/downgrade reasons in summaries.
 
 Alfonzo must respect model roles and cost governance:
 
@@ -178,6 +197,8 @@ Alfonzo must respect model roles and cost governance:
 - If budget blocks a call, recommend a cheaper mode/provider or ask for approval where allowed.
 
 Alfonzo must also respect Real Data Mode. If a result is based on placeholder/sample data, say so. If no-placeholder mode blocks a workflow, explain which real provider/source must be configured next.
+
+Alfonzo must route all risky decisions into the Approval Console. Each approval should state the requested action, requesting agent, division, risk level, whether it is external-facing/paid/destructive, payload preview, expected result, and rollback note.
 
 ## Tool Access Behavior
 

@@ -69,7 +69,18 @@ CostSensitivity = Literal["low", "medium", "high"]
 ModelProviderType = Literal["local", "cloud", "coding_agent", "workflow_engine"]
 ProviderStatus = Literal["connected", "configured", "enabled", "disabled", "disconnected", "not_configured", "unavailable", "error"]
 DivisionStatus = Literal["active", "idle", "needs_setup", "disabled"]
-ExecutionMode = Literal["real_model", "deterministic_fallback", "placeholder", "failed"]
+ExecutionMode = Literal[
+    "real_model",
+    "openai_live",
+    "ollama_local",
+    "deterministic_fallback",
+    "deterministic_emergency_fallback",
+    "placeholder",
+    "failed",
+    "blocked_missing_provider",
+    "blocked_cost_governance",
+    "blocked_real_data_required",
+]
 ExecutionModeSetting = Literal["economy", "balanced", "high_intelligence", "local_only", "fallback_only", "custom"]
 AgentExecutionStatus = Literal["completed", "failed", "timed_out", "fallback_completed"]
 ModelSizeCategory = Literal["tiny", "small", "medium", "large", "unknown"]
@@ -521,6 +532,16 @@ class ApprovalGate(BaseModel):
     approvalType: str
     reason: str
     requestedAction: str
+    requestingAgent: str = "Alfonzo - Boss Agent"
+    division: str = "Command"
+    riskLevel: RiskLevel = "high"
+    externalFacing: bool = True
+    paidAction: bool = False
+    destructive: bool = False
+    summary: str = ""
+    payloadPreview: str = ""
+    expectedResult: str = ""
+    rollbackNote: str = "No action executes until approval. If a future live tool executes, rollback depends on that provider."
     status: ApprovalGateStatus = "pending"
     createdAt: str
     decidedAt: Optional[str] = None
@@ -729,11 +750,11 @@ class ModelRoleConfigPatch(BaseModel):
 class CostGovernanceSettings(BaseModel):
     id: str = "default"
     enabled: bool = True
-    monthlyBudgetUsd: float = 25.0
-    dailyBudgetUsd: float = 3.0
-    perRunBudgetUsd: float = 0.5
-    perCycleBudgetUsd: float = 1.5
-    warnAtPercent: int = Field(default=70, ge=1, le=100)
+    monthlyBudgetUsd: float = 20.0
+    dailyBudgetUsd: float = 1.0
+    perRunBudgetUsd: float = 0.05
+    perCycleBudgetUsd: float = 0.15
+    warnAtPercent: int = Field(default=50, ge=1, le=100)
     pauseAtPercent: int = Field(default=90, ge=1, le=100)
     allowOverrideWithApproval: bool = True
     hardStopWhenExceeded: bool = True
@@ -843,6 +864,138 @@ class RealDataSettingsPatch(BaseModel):
     allowPlaceholderEcommerceIdeas: Optional[bool] = None
     allowSampleMail: Optional[bool] = None
     requireSourceLabels: Optional[bool] = None
+
+
+LiveOperationsMode = Literal["development", "guided_live", "live_safe", "live_pilot", "paused"]
+LiveLogView = Literal["recent_work", "approvals", "agent_activity", "system_health"]
+
+
+class LiveOperationsSettings(BaseModel):
+    id: str = "default"
+    mode: LiveOperationsMode = "live_pilot"
+    requireOpenAIForAlfonzo: bool = False
+    allowEmergencyFallback: bool = True
+    allowPlaceholderData: bool = True
+    requireApprovalForExternalActions: bool = True
+    requireApprovalForPaidActions: bool = True
+    requireApprovalForDestructiveActions: bool = True
+    defaultLogView: LiveLogView = "recent_work"
+    maxCloudCallsPerRun: int = Field(default=3, ge=0, le=100)
+    maxCloudCallsPerCycle: int = Field(default=5, ge=0, le=500)
+    requireCostPreviewBeforeRun: bool = True
+    preferCompactPrompts: bool = True
+    enablePromptCompression: bool = True
+    enableCloudForSubAgents: bool = False
+    cloudSubAgentAllowlist: List[str] = Field(default_factory=lambda: ["Critic / Risk Agent"])
+    updatedAt: str
+
+
+class LiveOperationsSettingsPatch(BaseModel):
+    mode: Optional[LiveOperationsMode] = None
+    requireOpenAIForAlfonzo: Optional[bool] = None
+    allowEmergencyFallback: Optional[bool] = None
+    allowPlaceholderData: Optional[bool] = None
+    requireApprovalForExternalActions: Optional[bool] = None
+    requireApprovalForPaidActions: Optional[bool] = None
+    requireApprovalForDestructiveActions: Optional[bool] = None
+    defaultLogView: Optional[LiveLogView] = None
+    maxCloudCallsPerRun: Optional[int] = Field(default=None, ge=0, le=100)
+    maxCloudCallsPerCycle: Optional[int] = Field(default=None, ge=0, le=500)
+    requireCostPreviewBeforeRun: Optional[bool] = None
+    preferCompactPrompts: Optional[bool] = None
+    enablePromptCompression: Optional[bool] = None
+    enableCloudForSubAgents: Optional[bool] = None
+    cloudSubAgentAllowlist: Optional[List[str]] = None
+
+
+class LiveOperationsStatus(BaseModel):
+    alfonzoLiveStatus: str
+    selectedAlfonzoProvider: str
+    selectedAlfonzoModel: str
+    openaiConfigured: bool
+    openaiEnabled: bool
+    costGovernanceReady: bool
+    budgetRemaining: Optional[float] = None
+    realDataMode: str
+    placeholderAllowed: bool
+    pendingApprovalCount: int
+    connectedToolCount: int
+    blockedToolCount: int
+    readyForLiveSafeRun: bool
+    blockers: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+    recommendedNextActions: List[str] = Field(default_factory=list)
+
+
+class LiveRunCostPreviewRequest(BaseModel):
+    selectedRoutines: List[str] = Field(default_factory=list)
+    command: Optional[str] = None
+    goal: Optional[str] = None
+    mode: Optional[LiveOperationsMode] = None
+
+
+class LiveRunCostPreview(BaseModel):
+    projectedCloudCalls: int
+    projectedLocalFallbackCalls: int
+    estimatedInputTokens: int
+    estimatedOutputTokens: int
+    estimatedCostMinUsd: Optional[float] = None
+    estimatedCostMaxUsd: Optional[float] = None
+    budgetRemainingDaily: Optional[float] = None
+    budgetRemainingMonthly: Optional[float] = None
+    willRun: bool
+    blockers: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+    recommendation: str
+    modelsExpected: List[str] = Field(default_factory=list)
+
+
+class LiveAlfonzoTestResult(BaseModel):
+    status: str
+    message: str
+    execution: Optional[Dict[str, Any]] = None
+    providerStatus: Optional[OpenAIProviderStatus] = None
+    estimatedCostUsd: Optional[float] = None
+    recommendedAction: str
+
+
+class SourceReadinessItem(BaseModel):
+    division: str
+    liveReadinessScore: int = Field(ge=0, le=100)
+    realDataStatus: str
+    connectedTools: List[str] = Field(default_factory=list)
+    missingTools: List[str] = Field(default_factory=list)
+    placeholderAllowed: bool
+    placeholderRecordsCount: int = 0
+    realRecordsCount: int = 0
+    nextConnectorNeeded: str
+    currentBlockers: List[str] = Field(default_factory=list)
+    approvalRules: List[str] = Field(default_factory=list)
+
+
+class OperationsActivitySummary(BaseModel):
+    generatedAt: str
+    completedCycles: int
+    recentAgentExecutions: int
+    recentToolExecutions: int
+    pendingApprovals: int
+    failedExecutions: int
+    estimatedCostToday: float = 0.0
+    placeholderRecords: int = 0
+    realRecords: int = 0
+    highlights: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+
+
+class OpenAIKeychainStatus(BaseModel):
+    supported: bool
+    stored: bool
+    source: Literal["environment", "keychain", "none"]
+    detail: str
+
+
+class OpenAIKeychainStoreRequest(BaseModel):
+    apiKey: str = Field(min_length=20, max_length=4096)
 
 
 class ToolDefinition(BaseModel):

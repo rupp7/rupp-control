@@ -491,17 +491,20 @@ Run Mode troubleshooting:
 
 ## OpenAI Provider
 
-OpenAI cloud support is optional and disabled by default. The backend reads the API key from:
+OpenAI cloud support is optional, but Guided Live mode is designed to make OpenAI the primary Alfonzo provider when the key, settings, role mapping, execution mode, and cost governance all allow it. The backend reads the API key from:
 
 ```bash
 OPENAI_API_KEY
 ```
 
-Do not store the key in SQLite. Do not include it in exports.
+or from macOS Keychain through the local backend keychain endpoints. Do not store the key in SQLite, localStorage, frontend state, docs, logs, or exports.
 
 Provider endpoints:
 
 - `GET /providers/openai/status`
+- `GET /providers/openai/keychain-status`
+- `POST /providers/openai/keychain`
+- `DELETE /providers/openai/keychain`
 - `POST /providers/openai/test`
 - `PATCH /providers/openai/settings`
 - `GET /providers/openai/models-config`
@@ -517,11 +520,11 @@ Provider endpoints:
 - `GET /real-data-settings`
 - `PATCH /real-data-settings`
 
-Cloud routing is allowed only when OpenAI settings are enabled, the environment variable is present, the relevant role is explicitly allowed to use cloud, and execution mode is not `local_only` or `fallback_only`. If cloud is unavailable, the router falls back to Ollama/local or deterministic fallback and records why.
+Cloud routing is allowed only when OpenAI settings are enabled, an environment or Keychain key is present, the relevant role is explicitly allowed to use cloud, and execution mode is not `local_only` or `fallback_only`. If cloud is unavailable, the router falls back to Ollama/local or deterministic emergency fallback and records why.
 
 OpenAI execution strategy:
 
-- API key source: `OPENAI_API_KEY` environment variable only.
+- API key source: `OPENAI_API_KEY` first, then macOS Keychain if present.
 - The key is never stored in SQLite, localStorage, exports, or logs.
 - `fallback_only` forces deterministic local fallback and is intended for smoke tests/offline validation.
 - `local_only` blocks OpenAI even when a key exists.
@@ -533,6 +536,7 @@ Useful checks:
 
 ```bash
 curl http://127.0.0.1:8765/providers/openai/status
+curl http://127.0.0.1:8765/providers/openai/keychain-status
 curl -X POST http://127.0.0.1:8765/providers/openai/test
 curl http://127.0.0.1:8765/model-roles
 curl http://127.0.0.1:8765/cost/summary
@@ -545,6 +549,96 @@ Real Data Mode:
 - Placeholder/sample data may be used only when real sources are not configured and the record is clearly labeled.
 - `no_placeholder` blocks placeholder/sample workflow modes.
 - Learning should treat sample/placeholder output as low-confidence and user-feedback-backed real outcomes as higher quality evidence.
+
+## Live Operations Setup
+
+v1.6 adds the Live Operations Setup layer. It is the bridge from development/fallback operation into monitored live-safe operation.
+
+Endpoints:
+
+- `GET /live-operations/settings`
+- `PATCH /live-operations/settings`
+- `GET /live-operations/status`
+- `POST /live-operations/enable-guided-live`
+- `POST /live-operations/pause`
+- `GET /live-operations/source-readiness`
+- `GET /operations/activity-summary`
+- `GET /approvals`
+- `GET /approvals/pending`
+- `POST /approvals/{approvalGateId}/approve`
+- `POST /approvals/{approvalGateId}/reject`
+
+Guided Live mode:
+
+- Enables OpenAI provider settings for Alfonzo and Critic.
+- Maps Alfonzo and Critic to `gpt-5.1-mini` by default to keep the rate conservative.
+- Keeps Ollama as secondary when available.
+- Keeps deterministic fallback as emergency/offline/test continuity.
+- Applies guarded app-level cost defaults. For low-cost live operation, use Live Pilot: daily budget `$1.00`, per-run budget `$0.05`, monthly budget `$20.00`, warning at 50%, pause/hard stop at 90%.
+- Requires approvals for external-facing, paid, destructive, publishing, sending, trading, or reputation-impacting actions.
+
+The app-level cost governor is not a replacement for OpenAI project-level budget controls. Use both.
+
+## Cost-Optimized OpenAI Live Pilot
+
+v1.6A adds `live_pilot` mode. This is the recommended first real OpenAI mode while the system is pre-revenue.
+
+Live Pilot defaults:
+
+- OpenAI is preferred for Alfonzo executive tasks only when a key is configured and the provider is enabled.
+- Critic/Risk may use OpenAI only when needed and within cloud-call limits.
+- Sub-agents stay deterministic/local by default; no broad cloud fanout.
+- Daily budget: `$1.00`.
+- Monthly budget: `$20.00`.
+- Per-run budget: `$0.05`.
+- Per-cycle budget: `$0.15`.
+- Maximum cloud calls per run: `3`.
+- Maximum cloud calls per cycle: `5`.
+- Cost preview before run is enabled.
+- Compact prompts and short outputs are enabled.
+
+Enable the mode:
+
+```bash
+curl -s -X POST http://127.0.0.1:8765/live-operations/enable-live-pilot
+```
+
+Preview a run before spending:
+
+```bash
+curl -s -X POST http://127.0.0.1:8765/live-operations/preview-run-cost \
+  -H 'Content-Type: application/json' \
+  -d '{"selectedRoutines":["System Health Review"],"mode":"live_pilot"}'
+```
+
+Run one tiny Alfonzo live test:
+
+```bash
+curl -s -X POST http://127.0.0.1:8765/live-operations/test-alfonzo-live
+```
+
+If no `OPENAI_API_KEY` or Keychain key is configured, the test returns a blocked status and does not call OpenAI.
+
+To configure OpenAI with an environment variable:
+
+```bash
+export OPENAI_API_KEY="..."
+PYTHONPATH=/private/tmp/mission-control-backend-deps python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8765
+```
+
+The UI can also store the key in macOS Keychain through the local backend helper. The key must not be stored in SQLite, frontend localStorage, exports, logs, docs, or source files.
+
+The local pricing records are editable safety estimates used for app-level budgeting. Treat OpenAI billing as the source of truth and keep OpenAI project-level budget alerts enabled.
+
+GPU pods are optional later. They can be useful for sustained high-volume local/open-source inference, but they can cost more if idle and require deployment, networking, model serving, and monitoring. Use OpenAI efficiently first, then evaluate a GPU pod only after actual usage shows it would save money or improve reliability.
+
+To store a key in macOS Keychain from the API:
+
+```bash
+curl -X POST http://127.0.0.1:8765/providers/openai/keychain \
+  -H "Content-Type: application/json" \
+  -d '{"apiKey":"sk-..."}'
+```
 
 ## Mail / Admin Draft Integration
 

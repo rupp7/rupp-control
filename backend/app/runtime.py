@@ -214,6 +214,8 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
     role_settings = apply_mode_to_role(settings, role, settings_for_role(settings, role))
     openai_settings = ensure_openai_settings(store)
     openai = openai_status(store)
+    live_settings = store.get_live_operations_settings()
+    live_mode = live_settings.mode if live_settings else "development"
     cloud_task = request.taskType in {
         "mission_planning",
         "strategic_review",
@@ -232,6 +234,17 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
                 "settingInfluence": f"ModelRoleConfig {role_config.roleName} selected {role_config.primaryProvider}/{role_config.primaryModel}.",
             }
         )
+    if live_mode == "live_pilot" and role not in {"alfonzo", "critic"}:
+        allowlisted = live_settings and request.agentName in live_settings.cloudSubAgentAllowlist
+        if not (live_settings and live_settings.enableCloudForSubAgents and allowlisted):
+            role_settings.update(
+                {
+                    "provider": role_config.fallbackProvider if role_config else "deterministic-local",
+                    "model": role_config.fallbackModel if role_config else settings.defaultModel,
+                    "enabled": True,
+                    "settingInfluence": "Live Pilot preserves budget: sub-agent cloud fanout is disabled unless explicitly allowlisted.",
+                }
+            )
     if settings.mode not in {"local_only", "fallback_only"} and openai_settings.enabled:
         if role == "alfonzo" and openai_settings.allowCloudForAlfonzo and cloud_task:
             role_settings.update(
@@ -449,6 +462,28 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
             execution_mode = "deterministic_fallback"
             warning = "Provider unavailable."
             fallback_reason = warning
+
+    if role == "alfonzo" and cloud_task and live_mode in {"guided_live", "live_safe", "live_pilot"}:
+        if live_settings and live_settings.requireOpenAIForAlfonzo and selected_provider != "openai-cloud":
+            selected_provider = "openai-cloud"
+            selected_model = openai_settings.alfonzoModel
+            execution_mode = "blocked_missing_provider"
+            fallback_used = False
+            provider_health = openai.status
+            model_availability = "blocked"
+            reason = "Live Operations requires OpenAI for Alfonzo, but OpenAI is not configured/enabled/allowed. Execution blocked instead of falling back."
+            warning = "OpenAI required for Alfonzo."
+        elif selected_provider == "deterministic-local" and live_settings and live_settings.allowEmergencyFallback:
+            execution_mode = "deterministic_emergency_fallback"
+            warning = warning or "Live Operations used deterministic emergency fallback."
+            fallback_reason = fallback_reason or warning
+
+    if selected_provider == "openai-cloud" and execution_mode == "real_model":
+        execution_mode = "openai_live"
+    elif selected_provider == "ollama-local" and execution_mode == "real_model":
+        execution_mode = "ollama_local"
+    elif selected_provider == "deterministic-local" and execution_mode == "deterministic_fallback" and live_mode in {"guided_live", "live_safe", "live_pilot"}:
+        execution_mode = "deterministic_emergency_fallback"
 
     if selected_provider == "deterministic-local":
         expected_speed = "fast"

@@ -87,11 +87,13 @@ python3 backend/scripts/smoke_test.py
 - Preserve execution-mode honesty. Do not imply a real model ran when the result came from deterministic fallback or placeholder logic.
 - Preserve Alfonzo runtime status consistency. `/alfonzo/status` is the source of truth for current execution mode, selected provider/model, provider health, fallback state/reason, cloud/local allowance, and last execution metadata.
 - `fallback_only` mode must force deterministic fallback everywhere. Treat fallback as test/offline/emergency continuity, not the normal target when a real provider is configured.
-- `local_only` mode must block cloud providers. OpenAI/cloud routing requires explicit settings plus `OPENAI_API_KEY`.
+- `local_only` mode must block cloud providers. OpenAI/cloud routing requires explicit settings plus `OPENAI_API_KEY` or the macOS Keychain OpenAI key.
 - Do not store OpenAI API keys or other secrets in SQLite, localStorage, exports, docs, or source files.
 - Preserve app-level cost governance. OpenAI project budget alerts are not hard stops; Mission Control must check its own cost settings before cloud execution.
+- Preserve Live Pilot behavior. `live_pilot` is the low-cost default for early real operations: Alfonzo may use OpenAI for compact executive tasks, Critic/Risk may use OpenAI only when needed, and high-volume sub-agents must stay deterministic/local unless explicitly allowlisted. Keep the default daily `$1.00`, monthly `$20.00`, per-run `$0.05`, max 3 cloud calls per run, and max 5 cloud calls per cycle unless the user asks to change them.
 - Preserve ModelRoleConfig routing. Do not hardcode one model everywhere.
 - Preserve Real Data Mode and source labels. Do not silently convert sample/placeholder data into real evidence.
+- Preserve Live Operations Setup and Approval Console behavior. Guided Live should make OpenAI primary for Alfonzo only when configured, enabled, role-mapped, and budget-allowed; dangerous actions still require approval.
 - Preserve SQLite-backed backend persistence. Do not replace durable storage with in-memory state for persisted backend records.
 - Backend endpoints must preserve guardrails: no sends, trades, publishing, purchases, or paid API calls without explicit approval.
 - Market trend and local business research must remain research-only and draft-only. Public RSS reads are acceptable with conservative timeouts; aggressive scraping is not.
@@ -304,7 +306,7 @@ v1.1 adds a manual autonomous operating loop. Preserve these records and endpoin
 
 Pressing Run must execute only safe routines by default. System health, tool review, learning review, market trend scans, Florida opportunity scans, pending approval review, and backup reminders may run. Codebase improvement, email/admin, e-commerce, and content routines remain disabled or approval-gated until their divisions are ready.
 
-OpenAI provider support must use `OPENAI_API_KEY` from the environment. Never store API keys, tokens, or mailbox credentials in SQLite, exports, docs, or frontend state. Do not make cloud calls unless the provider is explicitly enabled and allowed by settings. If cloud is unavailable, route Alfonzo to Ollama or deterministic fallback and show the reason.
+OpenAI provider support must use `OPENAI_API_KEY` from the environment or macOS Keychain through the local backend helper. Never store API keys, tokens, or mailbox credentials in SQLite, exports, docs, localStorage, or frontend state. Do not make cloud calls unless the provider is explicitly enabled and allowed by settings. If cloud is unavailable, route Alfonzo to Ollama or deterministic emergency fallback and show the reason.
 
 Codebase improvement is suggestion-only in v1.1. Do not let Alfonzo modify files, run Codex, delete files, commit, or push automatically. Those actions require explicit user approval.
 

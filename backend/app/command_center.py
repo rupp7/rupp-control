@@ -71,7 +71,14 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
     risk = "low"
     blockers: list[str] = []
 
-    if any(term in text for term in ["what model", "which model", "using", "cost", "budget", "spend", "real data", "placeholder", "sample data"]):
+    if any(term in text for term in ["live ops", "live operations", "setup openai", "enable openai", "approval console", "source readiness"]):
+        division = "Command"
+        intent = "live_operations_setup"
+        workflow = "Live Operations Setup"
+        agents = ["Alfonzo - Boss Agent", "Critic / Risk Agent"]
+        tools = ["openai-cloud", "cost-governance", "approval-console", "real-source-readiness"]
+        risk = "low"
+    elif any(term in text for term in ["what model", "which model", "using", "cost", "budget", "spend", "real data", "placeholder", "sample data"]):
         division = "Command"
         intent = "runtime_cost_data_status"
         workflow = "Model, cost, and data mode review"
@@ -197,6 +204,8 @@ def _recommended_actions(classification: CommandClassification, has_plan: bool) 
         return ["Open Operations approval gates.", "Approve only specific actions with clear targets.", "Reject vague or external-facing requests."]
     if classification.detectedIntent == "runtime_cost_data_status":
         return ["Open Model & Cost Control.", "Confirm OpenAI key/provider state and app-level budgets.", "Check Real Data Mode before running placeholder-heavy workflows."]
+    if classification.detectedIntent == "live_operations_setup":
+        return ["Open Live Ops.", "Store or export an OpenAI key, enable Guided Live, then test OpenAI.", "Review source readiness and approvals before running live-safe operations."]
     if has_plan:
         return ["Run Safe Steps.", "Review generated outputs.", "Approve only external actions after evidence review."]
     return [classification.nextAction, "Check Tools & Access for missing configuration.", "Keep external actions blocked until explicit approval."]

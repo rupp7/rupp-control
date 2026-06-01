@@ -5,7 +5,7 @@ import threading
 import time
 
 from .cost_governance import CostCheckRequest, check_cost, record_usage
-from .models import AgentExecutionRequest, AgentExecutionResult, ModelRouteRequest
+from .models import AgentExecutionRequest, AgentExecutionResult, CostDecision, ModelRouteRequest
 from .execution_intelligence import ensure_execution_settings
 from .ollama_client import DEFAULT_GENERATION_TIMEOUT_SECONDS, OllamaClient, OllamaError
 from .openai_provider import OpenAIProviderError, generate_openai_response
@@ -42,9 +42,42 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
     }
     input_preview = _preview(prompt, 360)
 
+    if route.executionMode in {"blocked_missing_provider", "blocked_cost_governance", "blocked_real_data_required"}:
+        return _save_failed_result(
+            store,
+            payload,
+            started_at,
+            started_clock,
+            input_payload,
+            input_preview,
+            route,
+            route.warning or route.reason,
+            "failed",
+            timeout_seconds,
+        )
+
     if route.selectedProvider in {"ollama-local", "openai-cloud"}:
         cost_decision = None
         if route.selectedProvider == "openai-cloud":
+            live_gate = _live_pilot_cloud_gate(store, payload, route.selectedModel)
+            if live_gate is not None:
+                return _save_fallback_result(
+                    store,
+                    payload,
+                    started_at,
+                    started_clock,
+                    input_payload,
+                    input_preview,
+                    f"{route.reason} {live_gate.reason}",
+                    live_gate.reason,
+                    "live_pilot_cloud_budget",
+                    route.settingInfluence,
+                    timeout_seconds,
+                    settings.maxOutputCharacters,
+                    route.modelRole,
+                    live_gate.decision,
+                    live_gate.estimatedCostUsd,
+                )
             cost_decision = check_cost(
                 store,
                 CostCheckRequest(
@@ -53,7 +86,7 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                     agentName=payload.agentName,
                     taskType=payload.taskType,
                     inputCharacters=len(prompt),
-                    outputCharacters=settings.maxOutputCharacters,
+                    outputCharacters=_openai_output_budget(settings.maxOutputCharacters, store),
                 ),
             )
             if cost_decision.decision in {"blocked_budget_exceeded", "approval_required"}:
@@ -105,14 +138,17 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                 text = _truncate(response.output, settings.maxOutputCharacters)
                 selected_model = response.model
             else:
+                prompt = _compact_prompt(prompt, payload, store)
+                input_payload["prompt"] = prompt
+                input_preview = _preview(prompt, 360)
                 response_data = generate_openai_response(
                     prompt=prompt,
                     model=route.selectedModel,
                     system_prompt=_system_prompt(payload.agentName, payload.taskType),
                     timeout_seconds=timeout_seconds,
-                    max_output_tokens=max(32, int(settings.maxOutputCharacters / 4)),
+                    max_output_tokens=max(32, int(_openai_output_budget(settings.maxOutputCharacters, store) / 4)),
                 )
-                text = _truncate(response_data["output"], settings.maxOutputCharacters)
+                text = _truncate(response_data["output"], _openai_output_budget(settings.maxOutputCharacters, store))
                 selected_model = response_data["model"]
             completed_at = now_iso()
             duration_ms = int((time.perf_counter() - started_clock) * 1000)
@@ -129,6 +165,7 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                 status="completed",
                 mission_plan_id=payload.missionPlanId,
                 mission_step_id=payload.missionStepId,
+                run_cycle_id=str(payload.context.get("runCycleId")) if payload.context.get("runCycleId") else None,
             )
             result = AgentExecutionResult(
                 id=new_id(),
@@ -137,9 +174,9 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                 taskType=payload.taskType,
                 input=input_payload,
                 inputPreview=input_preview,
-                output=_output_payload(text, payload.context, "real_model"),
+                output=_output_payload(text, payload.context, route.executionMode),
                 outputPreview=_preview(text, 360),
-                executionMode="real_model",
+                executionMode=route.executionMode,
                 selectedProvider=route.selectedProvider,
                 selectedModel=selected_model,
                 fallbackUsed=route.fallbackUsed,
@@ -207,9 +244,9 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
             taskType=payload.taskType,
             input=input_payload,
             inputPreview=input_preview,
-            output=_output_payload(text, payload.context, "deterministic_fallback"),
+            output=_output_payload(text, payload.context, route.executionMode),
             outputPreview=_preview(text, 360),
-            executionMode="deterministic_fallback",
+            executionMode=route.executionMode,
             selectedProvider="deterministic-local",
             selectedModel=route.selectedModel,
             fallbackUsed=True,
@@ -284,6 +321,8 @@ def _save_fallback_result(
     text = _truncate(_deterministic_output(payload.agentName, payload.taskType, str(input_payload.get("prompt", "")), payload.context), max_output_characters)
     completed_at = now_iso()
     duration_ms = int((time.perf_counter() - started_clock) * 1000)
+    live_settings = store.get_live_operations_settings()
+    execution_mode = "deterministic_emergency_fallback" if live_settings and live_settings.mode in {"guided_live", "live_safe", "live_pilot"} else "deterministic_fallback"
     result = AgentExecutionResult(
         id=new_id(),
         agentName=payload.agentName,
@@ -291,9 +330,9 @@ def _save_fallback_result(
         taskType=payload.taskType,
         input=input_payload,
         inputPreview=input_preview,
-        output=_output_payload(text, payload.context, "deterministic_fallback"),
+        output=_output_payload(text, payload.context, execution_mode),
         outputPreview=_preview(text, 360),
-        executionMode="deterministic_fallback",
+        executionMode=execution_mode,
         selectedProvider="deterministic-local",
         selectedModel="local-fallback-rules",
         fallbackUsed=True,
@@ -382,6 +421,93 @@ def _truncate(text: str, max_characters: int) -> str:
     if len(text) <= max_characters:
         return text
     return text[: max_characters - 32] + "\n[truncated by execution settings]"
+
+
+def _live_pilot_cloud_gate(store: SQLiteStore, payload: AgentExecutionRequest, model: str) -> CostDecision | None:
+    live_settings = store.get_live_operations_settings()
+    if live_settings is None or live_settings.mode != "live_pilot":
+        return None
+    is_alfonzo = "alfonzo" in payload.agentName.lower() or "boss agent" in payload.agentName.lower()
+    is_allowlisted = payload.agentName in live_settings.cloudSubAgentAllowlist
+    if not is_alfonzo and not (live_settings.enableCloudForSubAgents and is_allowlisted):
+        return _save_live_pilot_cost_decision(
+            store,
+            payload,
+            model,
+            "approval_required",
+            "Live Pilot blocked sub-agent OpenAI fanout to preserve budget; deterministic/local execution was used.",
+            None,
+        )
+    usage = [entry for entry in store.list_usage_ledger() if entry.provider == "openai-cloud"]
+    run_entries = [entry for entry in usage if payload.missionPlanId and entry.missionPlanId == payload.missionPlanId]
+    cycle_id = str(payload.context.get("runCycleId", "")) if payload.context else ""
+    cycle_entries = [entry for entry in usage if cycle_id and entry.runCycleId == cycle_id]
+    if payload.missionPlanId and len(run_entries) >= live_settings.maxCloudCallsPerRun:
+        return _save_live_pilot_cost_decision(
+            store,
+            payload,
+            model,
+            "blocked_budget_exceeded",
+            f"Live Pilot maxCloudCallsPerRun={live_settings.maxCloudCallsPerRun} reached; cloud call blocked.",
+            None,
+        )
+    if cycle_id and len(cycle_entries) >= live_settings.maxCloudCallsPerCycle:
+        return _save_live_pilot_cost_decision(
+            store,
+            payload,
+            model,
+            "blocked_budget_exceeded",
+            f"Live Pilot maxCloudCallsPerCycle={live_settings.maxCloudCallsPerCycle} reached; cloud call blocked.",
+            None,
+        )
+    return None
+
+
+def _save_live_pilot_cost_decision(
+    store: SQLiteStore,
+    payload: AgentExecutionRequest,
+    model: str,
+    decision: str,
+    reason: str,
+    estimated_cost: float | None,
+) -> CostDecision:
+    return store.save_cost_decision(
+        CostDecision(
+            id=new_id(),
+            requestedProvider="openai-cloud",
+            requestedModel=model,
+            agentName=payload.agentName,
+            taskType=payload.taskType,
+            estimatedCostUsd=estimated_cost,
+            budgetRemainingDaily=None,
+            budgetRemainingMonthly=None,
+            decision=decision,
+            reason=reason,
+            createdAt=now_iso(),
+        )
+    )
+
+
+def _compact_prompt(prompt: str, payload: AgentExecutionRequest, store: SQLiteStore) -> str:
+    live_settings = store.get_live_operations_settings()
+    if live_settings is None or not live_settings.enablePromptCompression:
+        return prompt
+    if live_settings.mode != "live_pilot" and not live_settings.preferCompactPrompts:
+        return prompt
+    max_chars = 1800 if live_settings.mode == "live_pilot" else 3000
+    compact = _truncate(prompt.strip(), max_chars)
+    return (
+        "Return concise structured output. Do not include long explanations. "
+        f"Agent={payload.agentName}; task={payload.taskType}; risk={payload.riskLevel}.\n"
+        f"{compact}"
+    )
+
+
+def _openai_output_budget(default_max: int, store: SQLiteStore) -> int:
+    live_settings = store.get_live_operations_settings()
+    if live_settings and live_settings.mode == "live_pilot":
+        return min(default_max, 900)
+    return default_max
 
 
 def _preview(text: str, max_characters: int) -> str:

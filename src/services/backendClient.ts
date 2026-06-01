@@ -30,6 +30,12 @@ import type {
   LearningInsight,
   LeadFeedback,
   LeadFeedbackType,
+  LiveOperationsSettings,
+  LiveOperationsSettingsPatch,
+  LiveOperationsStatus,
+  LiveRunCostPreview,
+  LiveRunCostPreviewRequest,
+  LiveAlfonzoTestResult,
   LocalMarketProfile,
   MarketOpportunity,
   AdminTask,
@@ -65,6 +71,8 @@ import type {
   OpenAIProviderSettings,
   OpenAIProviderSettingsPatch,
   OpenAIProviderStatus,
+  OpenAIKeychainStatus,
+  OperationsActivitySummary,
   RouteFeedback,
   RouteFeedbackRating,
   ScoringAdjustment,
@@ -75,6 +83,7 @@ import type {
   ToolPermission,
   RealDataSettings,
   RealDataSettingsPatch,
+  SourceReadinessItem,
   TrendItem,
   UsageLedgerEntry,
   IntegrityCheckResponse,
@@ -365,6 +374,24 @@ export async function fetchOllamaModels(): Promise<OllamaModelInfo[]> {
 
 export async function fetchOpenAIProviderStatus(): Promise<OpenAIProviderStatus> {
   return request<OpenAIProviderStatus>("/providers/openai/status");
+}
+
+export async function fetchOpenAIKeychainStatus(): Promise<OpenAIKeychainStatus> {
+  return request<OpenAIKeychainStatus>("/providers/openai/keychain-status");
+}
+
+export async function storeOpenAIKeychainKey(apiKey: string): Promise<OpenAIKeychainStatus> {
+  return request<OpenAIKeychainStatus>("/providers/openai/keychain", {
+    method: "POST",
+    body: JSON.stringify({ apiKey }),
+  });
+}
+
+export async function deleteOpenAIKeychainKey(): Promise<OpenAIKeychainStatus> {
+  return request<OpenAIKeychainStatus>("/providers/openai/keychain", {
+    method: "DELETE",
+    body: JSON.stringify({}),
+  });
 }
 
 export async function fetchMailProviderStatus(): Promise<MailProviderStatus> {
@@ -859,4 +886,52 @@ export async function fetchRealDataSettings(): Promise<RealDataSettings> {
 
 export async function patchRealDataSettings(patch: RealDataSettingsPatch): Promise<RealDataSettings> {
   return request<RealDataSettings>("/real-data-settings", { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export async function fetchLiveOperationsSettings(): Promise<LiveOperationsSettings> {
+  return request<LiveOperationsSettings>("/live-operations/settings");
+}
+
+export async function patchLiveOperationsSettings(patch: LiveOperationsSettingsPatch): Promise<LiveOperationsSettings> {
+  return request<LiveOperationsSettings>("/live-operations/settings", { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export async function fetchLiveOperationsStatus(): Promise<LiveOperationsStatus> {
+  return request<LiveOperationsStatus>("/live-operations/status");
+}
+
+export async function enableGuidedLiveOperations(): Promise<LiveOperationsStatus> {
+  return request<LiveOperationsStatus>("/live-operations/enable-guided-live", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function enableLivePilotOperations(): Promise<LiveOperationsStatus> {
+  return request<LiveOperationsStatus>("/live-operations/enable-live-pilot", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function previewLiveRunCost(input: LiveRunCostPreviewRequest): Promise<LiveRunCostPreview> {
+  return request<LiveRunCostPreview>("/live-operations/preview-run-cost", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function testAlfonzoLive(): Promise<LiveAlfonzoTestResult> {
+  return request<LiveAlfonzoTestResult>("/live-operations/test-alfonzo-live", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function pauseLiveOperations(): Promise<LiveOperationsSettings> {
+  return request<LiveOperationsSettings>("/live-operations/pause", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function fetchSourceReadiness(): Promise<SourceReadinessItem[]> {
+  return request<SourceReadinessItem[]>("/live-operations/source-readiness");
+}
+
+export async function fetchOperationsActivitySummary(): Promise<OperationsActivitySummary> {
+  return request<OperationsActivitySummary>("/operations/activity-summary");
+}
+
+export async function fetchApprovals(): Promise<ApprovalGate[]> {
+  return request<ApprovalGate[]>("/approvals");
+}
+
+export async function fetchPendingApprovals(): Promise<ApprovalGate[]> {
+  return request<ApprovalGate[]>("/approvals/pending");
 }

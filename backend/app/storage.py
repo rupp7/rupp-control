@@ -72,6 +72,8 @@ from .models import (
     IntegrityCheckResponse,
     IPRiskReview,
     ListingDraft,
+    LiveOperationsSettings,
+    LiveOperationsSettingsPatch,
     OutreachDraft,
     OrchestratorRun,
     PricingAnalysis,
@@ -561,6 +563,22 @@ class SQLiteStore:
         data.update({key: value for key, value in patch.model_dump(exclude_unset=True).items() if value is not None})
         data["updatedAt"] = now_iso()
         return self.save_real_data_settings(RealDataSettings(**data))
+
+    def get_live_operations_settings(self) -> LiveOperationsSettings | None:
+        row = self._get_row("live_operations_settings", "default")
+        return LiveOperationsSettings(**json.loads(row["payload"])) if row else None
+
+    def save_live_operations_settings(self, settings: LiveOperationsSettings) -> LiveOperationsSettings:
+        self._insert_payload("live_operations_settings", settings.id, settings.model_dump(), settings.updatedAt, replace=True)
+        return settings
+
+    def update_live_operations_settings(self, patch: LiveOperationsSettingsPatch | dict) -> LiveOperationsSettings:
+        current = self.get_live_operations_settings() or LiveOperationsSettings(updatedAt=now_iso())
+        patch_data = patch if isinstance(patch, dict) else patch.model_dump(exclude_unset=True)
+        data = current.model_dump()
+        data.update({key: value for key, value in patch_data.items() if value is not None})
+        data["updatedAt"] = now_iso()
+        return self.save_live_operations_settings(LiveOperationsSettings(**data))
 
     def get_autonomous_run_state(self) -> AutonomousRunState | None:
         row = self._get_row("autonomous_run_state", "default")

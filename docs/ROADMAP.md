@@ -157,7 +157,7 @@
 
 ## v1.5 - OpenAI Primary Execution + Cost Governance + Real Data Mode
 
-- Current milestone.
+- Completed.
 - Make OpenAI the primary provider for Alfonzo executive planning and high-value reasoning when `OPENAI_API_KEY` exists, the provider is enabled, role config permits it, and cost governance allows it.
 - Keep Ollama/local secondary routes and deterministic fallback for offline, smoke-test, provider failure, and emergency continuity.
 - Add role-based model mapping for Alfonzo, Critic/Risk, research, drafting, summarization, classification, E-Commerce ideation, mail drafting, code review planning, and fallback.
@@ -165,27 +165,49 @@
 - Add Real Data Mode so placeholder/sample workflows are labeled and can be restricted or blocked.
 - Add Model & Cost Control UI under Tools & Access.
 
-## v1.6 - Real Gmail OAuth + Draft/Read Integration
+## v1.6 - Live Operations Setup: OpenAI Activation + Real Source Readiness + Approval Console
+
+- Completed.
+- Add Live Operations mode with `development`, `guided_live`, `live_safe`, and `paused` states.
+- Add OpenAI Activation Wizard so Alfonzo can be moved from local/fallback mode to OpenAI-backed guided live operation.
+- Add optional macOS Keychain storage for the OpenAI key. API keys must not be stored in SQLite or shown back to the frontend.
+- Add Real Source Readiness dashboard for Local Business, Mail/Admin, E-Commerce, Content Creation, Builder/Coding, and Market Intelligence.
+- Add centralized Approval Console for pending and historical approval gates.
+- Add logs-first activity summary so the user can monitor completed agent work, cost, warnings, placeholder use, and approvals.
+- Keep email sending, store publishing, social posting, trades, purchases, paid APIs, and destructive actions blocked or approval-gated.
+
+## v1.6A - Cost-Optimized OpenAI Live Pilot
+
+- Current milestone.
+- Add `live_pilot` mode so Alfonzo can use OpenAI for executive tasks while sub-agents stay deterministic/local unless explicitly allowlisted.
+- Default low-cost budgets: daily `$1.00`, monthly `$20.00`, per-run `$0.05`, per-cycle `$0.15`, warning at 50%, hard stop at 90%.
+- Cap cloud calls at 3 per run and 5 per cycle.
+- Add cost preview before Run and a one-call Alfonzo live test endpoint.
+- Compress OpenAI prompts, cap output, and prefer structured concise responses.
+- Keep fallback for emergency/offline/smoke tests, not as the normal path when OpenAI is configured.
+- Document GPU pods as optional later after real usage patterns justify sustained local/open-source inference capacity.
+
+## v1.7 - Real Gmail OAuth + Draft/Read Integration
 
 - Add safe Gmail OAuth, inbox read, and provider draft support. Sending remains approval-gated.
 
-## v1.7 - Scheduler / Recurring Autonomous Operations
+## v1.8 - Scheduler / Recurring Autonomous Operations
 
 - Add recurring autonomous scans and review queues.
 
-## v1.8 - Codex Builder Agent Integration
+## v1.9 - Codex Builder Agent Integration
 
 - Add supervised Codex Builder Agent integration with reviewable diffs and approval before file changes.
 
-## v1.9 - E-Commerce Real Draft Integrations
+## v2.0 - E-Commerce Real Draft Integrations
 
 - Add sandbox/draft-only Etsy, Shopify, and Printify provider readiness where safe.
 
-## v2.0 - Content Creation Division
+## v2.1 - Content Creation Division
 
 - Add content strategy, draft workflows, repurposing, and publishing approval gates.
 
-## v2.1 - Agent Hubs / Gamified UI
+## v2.2 - Agent Hubs / Gamified UI
 
 - Add individual agent hubs, progression, agent unlock/progression, and command center state.
 

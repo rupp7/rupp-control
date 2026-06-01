@@ -30,7 +30,17 @@ export type MissionCategory =
   | "other";
 
 export type RiskLevel = "low" | "medium" | "high" | "critical";
-export type ExecutionMode = "real_model" | "deterministic_fallback" | "placeholder" | "failed";
+export type ExecutionMode =
+  | "real_model"
+  | "openai_live"
+  | "ollama_local"
+  | "deterministic_fallback"
+  | "deterministic_emergency_fallback"
+  | "placeholder"
+  | "failed"
+  | "blocked_missing_provider"
+  | "blocked_cost_governance"
+  | "blocked_real_data_required";
 export type ExecutionModeSetting = "economy" | "balanced" | "high_intelligence" | "local_only" | "fallback_only" | "custom";
 
 export interface Agent {
@@ -372,6 +382,16 @@ export interface ApprovalGate {
   approvalType: string;
   reason: string;
   requestedAction: string;
+  requestingAgent?: string;
+  division?: string;
+  riskLevel?: RiskLevel;
+  externalFacing?: boolean;
+  paidAction?: boolean;
+  destructive?: boolean;
+  summary?: string;
+  payloadPreview?: string;
+  expectedResult?: string;
+  rollbackNote?: string;
   status: ApprovalGateStatus;
   createdAt: string;
   decidedAt?: string;
@@ -1143,6 +1163,114 @@ export interface RealDataSettings {
 }
 
 export type RealDataSettingsPatch = Partial<Omit<RealDataSettings, "id" | "updatedAt">>;
+
+export interface LiveOperationsSettings {
+  id: string;
+  mode: "development" | "guided_live" | "live_safe" | "live_pilot" | "paused";
+  requireOpenAIForAlfonzo: boolean;
+  allowEmergencyFallback: boolean;
+  allowPlaceholderData: boolean;
+  requireApprovalForExternalActions: boolean;
+  requireApprovalForPaidActions: boolean;
+  requireApprovalForDestructiveActions: boolean;
+  defaultLogView: "recent_work" | "approvals" | "agent_activity" | "system_health";
+  maxCloudCallsPerRun: number;
+  maxCloudCallsPerCycle: number;
+  requireCostPreviewBeforeRun: boolean;
+  preferCompactPrompts: boolean;
+  enablePromptCompression: boolean;
+  enableCloudForSubAgents: boolean;
+  cloudSubAgentAllowlist: string[];
+  updatedAt: string;
+}
+
+export type LiveOperationsSettingsPatch = Partial<Omit<LiveOperationsSettings, "id" | "updatedAt">>;
+
+export interface LiveRunCostPreviewRequest {
+  selectedRoutines?: string[];
+  command?: string;
+  goal?: string;
+  mode?: LiveOperationsSettings["mode"];
+}
+
+export interface LiveRunCostPreview {
+  projectedCloudCalls: number;
+  projectedLocalFallbackCalls: number;
+  estimatedInputTokens: number;
+  estimatedOutputTokens: number;
+  estimatedCostMinUsd?: number;
+  estimatedCostMaxUsd?: number;
+  budgetRemainingDaily?: number;
+  budgetRemainingMonthly?: number;
+  willRun: boolean;
+  blockers: string[];
+  warnings: string[];
+  recommendation: string;
+  modelsExpected: string[];
+}
+
+export interface LiveAlfonzoTestResult {
+  status: string;
+  message: string;
+  execution?: AgentExecutionResult;
+  providerStatus?: OpenAIProviderStatus;
+  estimatedCostUsd?: number;
+  recommendedAction: string;
+}
+
+export interface LiveOperationsStatus {
+  alfonzoLiveStatus: string;
+  selectedAlfonzoProvider: string;
+  selectedAlfonzoModel: string;
+  openaiConfigured: boolean;
+  openaiEnabled: boolean;
+  costGovernanceReady: boolean;
+  budgetRemaining?: number;
+  realDataMode: string;
+  placeholderAllowed: boolean;
+  pendingApprovalCount: number;
+  connectedToolCount: number;
+  blockedToolCount: number;
+  readyForLiveSafeRun: boolean;
+  blockers: string[];
+  warnings: string[];
+  recommendedNextActions: string[];
+}
+
+export interface SourceReadinessItem {
+  division: string;
+  liveReadinessScore: number;
+  realDataStatus: string;
+  connectedTools: string[];
+  missingTools: string[];
+  placeholderAllowed: boolean;
+  placeholderRecordsCount: number;
+  realRecordsCount: number;
+  nextConnectorNeeded: string;
+  currentBlockers: string[];
+  approvalRules: string[];
+}
+
+export interface OperationsActivitySummary {
+  generatedAt: string;
+  completedCycles: number;
+  recentAgentExecutions: number;
+  recentToolExecutions: number;
+  pendingApprovals: number;
+  failedExecutions: number;
+  estimatedCostToday: number;
+  placeholderRecords: number;
+  realRecords: number;
+  highlights: string[];
+  warnings: string[];
+}
+
+export interface OpenAIKeychainStatus {
+  supported: boolean;
+  stored: boolean;
+  source: "environment" | "keychain" | "none";
+  detail: string;
+}
 
 export interface SchemaMigrationRecord {
   id: string;
