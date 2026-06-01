@@ -71,7 +71,16 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
     risk = "low"
     blockers: list[str] = []
 
-    if any(term in text for term in ["florida", "local business", "businesses", "website help", "web services", "social media marketing", "lead"]):
+    if any(term in text for term in ["what model", "which model", "using", "cost", "budget", "spend", "real data", "placeholder", "sample data"]):
+        division = "Command"
+        intent = "runtime_cost_data_status"
+        workflow = "Model, cost, and data mode review"
+        agents = ["Alfonzo - Boss Agent", "Critic / Risk Agent"]
+        tools = ["deterministic-local-reasoning", "local-database"]
+        risk = "low"
+        if any(term in text for term in ["use real data only", "no placeholder", "real data only"]):
+            blockers.append("Real Data Mode can block placeholder workflows, but real providers must be configured before real-only scans can run.")
+    elif any(term in text for term in ["florida", "local business", "businesses", "website help", "web services", "social media marketing", "lead"]):
         division = "Local Business"
         intent = "local_business_research"
         workflow = "Florida Business Intelligence Scan"
@@ -186,6 +195,8 @@ def _recommended_actions(classification: CommandClassification, has_plan: bool) 
         return ["Review Tools & Access.", "Check agent capability cards.", "Use fallback_only mode for fast UI validation."]
     if classification.detectedIntent == "approval_review":
         return ["Open Operations approval gates.", "Approve only specific actions with clear targets.", "Reject vague or external-facing requests."]
+    if classification.detectedIntent == "runtime_cost_data_status":
+        return ["Open Model & Cost Control.", "Confirm OpenAI key/provider state and app-level budgets.", "Check Real Data Mode before running placeholder-heavy workflows."]
     if has_plan:
         return ["Run Safe Steps.", "Review generated outputs.", "Approve only external actions after evidence review."]
     return [classification.nextAction, "Check Tools & Access for missing configuration.", "Keep external actions blocked until explicit approval."]

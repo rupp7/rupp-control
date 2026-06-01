@@ -86,7 +86,12 @@ python3 backend/scripts/smoke_test.py
 - The frontend must remain functional if the backend is offline.
 - Preserve execution-mode honesty. Do not imply a real model ran when the result came from deterministic fallback or placeholder logic.
 - Preserve Alfonzo runtime status consistency. `/alfonzo/status` is the source of truth for current execution mode, selected provider/model, provider health, fallback state/reason, cloud/local allowance, and last execution metadata.
-- `fallback_only` mode must force deterministic fallback everywhere. `local_only` mode must block cloud providers. OpenAI/cloud routing requires explicit settings plus `OPENAI_API_KEY`.
+- `fallback_only` mode must force deterministic fallback everywhere. Treat fallback as test/offline/emergency continuity, not the normal target when a real provider is configured.
+- `local_only` mode must block cloud providers. OpenAI/cloud routing requires explicit settings plus `OPENAI_API_KEY`.
+- Do not store OpenAI API keys or other secrets in SQLite, localStorage, exports, docs, or source files.
+- Preserve app-level cost governance. OpenAI project budget alerts are not hard stops; Mission Control must check its own cost settings before cloud execution.
+- Preserve ModelRoleConfig routing. Do not hardcode one model everywhere.
+- Preserve Real Data Mode and source labels. Do not silently convert sample/placeholder data into real evidence.
 - Preserve SQLite-backed backend persistence. Do not replace durable storage with in-memory state for persisted backend records.
 - Backend endpoints must preserve guardrails: no sends, trades, publishing, purchases, or paid API calls without explicit approval.
 - Market trend and local business research must remain research-only and draft-only. Public RSS reads are acceptable with conservative timeouts; aggressive scraping is not.

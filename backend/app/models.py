@@ -67,7 +67,7 @@ AgentTaskStatus = Literal["queued", "running", "completed", "failed", "blocked"]
 AutonomyLevel = Literal["manual", "assisted", "autonomous_safe_only", "approval_required", "disabled"]
 CostSensitivity = Literal["low", "medium", "high"]
 ModelProviderType = Literal["local", "cloud", "coding_agent", "workflow_engine"]
-ProviderStatus = Literal["connected", "configured", "disconnected", "not_configured", "unavailable", "error"]
+ProviderStatus = Literal["connected", "configured", "enabled", "disabled", "disconnected", "not_configured", "unavailable", "error"]
 DivisionStatus = Literal["active", "idle", "needs_setup", "disabled"]
 ExecutionMode = Literal["real_model", "deterministic_fallback", "placeholder", "failed"]
 ExecutionModeSetting = Literal["economy", "balanced", "high_intelligence", "local_only", "fallback_only", "custom"]
@@ -670,6 +670,179 @@ class OpenAIProviderStatus(BaseModel):
     alfonzoModel: str
     criticModel: str
     detail: str
+    lastTestedAt: Optional[str] = None
+    lastDurationMs: Optional[int] = None
+    lastModel: Optional[str] = None
+    inputTokenEstimate: Optional[int] = None
+    outputTokenEstimate: Optional[int] = None
+    estimatedCostUsd: Optional[float] = None
+    errorCategory: Optional[str] = None
+
+
+ModelRoleName = Literal[
+    "alfonzo_executive",
+    "critic_risk",
+    "research",
+    "drafting",
+    "classification",
+    "summarization",
+    "ecommerce_ideation",
+    "mail_drafting",
+    "code_review_planning",
+    "fallback",
+]
+
+
+class ModelRoleConfig(BaseModel):
+    id: str
+    roleName: ModelRoleName
+    primaryProvider: str
+    primaryModel: str
+    secondaryProvider: str = "ollama-local"
+    secondaryModel: str = "llama3.1:8b"
+    fallbackProvider: str = "deterministic-local"
+    fallbackModel: str = "local-fallback-rules"
+    maxInputCharacters: int = Field(default=6000, ge=500, le=50000)
+    maxOutputCharacters: int = Field(default=4000, ge=500, le=50000)
+    temperature: float = Field(default=0.2, ge=0, le=2)
+    reasoningLevel: Optional[str] = None
+    enabled: bool = True
+    notes: str = ""
+    updatedAt: str
+
+
+class ModelRoleConfigPatch(BaseModel):
+    primaryProvider: Optional[str] = None
+    primaryModel: Optional[str] = None
+    secondaryProvider: Optional[str] = None
+    secondaryModel: Optional[str] = None
+    fallbackProvider: Optional[str] = None
+    fallbackModel: Optional[str] = None
+    maxInputCharacters: Optional[int] = Field(default=None, ge=500, le=50000)
+    maxOutputCharacters: Optional[int] = Field(default=None, ge=500, le=50000)
+    temperature: Optional[float] = Field(default=None, ge=0, le=2)
+    reasoningLevel: Optional[str] = None
+    enabled: Optional[bool] = None
+    notes: Optional[str] = None
+
+
+class CostGovernanceSettings(BaseModel):
+    id: str = "default"
+    enabled: bool = True
+    monthlyBudgetUsd: float = 25.0
+    dailyBudgetUsd: float = 3.0
+    perRunBudgetUsd: float = 0.5
+    perCycleBudgetUsd: float = 1.5
+    warnAtPercent: int = Field(default=70, ge=1, le=100)
+    pauseAtPercent: int = Field(default=90, ge=1, le=100)
+    allowOverrideWithApproval: bool = True
+    hardStopWhenExceeded: bool = True
+    resetDayOfMonth: int = Field(default=1, ge=1, le=28)
+    updatedAt: str
+
+
+class CostGovernanceSettingsPatch(BaseModel):
+    enabled: Optional[bool] = None
+    monthlyBudgetUsd: Optional[float] = Field(default=None, ge=0)
+    dailyBudgetUsd: Optional[float] = Field(default=None, ge=0)
+    perRunBudgetUsd: Optional[float] = Field(default=None, ge=0)
+    perCycleBudgetUsd: Optional[float] = Field(default=None, ge=0)
+    warnAtPercent: Optional[int] = Field(default=None, ge=1, le=100)
+    pauseAtPercent: Optional[int] = Field(default=None, ge=1, le=100)
+    allowOverrideWithApproval: Optional[bool] = None
+    hardStopWhenExceeded: Optional[bool] = None
+    resetDayOfMonth: Optional[int] = Field(default=None, ge=1, le=28)
+
+
+class UsageLedgerEntry(BaseModel):
+    id: str
+    provider: str
+    model: str
+    agentName: str
+    division: str
+    taskType: str
+    missionPlanId: Optional[str] = None
+    missionStepId: Optional[str] = None
+    runCycleId: Optional[str] = None
+    inputTokenEstimate: int = 0
+    outputTokenEstimate: int = 0
+    totalTokenEstimate: int = 0
+    estimatedCostUsd: Optional[float] = None
+    actualCostUsd: Optional[float] = None
+    durationMs: Optional[int] = None
+    status: str
+    createdAt: str
+
+
+class CostDecision(BaseModel):
+    id: str
+    requestedProvider: str
+    requestedModel: str
+    agentName: str
+    taskType: str
+    estimatedCostUsd: Optional[float] = None
+    budgetRemainingDaily: Optional[float] = None
+    budgetRemainingMonthly: Optional[float] = None
+    decision: Literal["allowed", "allowed_with_warning", "blocked_budget_exceeded", "approval_required"]
+    reason: str
+    createdAt: str
+
+
+class CostCheckRequest(BaseModel):
+    provider: str
+    model: str
+    agentName: str = "Alfonzo - Boss Agent"
+    taskType: str = "cost_check"
+    inputCharacters: int = 1000
+    outputCharacters: int = 500
+
+
+class CostSummary(BaseModel):
+    dailyEstimatedUsd: float = 0.0
+    monthlyEstimatedUsd: float = 0.0
+    dailyBudgetUsd: float = 0.0
+    monthlyBudgetUsd: float = 0.0
+    dailyRemainingUsd: float = 0.0
+    monthlyRemainingUsd: float = 0.0
+    recentUsageCount: int = 0
+    recentDecisions: List[CostDecision] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+
+
+class ModelPricingConfig(BaseModel):
+    id: str
+    provider: str
+    model: str
+    inputPricePerMillionTokens: Optional[float] = None
+    outputPricePerMillionTokens: Optional[float] = None
+    notes: str = ""
+    updatedAt: str
+
+
+class ModelPricingConfigPatch(BaseModel):
+    inputPricePerMillionTokens: Optional[float] = Field(default=None, ge=0)
+    outputPricePerMillionTokens: Optional[float] = Field(default=None, ge=0)
+    notes: Optional[str] = None
+
+
+class RealDataSettings(BaseModel):
+    id: str = "default"
+    mode: Literal["placeholder_allowed", "real_preferred", "real_only_when_configured", "no_placeholder"] = "real_preferred"
+    allowSampleData: bool = True
+    allowPlaceholderLeads: bool = True
+    allowPlaceholderEcommerceIdeas: bool = True
+    allowSampleMail: bool = True
+    requireSourceLabels: bool = True
+    updatedAt: str
+
+
+class RealDataSettingsPatch(BaseModel):
+    mode: Optional[Literal["placeholder_allowed", "real_preferred", "real_only_when_configured", "no_placeholder"]] = None
+    allowSampleData: Optional[bool] = None
+    allowPlaceholderLeads: Optional[bool] = None
+    allowPlaceholderEcommerceIdeas: Optional[bool] = None
+    allowSampleMail: Optional[bool] = None
+    requireSourceLabels: Optional[bool] = None
 
 
 class ToolDefinition(BaseModel):
@@ -1187,6 +1360,12 @@ class ModelRouteDecision(BaseModel):
     expectedSpeed: EstimatedSpeed = "unknown"
     expectedQuality: ExpectedQuality = "unknown"
     warning: Optional[str] = None
+    modelRole: Optional[ModelRoleName] = None
+    costDecision: Optional[str] = None
+    estimatedCostUsd: Optional[float] = None
+    fallbackReason: Optional[str] = None
+    roleConfigInfluence: Optional[str] = None
+    costGovernanceInfluence: Optional[str] = None
     createdAt: str
 
 
@@ -1545,6 +1724,10 @@ class AgentExecutionResult(BaseModel):
     completedAt: Optional[str] = None
     durationMs: Optional[int] = None
     timeoutSeconds: Optional[int] = None
+    modelRole: Optional[ModelRoleName] = None
+    costDecision: Optional[str] = None
+    estimatedCostUsd: Optional[float] = None
+    usageLedgerEntryId: Optional[str] = None
     status: AgentExecutionStatus = "completed"
     missionPlanId: Optional[str] = None
     missionStepId: Optional[str] = None
@@ -1644,6 +1827,10 @@ class LearningInsight(BaseModel):
     confidence: int = Field(ge=1, le=100)
     impactScore: int = Field(ge=1, le=100)
     recommendedAction: str
+    sourceQuality: Optional[Literal["high", "medium", "low"]] = None
+    basedOnRealData: bool = False
+    sampleDataInfluence: Optional[str] = None
+    confidenceReason: Optional[str] = None
     createdAt: str
 
 

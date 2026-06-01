@@ -34,12 +34,20 @@ import type {
   MarketOpportunity,
   AdminTask,
   AdminTaskCreate,
+  CostDecision,
+  CostGovernanceSettings,
+  CostGovernanceSettingsPatch,
+  CostSummary,
   MailDraft,
   MailDraftCreate,
   MailMessageSummary,
   MailProviderStatus,
   MailWorkflowRun,
   ModelProvider,
+  ModelPricingConfig,
+  ModelPricingConfigPatch,
+  ModelRoleConfig,
+  ModelRoleConfigPatch,
   ModelRouteDecision,
   Mission,
   OperatorAssessment,
@@ -65,7 +73,10 @@ import type {
   ToolDefinition,
   ToolExecutionRecord,
   ToolPermission,
+  RealDataSettings,
+  RealDataSettingsPatch,
   TrendItem,
+  UsageLedgerEntry,
   IntegrityCheckResponse,
   IPRiskReview,
   ListingDraft,
@@ -793,4 +804,59 @@ export async function fetchAgentPerformance(): Promise<AgentPerformanceSummary[]
 
 export async function recalculateAgentPerformance(): Promise<AgentPerformanceSummary[]> {
   return request<AgentPerformanceSummary[]>("/learning/agent-performance/recalculate", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function fetchModelRoleConfigs(): Promise<ModelRoleConfig[]> {
+  return request<ModelRoleConfig[]>("/model-roles");
+}
+
+export async function patchModelRoleConfig(roleId: string, patch: ModelRoleConfigPatch): Promise<ModelRoleConfig> {
+  return request<ModelRoleConfig>(`/model-roles/${roleId}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export async function fetchCostSettings(): Promise<CostGovernanceSettings> {
+  return request<CostGovernanceSettings>("/cost/settings");
+}
+
+export async function patchCostSettings(patch: CostGovernanceSettingsPatch): Promise<CostGovernanceSettings> {
+  return request<CostGovernanceSettings>("/cost/settings", { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export async function fetchCostUsage(): Promise<UsageLedgerEntry[]> {
+  return request<UsageLedgerEntry[]>("/cost/usage");
+}
+
+export async function fetchCostSummary(): Promise<CostSummary> {
+  return request<CostSummary>("/cost/summary");
+}
+
+export async function checkModelCost(input: {
+  provider: string;
+  model: string;
+  agentName?: string;
+  taskType?: string;
+  inputCharacters?: number;
+  outputCharacters?: number;
+}): Promise<CostDecision> {
+  return request<CostDecision>("/cost/check", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function resetLocalUsageLedger(): Promise<{ status: string; message: string }> {
+  return request<{ status: string; message: string }>("/cost/reset-local-usage-ledger", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function fetchOpenAIModelsConfig(): Promise<ModelPricingConfig[]> {
+  return request<ModelPricingConfig[]>("/providers/openai/models-config");
+}
+
+export async function patchOpenAIModelConfig(configId: string, patch: ModelPricingConfigPatch): Promise<ModelPricingConfig> {
+  return request<ModelPricingConfig>(`/providers/openai/models-config/${configId}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export async function fetchRealDataSettings(): Promise<RealDataSettings> {
+  return request<RealDataSettings>("/real-data-settings");
+}
+
+export async function patchRealDataSettings(patch: RealDataSettingsPatch): Promise<RealDataSettings> {
+  return request<RealDataSettings>("/real-data-settings", { method: "PATCH", body: JSON.stringify(patch) });
 }

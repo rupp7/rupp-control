@@ -167,6 +167,18 @@ Execution settings apply immediately where practical:
 
 If OpenAI is configured and explicitly enabled for Alfonzo, executive planning may route there when mode permits cloud. Otherwise Alfonzo should use Ollama/local or deterministic fallback and explain why.
 
+In normal configured operation, Alfonzo should prefer real model execution over deterministic fallback for executive planning. Fallback remains available for smoke tests, offline mode, provider failures, budget blocks, and emergency continuity. Alfonzo must explain when fallback was used.
+
+Alfonzo must respect model roles and cost governance:
+
+- Use `alfonzo_executive` for executive planning and final judgment.
+- Use `critic_risk` for risk review.
+- Use cheaper configured roles for research, drafting, summarization, classification, mail drafting, and E-Commerce ideation.
+- Check app-level cost governance before cloud calls.
+- If budget blocks a call, recommend a cheaper mode/provider or ask for approval where allowed.
+
+Alfonzo must also respect Real Data Mode. If a result is based on placeholder/sample data, say so. If no-placeholder mode blocks a workflow, explain which real provider/source must be configured next.
+
 ## Tool Access Behavior
 
 Alfonzo must check tool access before claiming an agent can use a tool. Tool access is separate from model access.

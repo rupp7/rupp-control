@@ -4,6 +4,7 @@ import json
 import threading
 import time
 
+from .cost_governance import CostCheckRequest, check_cost, record_usage
 from .models import AgentExecutionRequest, AgentExecutionResult, ModelRouteRequest
 from .execution_intelligence import ensure_execution_settings
 from .ollama_client import DEFAULT_GENERATION_TIMEOUT_SECONDS, OllamaClient, OllamaError
@@ -42,6 +43,37 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
     input_preview = _preview(prompt, 360)
 
     if route.selectedProvider in {"ollama-local", "openai-cloud"}:
+        cost_decision = None
+        if route.selectedProvider == "openai-cloud":
+            cost_decision = check_cost(
+                store,
+                CostCheckRequest(
+                    provider=route.selectedProvider,
+                    model=route.selectedModel,
+                    agentName=payload.agentName,
+                    taskType=payload.taskType,
+                    inputCharacters=len(prompt),
+                    outputCharacters=settings.maxOutputCharacters,
+                ),
+            )
+            if cost_decision.decision in {"blocked_budget_exceeded", "approval_required"}:
+                return _save_fallback_result(
+                    store,
+                    payload,
+                    started_at,
+                    started_clock,
+                    input_payload,
+                    input_preview,
+                    f"{route.reason} Cost governance blocked OpenAI execution: {cost_decision.reason}",
+                    cost_decision.reason,
+                    "cost_governance_block",
+                    route.settingInfluence,
+                    timeout_seconds,
+                    settings.maxOutputCharacters,
+                    route.modelRole,
+                    cost_decision.decision,
+                    cost_decision.estimatedCostUsd,
+                )
         with _EXECUTION_LOCK:
             if _ACTIVE_EXECUTIONS >= settings.maxConcurrentExecutions:
                 return _save_fallback_result(
@@ -57,6 +89,9 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                     route.settingInfluence,
                     timeout_seconds,
                     settings.maxOutputCharacters,
+                    route.modelRole,
+                    route.costDecision,
+                    route.estimatedCostUsd,
                 )
             _ACTIVE_EXECUTIONS += 1
         try:
@@ -75,11 +110,26 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                     model=route.selectedModel,
                     system_prompt=_system_prompt(payload.agentName, payload.taskType),
                     timeout_seconds=timeout_seconds,
+                    max_output_tokens=max(32, int(settings.maxOutputCharacters / 4)),
                 )
                 text = _truncate(response_data["output"], settings.maxOutputCharacters)
                 selected_model = response_data["model"]
             completed_at = now_iso()
             duration_ms = int((time.perf_counter() - started_clock) * 1000)
+            usage_entry = record_usage(
+                store,
+                provider=route.selectedProvider,
+                model=selected_model,
+                agent_name=payload.agentName,
+                division=payload.division,
+                task_type=payload.taskType,
+                input_characters=len(prompt),
+                output_characters=len(text),
+                duration_ms=duration_ms,
+                status="completed",
+                mission_plan_id=payload.missionPlanId,
+                mission_step_id=payload.missionStepId,
+            )
             result = AgentExecutionResult(
                 id=new_id(),
                 agentName=payload.agentName,
@@ -99,6 +149,10 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                 completedAt=completed_at,
                 durationMs=duration_ms,
                 timeoutSeconds=timeout_seconds,
+                modelRole=route.modelRole,
+                costDecision=cost_decision.decision if cost_decision else route.costDecision,
+                estimatedCostUsd=usage_entry.estimatedCostUsd,
+                usageLedgerEntryId=usage_entry.id,
                 status="completed",
                 missionPlanId=payload.missionPlanId,
                 missionStepId=payload.missionStepId,
@@ -106,7 +160,7 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
             )
             return store.save_agent_execution(result)
         except (OllamaError, OpenAIProviderError) as error:
-            category = error.category if isinstance(error, OllamaError) else "provider_error"
+            category = error.category
             provider_label = "Ollama" if route.selectedProvider == "ollama-local" else "OpenAI"
             if _fallback_allowed(settings, category):
                 return _save_fallback_result(
@@ -122,6 +176,9 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
                     route.settingInfluence,
                     timeout_seconds,
                     settings.maxOutputCharacters,
+                    route.modelRole,
+                    route.costDecision,
+                    route.estimatedCostUsd,
                 )
             return _save_failed_result(
                 store,
@@ -163,6 +220,9 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
             completedAt=completed_at,
             durationMs=duration_ms,
             timeoutSeconds=timeout_seconds,
+            modelRole=route.modelRole,
+            costDecision=route.costDecision,
+            estimatedCostUsd=route.estimatedCostUsd,
             status="completed",
             missionPlanId=payload.missionPlanId,
             missionStepId=payload.missionStepId,
@@ -193,6 +253,9 @@ def execute_agent(store: SQLiteStore, payload: AgentExecutionRequest) -> AgentEx
         completedAt=now_iso(),
         durationMs=int((time.perf_counter() - started_clock) * 1000),
         timeoutSeconds=timeout_seconds,
+        modelRole=route.modelRole,
+        costDecision=route.costDecision,
+        estimatedCostUsd=route.estimatedCostUsd,
         status="completed",
         missionPlanId=payload.missionPlanId,
         missionStepId=payload.missionStepId,
@@ -214,6 +277,9 @@ def _save_fallback_result(
     setting_influence: str | None,
     timeout_seconds: int,
     max_output_characters: int,
+    model_role=None,
+    cost_decision: str | None = None,
+    estimated_cost_usd: float | None = None,
 ) -> AgentExecutionResult:
     text = _truncate(_deterministic_output(payload.agentName, payload.taskType, str(input_payload.get("prompt", "")), payload.context), max_output_characters)
     completed_at = now_iso()
@@ -238,6 +304,9 @@ def _save_fallback_result(
         completedAt=completed_at,
         durationMs=duration_ms,
         timeoutSeconds=timeout_seconds,
+        modelRole=model_role,
+        costDecision=cost_decision,
+        estimatedCostUsd=estimated_cost_usd,
         status="fallback_completed",
         missionPlanId=payload.missionPlanId,
         missionStepId=payload.missionStepId,
@@ -279,6 +348,9 @@ def _save_failed_result(
         completedAt=completed_at,
         durationMs=int((time.perf_counter() - started_clock) * 1000),
         timeoutSeconds=timeout_seconds,
+        modelRole=route.modelRole,
+        costDecision=route.costDecision,
+        estimatedCostUsd=route.estimatedCostUsd,
         status=status,
         missionPlanId=payload.missionPlanId,
         missionStepId=payload.missionStepId,

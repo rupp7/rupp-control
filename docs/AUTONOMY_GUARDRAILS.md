@@ -181,6 +181,16 @@ Timeouts, missing models, provider errors, and concurrency limits must be visibl
 
 Paid/cloud providers remain disabled unless explicitly configured and allowed. No execution mode may bypass approval gates for email, outreach, posting, publishing, spending, trading, purchases, file deletion, paid APIs, or production changes.
 
+OpenAI primary execution is allowed only when:
+
+- `OPENAI_API_KEY` is present in the environment.
+- The OpenAI provider is enabled in Mission Control.
+- The role-based model mapping selects OpenAI for that task.
+- The current execution mode permits cloud use.
+- App-level cost governance allows the call.
+
+The API key must never be stored in SQLite, localStorage, exports, logs, or source files. Cost governance is mandatory before cloud execution because provider budget alerts are not execution hard stops.
+
 ## Tool Access Rule
 
 Agents do not get implicit tool access because they have a model route or mission step. Tool access must be checked through the Tool Access Framework.
@@ -236,6 +246,12 @@ Backend endpoints should return clean JSON errors where practical:
 ```
 
 Runtime repair work should validate safe paths with `backend/scripts/smoke_test.py`. Smoke tests may create local records and approval gates, but they must not send email, publish, spend money, trade, delete data, or use paid APIs.
+
+## Real Data Rule
+
+Workflows should prefer real configured sources. Placeholder/sample data is acceptable only when Real Data Mode allows it and records are labeled clearly. In `no_placeholder` mode, placeholder/sample workflows must block with a setup explanation instead of inventing data.
+
+Learning insights should treat real outcomes and user feedback as high-quality evidence. Placeholder/sample data should be low-confidence unless later validated by the user.
 
 ## Feedback and Learning Rule
 

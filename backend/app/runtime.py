@@ -4,6 +4,7 @@ from .agents import get_agent_registry
 from .models import (
     AgentRuntimeProfile,
     AgentRuntimeProfileCreate,
+    CostCheckRequest,
     Division,
     ModelProvider,
     ModelRouteDecision,
@@ -11,6 +12,7 @@ from .models import (
 )
 from .ollama_client import OllamaClient
 from .openai_provider import ensure_openai_settings, openai_status
+from .cost_governance import check_cost, ensure_cost_defaults
 from .execution_intelligence import (
     apply_mode_to_role,
     choose_best_local_model,
@@ -19,6 +21,8 @@ from .execution_intelligence import (
     role_for_agent,
     settings_for_role,
 )
+from .model_roles import ensure_model_role_defaults, role_name_for_agent_task
+from .real_data import ensure_real_data_settings
 from .storage import SQLiteStore
 from .utils import new_id, now_iso
 
@@ -112,6 +116,9 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
     _migrate_runtime_profiles(store)
     ensure_execution_settings(store)
     ensure_openai_settings(store)
+    ensure_model_role_defaults(store)
+    ensure_cost_defaults(store)
+    ensure_real_data_settings(store)
     refresh_model_provider_statuses(store)
     store.save_app_setting("system.last_initialized_at", now_iso())
 
@@ -202,6 +209,8 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
     available_models = [model.name for model in ollama_health.models]
     profile_division = profile.division if profile else "Unknown"
     role = role_for_agent(request.agentName, profile_division, request.taskType)
+    model_role = role_name_for_agent_task(request.agentName, profile_division, request.taskType)
+    role_config = next((config for config in store.list_model_role_configs() if config.roleName == model_role), None)
     role_settings = apply_mode_to_role(settings, role, settings_for_role(settings, role))
     openai_settings = ensure_openai_settings(store)
     openai = openai_status(store)
@@ -214,6 +223,15 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
         "orchestration",
         "command_center",
     }
+    if role_config and role_config.enabled and settings.mode not in {"fallback_only", "local_only"}:
+        role_settings.update(
+            {
+                "provider": role_config.primaryProvider,
+                "model": role_config.primaryModel,
+                "enabled": True,
+                "settingInfluence": f"ModelRoleConfig {role_config.roleName} selected {role_config.primaryProvider}/{role_config.primaryModel}.",
+            }
+        )
     if settings.mode not in {"local_only", "fallback_only"} and openai_settings.enabled:
         if role == "alfonzo" and openai_settings.allowCloudForAlfonzo and cloud_task:
             role_settings.update(
@@ -251,6 +269,14 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
     fallback_used = False
     execution_mode = "real_model"
     warning = None
+    fallback_reason = None
+    cost_decision = None
+    estimated_cost_usd = None
+    role_config_influence = (
+        f"{role_config.roleName}: {role_config.primaryProvider}/{role_config.primaryModel}; fallback {role_config.fallbackProvider}/{role_config.fallbackModel}."
+        if role_config else None
+    )
+    cost_governance_influence = None
     provider_health = "not_configured"
     model_availability = "not_checked"
     setting_influence = role_settings.get("settingInfluence", f"{settings.mode} mode selected role {role}.")
@@ -263,12 +289,14 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
         selected_provider = "deterministic-local"
         selected_model = "local-stub"
         reason = "No enabled runtime profile matched; using deterministic local fallback."
+        fallback_reason = reason
         execution_mode = "deterministic_fallback"
     elif not role_settings["enabled"]:
         fallback_used = True
         selected_provider = "deterministic-local"
         selected_model = profile.fallbackModel or settings.defaultModel
         reason = f"{request.agentName} routed to deterministic fallback. {setting_influence}"
+        fallback_reason = setting_influence
         execution_mode = "deterministic_fallback"
     else:
         selected_provider = str(role_settings["provider"])
@@ -289,6 +317,7 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
             reason = "Past route feedback was negative for this provider/task; using deterministic fallback until route quality improves."
             execution_mode = "deterministic_fallback"
             warning = "Route feedback lowered this provider priority."
+            fallback_reason = warning
         elif settings.mode == "local_only" and selected_provider.startswith("openai"):
             fallback_used = True
             selected_provider = "deterministic-local"
@@ -296,48 +325,106 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
             reason = "local_only mode blocks cloud providers; using deterministic fallback."
             execution_mode = "deterministic_fallback"
             warning = "Cloud provider blocked by local_only mode."
+            fallback_reason = warning
         elif selected_provider.startswith("openai") and not (openai_settings.enabled and openai.apiKeyPresent):
             fallback_used = True
-            selected_provider = "deterministic-local"
-            selected_model = settings.defaultModel
+            if role_config and role_config.secondaryProvider == "ollama-local" and ollama_health.available and role_config.secondaryModel in available_models:
+                selected_provider = role_config.secondaryProvider
+                selected_model = role_config.secondaryModel
+                execution_mode = "real_model"
+                fallback_used = False
+                provider_health = "connected"
+                model_availability = "available"
+                warning = "OpenAI unavailable; using configured Ollama secondary provider."
+                fallback_reason = warning
+                reason = (
+                    "OpenAI is not enabled/configured, so Model Router selected the configured Ollama secondary provider. "
+                    f"OpenAI enabled={openai_settings.enabled}, keyPresent={openai.apiKeyPresent}."
+                )
+                expected_speed = "moderate"
+                expected_quality = "high" if role in {"alfonzo", "critic"} else "medium"
+                cost_governance_influence = "No cloud cost expected for Ollama secondary route."
+                cost_decision = None
+                estimated_cost_usd = 0.0
+            else:
+                selected_provider = role_config.fallbackProvider if role_config else "deterministic-local"
+                selected_model = role_config.fallbackModel if role_config else settings.defaultModel
+                execution_mode = "deterministic_fallback"
+                warning = "Paid/cloud provider not configured."
+                fallback_reason = warning
+                reason = (
+                    "Cloud provider is not enabled/configured; router refused silent paid/cloud escalation. "
+                    f"OpenAI enabled={openai_settings.enabled}, keyPresent={openai.apiKeyPresent}."
+                )
             reason = (
-                "Cloud provider is not enabled/configured; router refused silent paid/cloud escalation. "
-                f"OpenAI enabled={openai_settings.enabled}, keyPresent={openai.apiKeyPresent}."
+                reason
             )
-            execution_mode = "deterministic_fallback"
-            warning = "Paid/cloud provider not configured."
         elif selected_provider.startswith("openai"):
             provider_health = openai.status
             model_availability = "configured"
             expected_speed = "moderate"
             expected_quality = "high"
             reason += " Cloud routing allowed explicitly; no cloud call occurs until Agent Executor runs this task."
+            cost_decision = check_cost(
+                store,
+                CostCheckRequest(
+                    provider=selected_provider,
+                    model=selected_model,
+                    agentName=request.agentName,
+                    taskType=request.taskType,
+                    inputCharacters=role_config.maxInputCharacters if role_config else settings.maxPromptCharacters,
+                    outputCharacters=role_config.maxOutputCharacters if role_config else settings.maxOutputCharacters,
+                ),
+            )
+            estimated_cost_usd = cost_decision.estimatedCostUsd
+            cost_governance_influence = cost_decision.reason
+            if cost_decision.decision in {"blocked_budget_exceeded", "approval_required"}:
+                fallback_used = True
+                if role_config and role_config.secondaryProvider == "ollama-local" and ollama_health.available and role_config.secondaryModel in available_models:
+                    selected_provider = role_config.secondaryProvider
+                    selected_model = role_config.secondaryModel
+                    execution_mode = "real_model"
+                    fallback_used = False
+                    provider_health = "connected"
+                    model_availability = "available"
+                else:
+                    selected_provider = role_config.fallbackProvider if role_config else "deterministic-local"
+                    selected_model = role_config.fallbackModel if role_config else settings.defaultModel
+                    execution_mode = "deterministic_fallback"
+                reason = f"Cost governance blocked OpenAI route: {cost_decision.reason}"
+                warning = "Cloud model blocked by cost governance."
+                fallback_reason = warning
+            elif cost_decision.decision == "allowed_with_warning":
+                warning = cost_decision.reason
         elif selected_provider == "ollama-local":
             provider_health = "connected" if ollama_health.available else ollama_health.status
             if not ollama_health.available:
                 fallback_used = True
                 selected_provider = "deterministic-local"
-                selected_model = settings.defaultModel
+                selected_model = role_config.fallbackModel if role_config else settings.defaultModel
                 reason = "Ollama is disconnected; using deterministic fallback. No paid or cloud model call made."
                 execution_mode = "deterministic_fallback"
                 warning = "Ollama disconnected."
+                fallback_reason = warning
                 model_availability = "unavailable_provider"
             elif not available_models:
                 fallback_used = True
                 selected_provider = "deterministic-local"
-                selected_model = settings.defaultModel
+                selected_model = role_config.fallbackModel if role_config else settings.defaultModel
                 reason = "Ollama is connected but no local models are installed; using deterministic fallback."
                 execution_mode = "deterministic_fallback"
                 warning = "No Ollama models found."
+                fallback_reason = warning
                 model_availability = "no_models"
             elif selected_model not in available_models:
                 if settings.enableFallbackOnModelMissing:
                     fallback_used = True
                     selected_provider = "deterministic-local"
-                    selected_model = settings.defaultModel
+                    selected_model = role_config.fallbackModel if role_config else settings.defaultModel
                     reason = f"Configured model is missing. Installed models: {', '.join(available_models)}. Using fallback."
                     execution_mode = "deterministic_fallback"
                     warning = "Configured local model missing."
+                    fallback_reason = warning
                     model_availability = "missing"
                 else:
                     selected_model = choose_best_local_model(available_models)
@@ -357,10 +444,11 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
         elif provider_health != "connected":
             fallback_used = True
             selected_provider = "deterministic-local"
-            selected_model = settings.defaultModel
+            selected_model = role_config.fallbackModel if role_config else settings.defaultModel
             reason = "Preferred provider is not connected/configured; using deterministic local fallback."
             execution_mode = "deterministic_fallback"
             warning = "Provider unavailable."
+            fallback_reason = warning
 
     if selected_provider == "deterministic-local":
         expected_speed = "fast"
@@ -387,6 +475,12 @@ def route_model(store: SQLiteStore, request: ModelRouteRequest) -> ModelRouteDec
         expectedSpeed=expected_speed,
         expectedQuality=expected_quality,
         warning=warning,
+        modelRole=model_role,
+        costDecision=cost_decision.decision if cost_decision else None,
+        estimatedCostUsd=estimated_cost_usd,
+        fallbackReason=fallback_reason,
+        roleConfigInfluence=role_config_influence,
+        costGovernanceInfluence=cost_governance_influence,
         createdAt=now_iso(),
     )
     return store.save_model_route_decision(decision)

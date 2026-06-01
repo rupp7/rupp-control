@@ -20,6 +20,7 @@ from .autonomous import (
     stop_run,
 )
 from .command_center import handle_command_center_request
+from .cost_governance import check_cost, cost_summary, ensure_cost_defaults, ensure_cost_settings, update_cost_settings
 from .database import resolve_db_path
 from .boss_agent import assess_command_with_execution
 from .execution_intelligence import (
@@ -53,8 +54,10 @@ from .mail_admin import (
 from .mail_provider import get_mail_provider_status, test_mail_provider
 from .ollama_client import OllamaClient, OllamaError
 from .openai_provider import openai_status, test_openai_provider, update_openai_settings
+from .model_roles import ensure_model_role_defaults, update_model_role_config
 from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
 from .runtime import ensure_runtime_defaults, refresh_model_provider_statuses, route_model
+from .real_data import ensure_real_data_settings, update_real_data_settings
 from .tools import check_tool_access, ensure_tool_defaults, execute_tool
 from .learning import generate_learning_insights, recalculate_agent_performance, recalculate_scoring_adjustments
 from .florida_intelligence import (
@@ -118,6 +121,11 @@ from .models import (
     BackupResponse,
     CommandCenterRequest,
     CommandCenterResponse,
+    CostCheckRequest,
+    CostDecision,
+    CostGovernanceSettings,
+    CostGovernanceSettingsPatch,
+    CostSummary,
     Division,
     DatabaseStatusResponse,
     ExecutionOptimizationRecommendation,
@@ -130,8 +138,12 @@ from .models import (
     LeadFeedbackCreate,
     LearningInsight,
     ListingDraft,
+    ModelPricingConfig,
+    ModelPricingConfigPatch,
     ModelProvider,
     ModelProviderPatch,
+    ModelRoleConfig,
+    ModelRoleConfigPatch,
     ModelRouteDecision,
     ModelRouteRequest,
     MissionFeedback,
@@ -171,6 +183,9 @@ from .models import (
     ToolExecutionRequest,
     ToolPermission,
     ToolPermissionPatch,
+    RealDataSettings,
+    RealDataSettingsPatch,
+    UsageLedgerEntry,
     WebsiteAudit,
     WebsiteAuditCreate,
     TrendItem,
@@ -187,6 +202,9 @@ store = SQLiteStore(DB_PATH)
 ensure_runtime_defaults(store)
 ensure_tool_defaults(store)
 ensure_autonomous_defaults(store)
+ensure_model_role_defaults(store)
+ensure_cost_defaults(store)
+ensure_real_data_settings(store)
 get_mail_provider_status(store)
 logger.warning(
     "Mission Control backend database initialized at %s (schema v%s). Warnings: %s",
@@ -450,6 +468,75 @@ def model_router_decisions():
     return store.list_model_route_decisions()
 
 
+@app.get("/model-roles", response_model=list[ModelRoleConfig])
+def model_roles():
+    ensure_model_role_defaults(store)
+    return store.list_model_role_configs()
+
+
+@app.patch("/model-roles/{role_id}", response_model=ModelRoleConfig)
+def patch_model_role(role_id: str, payload: ModelRoleConfigPatch):
+    role = update_model_role_config(store, role_id, payload)
+    if role is None:
+        raise HTTPException(status_code=404, detail="Model role config not found")
+    return role
+
+
+@app.get("/cost/settings", response_model=CostGovernanceSettings)
+def cost_settings():
+    return ensure_cost_settings(store)
+
+
+@app.patch("/cost/settings", response_model=CostGovernanceSettings)
+def patch_cost_settings(payload: CostGovernanceSettingsPatch):
+    return update_cost_settings(store, payload)
+
+
+@app.get("/cost/usage", response_model=list[UsageLedgerEntry])
+def cost_usage():
+    return store.list_usage_ledger()
+
+
+@app.get("/cost/summary", response_model=CostSummary)
+def cost_summary_endpoint():
+    return cost_summary(store)
+
+
+@app.post("/cost/check", response_model=CostDecision)
+def cost_check(payload: CostCheckRequest):
+    return check_cost(store, payload)
+
+
+@app.post("/cost/reset-local-usage-ledger", response_model=dict)
+def cost_reset_usage_ledger():
+    store.reset_usage_ledger()
+    return {"status": "reset", "message": "Local usage ledger and cost decisions were cleared."}
+
+
+@app.get("/providers/openai/models-config", response_model=list[ModelPricingConfig])
+def openai_models_config():
+    ensure_cost_defaults(store)
+    return [config for config in store.list_model_pricing_configs() if config.provider == "openai-cloud"]
+
+
+@app.patch("/providers/openai/models-config/{config_id}", response_model=ModelPricingConfig)
+def patch_openai_model_config(config_id: str, payload: ModelPricingConfigPatch):
+    config = store.update_model_pricing_config(config_id, payload)
+    if config is None:
+        raise HTTPException(status_code=404, detail="Model pricing config not found")
+    return config
+
+
+@app.get("/real-data-settings", response_model=RealDataSettings)
+def real_data_settings():
+    return ensure_real_data_settings(store)
+
+
+@app.patch("/real-data-settings", response_model=RealDataSettings)
+def patch_real_data_settings(payload: RealDataSettingsPatch):
+    return update_real_data_settings(store, payload)
+
+
 @app.get("/autonomous/run-state", response_model=AutonomousRunState)
 def autonomous_run_state():
     return get_run_state(store)
@@ -621,6 +708,7 @@ def admin_patch_task(task_id: str, payload: AdminTaskPatch):
 
 @app.post("/workflows/mail-admin-review", response_model=MailWorkflowRun)
 def workflow_mail_admin_review(payload: MailAdminReviewRequest):
+    _enforce_real_data_mode("mail", payload.mode)
     return run_mail_admin_review(store, payload)
 
 
@@ -734,6 +822,7 @@ def ecommerce_feedback():
 
 @app.post("/workflows/ecommerce-opportunity-scan", response_model=EcommerceWorkflowRun)
 def workflow_ecommerce_opportunity_scan(payload: EcommerceOpportunityScanRequest):
+    _enforce_real_data_mode("ecommerce", payload.mode)
     return run_ecommerce_opportunity_scan(store, payload)
 
 
@@ -1101,9 +1190,35 @@ def market_trends_scan():
 
 @app.post("/workflows/local-business-scout")
 def local_business_scout(payload: LeadResearchTaskCreate):
+    _enforce_real_data_mode("lead", payload.sourceMode)
     return run_local_business_scout(store, payload)
 
 
 @app.post("/workflows/florida-business-intelligence-scan")
 def florida_business_intelligence_scan(payload: FloridaBusinessScanRequest):
+    _enforce_real_data_mode("lead", payload.mode)
     return run_florida_business_scan(store, payload)
+
+
+def _enforce_real_data_mode(category: str, mode: str) -> None:
+    settings = ensure_real_data_settings(store)
+    placeholder_modes = {"placeholder", "sample"}
+    if mode not in placeholder_modes:
+        return
+    blocked = settings.mode == "no_placeholder"
+    if category == "lead":
+        blocked = blocked or not settings.allowPlaceholderLeads
+    elif category == "ecommerce":
+        blocked = blocked or not settings.allowPlaceholderEcommerceIdeas
+    elif category == "mail":
+        blocked = blocked or not settings.allowSampleMail
+    if blocked:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "real_data_mode_blocked",
+                "message": f"Real Data Mode blocks {mode} data for {category} workflows.",
+                "code": "placeholder_blocked",
+                "recommendedAction": "Enable the relevant sample/placeholder setting or configure a real provider/source.",
+            },
+        )

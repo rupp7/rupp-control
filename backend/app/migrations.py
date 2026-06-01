@@ -74,6 +74,12 @@ PAYLOAD_TABLES = [
     "ip_risk_reviews",
     "ecommerce_workflow_runs",
     "ecommerce_feedback",
+    "model_role_configs",
+    "cost_governance_settings",
+    "usage_ledger",
+    "cost_decisions",
+    "model_pricing_configs",
+    "real_data_settings",
 ]
 
 
@@ -121,6 +127,12 @@ def _create_tool_access_tables(connection) -> None:
         "ip_risk_reviews",
         "ecommerce_workflow_runs",
         "ecommerce_feedback",
+        "model_role_configs",
+        "cost_governance_settings",
+        "usage_ledger",
+        "cost_decisions",
+        "model_pricing_configs",
+        "real_data_settings",
     ]:
         connection.execute(
             f"""
@@ -143,4 +155,5 @@ MIGRATIONS = [
     Migration(version=4, name="create_autonomous_run_tables", apply=_create_tool_access_tables),
     Migration(version=5, name="create_mail_admin_tables", apply=_create_tool_access_tables),
     Migration(version=6, name="create_ecommerce_tables", apply=_create_tool_access_tables),
+    Migration(version=7, name="create_model_cost_real_data_tables", apply=_create_tool_access_tables),
 ]

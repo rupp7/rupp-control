@@ -24,6 +24,8 @@ v1.0 adds the Unified Command Center and Tool Access Framework. Alfonzo is the m
 
 v1.4A is a stabilization milestone. It adds a shared Alfonzo status endpoint, tighter Run Mode/tool-access checks, clearer JSON error responses, and smoke-test tooling so runtime/provider settings can be verified consistently across Command Center, Model Router, Agent Executor, Run Mode, and frontend status panels.
 
+v1.5 adds OpenAI primary execution governance. OpenAI can become the primary provider for Alfonzo and high-value reasoning only when `OPENAI_API_KEY` is present, the provider is enabled in Mission Control, the role-based model config selects OpenAI, execution mode permits cloud, and app-level cost governance allows the call. Ollama/local secondary routes and deterministic fallback remain available for offline, smoke-test, provider failure, and emergency continuity.
+
 ## Setup
 
 From the project root:
@@ -502,8 +504,47 @@ Provider endpoints:
 - `GET /providers/openai/status`
 - `POST /providers/openai/test`
 - `PATCH /providers/openai/settings`
+- `GET /providers/openai/models-config`
+- `PATCH /providers/openai/models-config/{configId}`
+- `GET /model-roles`
+- `PATCH /model-roles/{roleId}`
+- `GET /cost/settings`
+- `PATCH /cost/settings`
+- `GET /cost/usage`
+- `GET /cost/summary`
+- `POST /cost/check`
+- `POST /cost/reset-local-usage-ledger`
+- `GET /real-data-settings`
+- `PATCH /real-data-settings`
 
 Cloud routing is allowed only when OpenAI settings are enabled, the environment variable is present, the relevant role is explicitly allowed to use cloud, and execution mode is not `local_only` or `fallback_only`. If cloud is unavailable, the router falls back to Ollama/local or deterministic fallback and records why.
+
+OpenAI execution strategy:
+
+- API key source: `OPENAI_API_KEY` environment variable only.
+- The key is never stored in SQLite, localStorage, exports, or logs.
+- `fallback_only` forces deterministic local fallback and is intended for smoke tests/offline validation.
+- `local_only` blocks OpenAI even when a key exists.
+- Model roles control provider/model selection by task type.
+- Cost governance runs before OpenAI execution and can warn, require approval, or block.
+- OpenAI project budget alerts are monitoring thresholds, not hard stops. Mission Control's cost governance is the app-level guard.
+
+Useful checks:
+
+```bash
+curl http://127.0.0.1:8765/providers/openai/status
+curl -X POST http://127.0.0.1:8765/providers/openai/test
+curl http://127.0.0.1:8765/model-roles
+curl http://127.0.0.1:8765/cost/summary
+curl http://127.0.0.1:8765/real-data-settings
+```
+
+Real Data Mode:
+
+- `real_preferred` is the default.
+- Placeholder/sample data may be used only when real sources are not configured and the record is clearly labeled.
+- `no_placeholder` blocks placeholder/sample workflow modes.
+- Learning should treat sample/placeholder output as low-confidence and user-feedback-backed real outcomes as higher quality evidence.
 
 ## Mail / Admin Draft Integration
 

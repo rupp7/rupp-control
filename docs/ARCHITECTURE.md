@@ -133,6 +133,14 @@ The Model Router accepts agent name, task type, risk level, cost sensitivity, an
 
 The router may consider route feedback and agent performance summaries when selecting future routes. Negative feedback can lower the priority of a provider/model for a specific agent and task type, but the router still cannot silently escalate to paid/cloud providers unless they are configured and allowed.
 
+v1.5 adds role-based model mapping and cost governance:
+
+- `ModelRoleConfig` maps task roles such as `alfonzo_executive`, `critic_risk`, `research`, `drafting`, `ecommerce_ideation`, and `mail_drafting` to primary, secondary, and fallback providers.
+- OpenAI may be primary for Alfonzo and high-value reasoning only when configured, enabled, mode-permitted, and budget-allowed.
+- Ollama/local secondary routing remains available.
+- Deterministic fallback remains available for offline, smoke-test, provider-failure, and emergency continuity.
+- `CostGovernanceSettings`, `UsageLedgerEntry`, `CostDecision`, and `ModelPricingConfig` provide app-level spend control before cloud calls.
+
 ### Real Agent Execution Layer
 
 v0.7 adds a real execution layer behind the runtime router.
@@ -207,6 +215,12 @@ v1.4A focuses on reliability rather than feature expansion. Runtime synchronizat
 - Backend errors should return a consistent JSON shape with a message and recommended action.
 
 The development smoke test lives at `backend/scripts/smoke_test.py`, with curl examples in `docs/dev/SMOKE_TEST.md`.
+
+### Real Data Mode
+
+`RealDataSettings` controls whether workflows may use placeholder/sample records. Default mode is `real_preferred`: use real configured sources when available, allow placeholder/sample only when clearly labeled. `no_placeholder` blocks placeholder and sample workflow modes until real providers are configured.
+
+Learning and scoring should weight user feedback and real outcomes above placeholder/sample data. Records from placeholder workflows must remain visibly labeled as placeholder, sample, manual, imported, or model-generated.
 
 ### Feedback and Learning Loop
 

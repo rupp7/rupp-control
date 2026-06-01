@@ -389,7 +389,7 @@ export interface OrchestratorRun {
 
 export type AutonomyLevel = "manual" | "assisted" | "autonomous_safe_only" | "approval_required" | "disabled";
 export type CostSensitivity = "low" | "medium" | "high";
-export type ProviderStatus = "connected" | "configured" | "disconnected" | "not_configured" | "unavailable" | "error";
+export type ProviderStatus = "connected" | "configured" | "enabled" | "disabled" | "disconnected" | "not_configured" | "unavailable" | "error";
 
 export interface Division {
   id: string;
@@ -596,6 +596,13 @@ export interface OpenAIProviderStatus {
   alfonzoModel: string;
   criticModel: string;
   detail: string;
+  lastTestedAt?: string;
+  lastDurationMs?: number;
+  lastModel?: string;
+  inputTokenEstimate?: number;
+  outputTokenEstimate?: number;
+  estimatedCostUsd?: number;
+  errorCategory?: string;
 }
 
 export type MailProviderConnectionStatus = "not_configured" | "configured" | "connected" | "error" | "disabled";
@@ -848,6 +855,12 @@ export interface ModelRouteDecision {
   expectedSpeed?: "fast" | "moderate" | "slow" | "very_slow" | "unknown";
   expectedQuality?: "low" | "medium" | "high" | "unknown";
   warning?: string;
+  modelRole?: ModelRoleName;
+  costDecision?: string;
+  estimatedCostUsd?: number;
+  fallbackReason?: string;
+  roleConfigInfluence?: string;
+  costGovernanceInfluence?: string;
   createdAt: string;
 }
 
@@ -897,6 +910,10 @@ export interface AgentExecutionResult {
   completedAt?: string;
   durationMs?: number;
   timeoutSeconds?: number;
+  modelRole?: ModelRoleName;
+  costDecision?: string;
+  estimatedCostUsd?: number;
+  usageLedgerEntryId?: string;
   status: "completed" | "failed" | "timed_out" | "fallback_completed";
   missionPlanId?: string;
   missionStepId?: string;
@@ -990,6 +1007,142 @@ export interface AlfonzoStatus {
   recommendedAction: string;
   updatedAt: string;
 }
+
+export type ModelRoleName =
+  | "alfonzo_executive"
+  | "critic_risk"
+  | "research"
+  | "drafting"
+  | "classification"
+  | "summarization"
+  | "ecommerce_ideation"
+  | "mail_drafting"
+  | "code_review_planning"
+  | "fallback";
+
+export interface ModelRoleConfig {
+  id: string;
+  roleName: ModelRoleName;
+  primaryProvider: string;
+  primaryModel: string;
+  secondaryProvider: string;
+  secondaryModel: string;
+  fallbackProvider: string;
+  fallbackModel: string;
+  maxInputCharacters: number;
+  maxOutputCharacters: number;
+  temperature: number;
+  reasoningLevel?: string;
+  enabled: boolean;
+  notes: string;
+  updatedAt: string;
+}
+
+export type ModelRoleConfigPatch = Partial<
+  Pick<
+    ModelRoleConfig,
+    | "primaryProvider"
+    | "primaryModel"
+    | "secondaryProvider"
+    | "secondaryModel"
+    | "fallbackProvider"
+    | "fallbackModel"
+    | "maxInputCharacters"
+    | "maxOutputCharacters"
+    | "temperature"
+    | "reasoningLevel"
+    | "enabled"
+    | "notes"
+  >
+>;
+
+export interface CostGovernanceSettings {
+  id: string;
+  enabled: boolean;
+  monthlyBudgetUsd: number;
+  dailyBudgetUsd: number;
+  perRunBudgetUsd: number;
+  perCycleBudgetUsd: number;
+  warnAtPercent: number;
+  pauseAtPercent: number;
+  allowOverrideWithApproval: boolean;
+  hardStopWhenExceeded: boolean;
+  resetDayOfMonth: number;
+  updatedAt: string;
+}
+
+export type CostGovernanceSettingsPatch = Partial<Omit<CostGovernanceSettings, "id" | "updatedAt">>;
+
+export interface UsageLedgerEntry {
+  id: string;
+  provider: string;
+  model: string;
+  agentName: string;
+  division: string;
+  taskType: string;
+  missionPlanId?: string;
+  missionStepId?: string;
+  runCycleId?: string;
+  inputTokenEstimate: number;
+  outputTokenEstimate: number;
+  totalTokenEstimate: number;
+  estimatedCostUsd?: number;
+  actualCostUsd?: number;
+  durationMs?: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface CostDecision {
+  id: string;
+  requestedProvider: string;
+  requestedModel: string;
+  agentName: string;
+  taskType: string;
+  estimatedCostUsd?: number;
+  budgetRemainingDaily?: number;
+  budgetRemainingMonthly?: number;
+  decision: "allowed" | "allowed_with_warning" | "blocked_budget_exceeded" | "approval_required";
+  reason: string;
+  createdAt: string;
+}
+
+export interface CostSummary {
+  dailyEstimatedUsd: number;
+  monthlyEstimatedUsd: number;
+  dailyBudgetUsd: number;
+  monthlyBudgetUsd: number;
+  dailyRemainingUsd: number;
+  monthlyRemainingUsd: number;
+  recentUsageCount: number;
+  recentDecisions: CostDecision[];
+  warnings: string[];
+}
+
+export interface ModelPricingConfig {
+  id: string;
+  provider: string;
+  model: string;
+  inputPricePerMillionTokens?: number;
+  outputPricePerMillionTokens?: number;
+  notes: string;
+  updatedAt: string;
+}
+
+export type ModelPricingConfigPatch = Partial<Pick<ModelPricingConfig, "inputPricePerMillionTokens" | "outputPricePerMillionTokens" | "notes">>;
+
+export interface RealDataSettings {
+  id: string;
+  mode: "placeholder_allowed" | "real_preferred" | "real_only_when_configured" | "no_placeholder";
+  allowSampleData: boolean;
+  allowPlaceholderLeads: boolean;
+  allowPlaceholderEcommerceIdeas: boolean;
+  allowSampleMail: boolean;
+  requireSourceLabels: boolean;
+  updatedAt: string;
+}
+
+export type RealDataSettingsPatch = Partial<Omit<RealDataSettings, "id" | "updatedAt">>;
 
 export interface SchemaMigrationRecord {
   id: string;
@@ -1133,6 +1286,10 @@ export interface LearningInsight {
   confidence: number;
   impactScore: number;
   recommendedAction: string;
+  sourceQuality?: "high" | "medium" | "low";
+  basedOnRealData?: boolean;
+  sampleDataInfluence?: string;
+  confidenceReason?: string;
   createdAt: string;
 }
 

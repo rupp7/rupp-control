@@ -5,6 +5,7 @@ import { BusinessOpportunitiesPanel } from "./components/business/BusinessOpport
 import { AlfonzoCommandCenter } from "./components/command/AlfonzoCommandCenter";
 import { DoctrinePanel } from "./components/doctrine/DoctrinePanel";
 import { ExecutionControlCenter } from "./components/execution/ExecutionControlCenter";
+import { ModelCostControlCenter } from "./components/execution/ModelCostControlCenter";
 import { DashboardGrid } from "./components/layout/DashboardGrid";
 import { TopStatusBar } from "./components/layout/TopStatusBar";
 import { ActivityLog } from "./components/logs/ActivityLog";
@@ -43,6 +44,9 @@ import {
   fetchBackendTrends,
   fetchAgentExecutions,
   fetchAdminTasks,
+  fetchCostSettings,
+  fetchCostSummary,
+  fetchCostUsage,
   fetchEcommerceFeedback,
   fetchEcommerceIdeas,
   fetchEcommerceNiches,
@@ -54,6 +58,7 @@ import {
   fetchOllamaHealth,
   fetchOllamaModels,
   fetchOpenAIProviderStatus,
+  fetchOpenAIModelsConfig,
   fetchProductConcepts,
   fetchPricingAnalyses,
   fetchIPRiskReviews,
@@ -70,6 +75,7 @@ import {
   fetchDivisions,
   fetchMissionPlan,
   fetchModelProviders,
+  fetchModelRoleConfigs,
   fetchModelRouteDecisions,
   fetchAutonomousCycles,
   fetchAutonomousRoutines,
@@ -90,12 +96,17 @@ import {
   fetchRecommendationFeedback,
   fetchRouteFeedback,
   fetchScoringAdjustments,
+  fetchRealDataSettings,
   generateLearningInsights,
   importSampleMailMessages,
   optimizeExecutionForMachine,
   patchAutonomousRoutine,
+  patchCostSettings,
   patchEcommerceIdea,
   patchExecutionSettings,
+  patchModelRoleConfig,
+  patchOpenAIProviderSettings,
+  patchRealDataSettings,
   pauseAutonomousRun,
   recalculateAgentPerformance,
   recalculateScoringAdjustments,
@@ -104,6 +115,7 @@ import {
   requestMailSendApproval,
   resumeAutonomousRun,
   resetExecutionSettings,
+  resetLocalUsageLedger,
   resetBackendLocalData,
   runIntegrityCheck,
   runMailAdminReview,
@@ -150,6 +162,9 @@ import type {
   BusinessLead,
   BackupResponse,
   CommandCenterResponse,
+  CostGovernanceSettings,
+  CostGovernanceSettingsPatch,
+  CostSummary,
   DatabaseStatus,
   Division,
   EcommerceFeedback,
@@ -180,6 +195,9 @@ import type {
   Mission,
   MissionPlanDetail,
   ModelProvider,
+  ModelPricingConfig,
+  ModelRoleConfig,
+  ModelRoleConfigPatch,
   ModelRouteDecision,
   MissionStatus,
   MissionFeedback,
@@ -189,6 +207,7 @@ import type {
   OllamaHealth,
   OllamaModelInfo,
   OpenAIProviderStatus,
+  OpenAIProviderSettingsPatch,
   OrchestratorRun,
   PricingAnalysis,
   ProductConcept,
@@ -197,11 +216,14 @@ import type {
   RouteFeedback,
   RouteFeedbackRating,
   ScoringAdjustment,
+  RealDataSettings,
+  RealDataSettingsPatch,
   TrendItem,
   ToolAccessDecision,
   ToolDefinition,
   ToolExecutionRecord,
   ToolPermission,
+  UsageLedgerEntry,
   WebsiteAudit,
 } from "./types/mission";
 import {
@@ -281,6 +303,7 @@ function App() {
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [runtimeProfiles, setRuntimeProfiles] = useState<AgentRuntimeProfile[]>([]);
   const [modelProviders, setModelProviders] = useState<ModelProvider[]>([]);
+  const [modelRoles, setModelRoles] = useState<ModelRoleConfig[]>([]);
   const [routeDecisions, setRouteDecisions] = useState<ModelRouteDecision[]>([]);
   const [agentFeedback, setAgentFeedback] = useState<AgentFeedback[]>([]);
   const [missionFeedback, setMissionFeedback] = useState<MissionFeedback[]>([]);
@@ -307,6 +330,11 @@ function App() {
   const [ollamaHealth, setOllamaHealth] = useState<OllamaHealth>();
   const [ollamaModels, setOllamaModels] = useState<OllamaModelInfo[]>([]);
   const [openAIStatus, setOpenAIStatus] = useState<OpenAIProviderStatus>();
+  const [costSettings, setCostSettings] = useState<CostGovernanceSettings>();
+  const [costSummary, setCostSummary] = useState<CostSummary>();
+  const [usageLedger, setUsageLedger] = useState<UsageLedgerEntry[]>([]);
+  const [openAIModelConfigs, setOpenAIModelConfigs] = useState<ModelPricingConfig[]>([]);
+  const [realDataSettings, setRealDataSettings] = useState<RealDataSettings>();
   const [autonomousRunState, setAutonomousRunState] = useState<AutonomousRunState>();
   const [autonomousCycles, setAutonomousCycles] = useState<AutonomousRunCycle[]>([]);
   const [autonomousRoutines, setAutonomousRoutines] = useState<AutonomousRoutine[]>([]);
@@ -698,6 +726,7 @@ function App() {
         divisionData,
         profileData,
         providerData,
+        modelRoleData,
         decisionData,
         executionData,
         ollamaHealthData,
@@ -720,6 +749,11 @@ function App() {
         toolExecutionData,
         accessDecisionData,
         openAIStatusData,
+        openAIModelConfigData,
+        costSettingsData,
+        costSummaryData,
+        costUsageData,
+        realDataSettingsData,
         autonomousRunStateData,
         autonomousCycleData,
         autonomousRoutineData,
@@ -738,6 +772,7 @@ function App() {
         fetchDivisions(),
         fetchAgentRuntimeProfiles(),
         fetchModelProviders(),
+        fetchModelRoleConfigs(),
         fetchModelRouteDecisions(),
         fetchAgentExecutions(),
         fetchOllamaHealth().catch(
@@ -768,6 +803,11 @@ function App() {
         fetchToolExecutions(),
         fetchToolAccessDecisions(),
         fetchOpenAIProviderStatus(),
+        fetchOpenAIModelsConfig(),
+        fetchCostSettings(),
+        fetchCostSummary(),
+        fetchCostUsage(),
+        fetchRealDataSettings(),
         fetchAutonomousRunState(),
         fetchAutonomousCycles(),
         fetchAutonomousRoutines(),
@@ -786,6 +826,7 @@ function App() {
       setDivisions(divisionData);
       setRuntimeProfiles(profileData);
       setModelProviders(providerData);
+      setModelRoles(modelRoleData);
       setRouteDecisions(decisionData);
       setAgentExecutions(executionData);
       setOllamaHealth(ollamaHealthData);
@@ -809,6 +850,11 @@ function App() {
       setToolExecutions(toolExecutionData);
       setToolAccessDecisions(accessDecisionData);
       setOpenAIStatus(openAIStatusData);
+      setOpenAIModelConfigs(openAIModelConfigData);
+      setCostSettings(costSettingsData);
+      setCostSummary(costSummaryData);
+      setUsageLedger(costUsageData);
+      setRealDataSettings(realDataSettingsData);
       setAutonomousRunState(autonomousRunStateData);
       setAutonomousCycles(autonomousCycleData);
       setAutonomousRoutines(autonomousRoutineData);
@@ -1215,6 +1261,59 @@ function App() {
       ]);
     } catch {
       setActivityLog((current) => [createLog("Execution settings could not be updated because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function updateCostGovernance(patch: CostGovernanceSettingsPatch) {
+    try {
+      const settings = await patchCostSettings(patch);
+      setCostSettings(settings);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("Cost governance settings updated.", "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Cost governance settings could not be updated.", "warning"), ...current]);
+    }
+  }
+
+  async function updateOpenAISettings(patch: OpenAIProviderSettingsPatch) {
+    try {
+      await patchOpenAIProviderSettings(patch);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("OpenAI provider settings updated. API key remains environment-only.", "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("OpenAI provider settings could not be updated.", "warning"), ...current]);
+    }
+  }
+
+  async function updateModelRole(roleId: string, patch: ModelRoleConfigPatch) {
+    try {
+      const role = await patchModelRoleConfig(roleId, patch);
+      setModelRoles((current) => current.map((item) => (item.id === role.id ? role : item)));
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Model role updated: ${role.roleName.replace(/_/g, " ")}.`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Model role mapping could not be updated.", "warning"), ...current]);
+    }
+  }
+
+  async function updateRealDataMode(patch: RealDataSettingsPatch) {
+    try {
+      const settings = await patchRealDataSettings(patch);
+      setRealDataSettings(settings);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Real Data Mode updated: ${settings.mode.replace(/_/g, " ")}.`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Real Data Mode could not be updated.", "warning"), ...current]);
+    }
+  }
+
+  async function clearUsageLedger() {
+    try {
+      await resetLocalUsageLedger();
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("Local model usage ledger reset.", "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Usage ledger reset failed.", "warning"), ...current]);
     }
   }
 
@@ -1938,6 +2037,21 @@ function App() {
               onGenerateRecommendations={generateExecutionRecommendations}
               onBenchmarkModel={runModelBenchmark}
               onBenchmarkAll={runAllModelBenchmarks}
+            />
+            <ModelCostControlCenter
+              openAIStatus={openAIStatus}
+              modelRoles={modelRoles}
+              costSettings={costSettings}
+              costSummary={costSummary}
+              usageLedger={usageLedger}
+              pricingConfigs={openAIModelConfigs}
+              realDataSettings={realDataSettings}
+              onPatchCostSettings={updateCostGovernance}
+              onPatchOpenAISettings={updateOpenAISettings}
+              onPatchModelRole={updateModelRole}
+              onPatchRealDataSettings={updateRealDataMode}
+              onResetUsageLedger={clearUsageLedger}
+              onTestOpenAIProvider={testOpenAIProviderConnection}
             />
             <SystemStatusPanel serviceHealth={systemStatus} onCheckBackend={testBackendHealth} />
             <IntegrationsPanel />

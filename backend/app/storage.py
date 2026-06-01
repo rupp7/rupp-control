@@ -16,6 +16,9 @@ from .models import (
     BusinessLead,
     BusinessLeadCreate,
     BusinessLeadPatch,
+    CostDecision,
+    CostGovernanceSettings,
+    CostGovernanceSettingsPatch,
     DigitalPresenceAudit,
     AgentRuntimeProfile,
     AgentRuntimeProfileCreate,
@@ -75,6 +78,10 @@ from .models import (
     ProductConcept,
     ModelProvider,
     ModelProviderPatch,
+    ModelPricingConfig,
+    ModelPricingConfigPatch,
+    ModelRoleConfig,
+    ModelRoleConfigPatch,
     ModelRouteDecision,
     RecommendationFeedback,
     RecommendationFeedbackCreate,
@@ -92,6 +99,9 @@ from .models import (
     ToolExecutionRecord,
     ToolPermission,
     ToolPermissionPatch,
+    RealDataSettings,
+    RealDataSettingsPatch,
+    UsageLedgerEntry,
     WebsiteAudit,
     WorkflowRun,
     MailDraftTask,
@@ -466,6 +476,91 @@ class SQLiteStore:
         data.update(patch_data)
         data["updatedAt"] = now_iso()
         return self.save_openai_settings(OpenAIProviderSettings(**data))
+
+    def save_model_role_config(self, config: ModelRoleConfig) -> ModelRoleConfig:
+        self._insert_payload("model_role_configs", config.id, config.model_dump(), config.updatedAt, replace=True)
+        return config
+
+    def list_model_role_configs(self) -> List[ModelRoleConfig]:
+        return [ModelRoleConfig(**json.loads(row["payload"])) for row in self._list_rows("model_role_configs")]
+
+    def get_model_role_config(self, config_id: str) -> ModelRoleConfig | None:
+        row = self._get_row("model_role_configs", config_id)
+        return ModelRoleConfig(**json.loads(row["payload"])) if row else None
+
+    def update_model_role_config(self, config_id: str, patch: ModelRoleConfigPatch) -> ModelRoleConfig | None:
+        current = self.get_model_role_config(config_id)
+        if current is None:
+            return None
+        data = current.model_dump()
+        data.update({key: value for key, value in patch.model_dump(exclude_unset=True).items() if value is not None})
+        data["updatedAt"] = now_iso()
+        return self.save_model_role_config(ModelRoleConfig(**data))
+
+    def get_cost_settings(self) -> CostGovernanceSettings | None:
+        row = self._get_row("cost_governance_settings", "default")
+        return CostGovernanceSettings(**json.loads(row["payload"])) if row else None
+
+    def save_cost_settings(self, settings: CostGovernanceSettings) -> CostGovernanceSettings:
+        self._insert_payload("cost_governance_settings", settings.id, settings.model_dump(), settings.updatedAt, replace=True)
+        return settings
+
+    def update_cost_settings(self, patch: CostGovernanceSettingsPatch) -> CostGovernanceSettings:
+        current = self.get_cost_settings() or CostGovernanceSettings(updatedAt=now_iso())
+        data = current.model_dump()
+        data.update({key: value for key, value in patch.model_dump(exclude_unset=True).items() if value is not None})
+        data["updatedAt"] = now_iso()
+        return self.save_cost_settings(CostGovernanceSettings(**data))
+
+    def save_usage_ledger_entry(self, entry: UsageLedgerEntry) -> UsageLedgerEntry:
+        self._insert_payload("usage_ledger", entry.id, entry.model_dump(), entry.createdAt, replace=True)
+        return entry
+
+    def list_usage_ledger(self) -> List[UsageLedgerEntry]:
+        return [UsageLedgerEntry(**json.loads(row["payload"])) for row in self._list_rows("usage_ledger")]
+
+    def save_cost_decision(self, decision: CostDecision) -> CostDecision:
+        self._insert_payload("cost_decisions", decision.id, decision.model_dump(), decision.createdAt, replace=True)
+        return decision
+
+    def list_cost_decisions(self) -> List[CostDecision]:
+        return [CostDecision(**json.loads(row["payload"])) for row in self._list_rows("cost_decisions")]
+
+    def reset_usage_ledger(self) -> None:
+        with self._connect() as connection:
+            connection.execute("DELETE FROM usage_ledger")
+            connection.execute("DELETE FROM cost_decisions")
+
+    def save_model_pricing_config(self, config: ModelPricingConfig) -> ModelPricingConfig:
+        self._insert_payload("model_pricing_configs", config.id, config.model_dump(), config.updatedAt, replace=True)
+        return config
+
+    def list_model_pricing_configs(self) -> List[ModelPricingConfig]:
+        return [ModelPricingConfig(**json.loads(row["payload"])) for row in self._list_rows("model_pricing_configs")]
+
+    def update_model_pricing_config(self, config_id: str, patch: ModelPricingConfigPatch) -> ModelPricingConfig | None:
+        row = self._get_row("model_pricing_configs", config_id)
+        if row is None:
+            return None
+        data = json.loads(row["payload"])
+        data.update({key: value for key, value in patch.model_dump(exclude_unset=True).items() if value is not None})
+        data["updatedAt"] = now_iso()
+        return self.save_model_pricing_config(ModelPricingConfig(**data))
+
+    def get_real_data_settings(self) -> RealDataSettings | None:
+        row = self._get_row("real_data_settings", "default")
+        return RealDataSettings(**json.loads(row["payload"])) if row else None
+
+    def save_real_data_settings(self, settings: RealDataSettings) -> RealDataSettings:
+        self._insert_payload("real_data_settings", settings.id, settings.model_dump(), settings.updatedAt, replace=True)
+        return settings
+
+    def update_real_data_settings(self, patch: RealDataSettingsPatch) -> RealDataSettings:
+        current = self.get_real_data_settings() or RealDataSettings(updatedAt=now_iso())
+        data = current.model_dump()
+        data.update({key: value for key, value in patch.model_dump(exclude_unset=True).items() if value is not None})
+        data["updatedAt"] = now_iso()
+        return self.save_real_data_settings(RealDataSettings(**data))
 
     def get_autonomous_run_state(self) -> AutonomousRunState | None:
         row = self._get_row("autonomous_run_state", "default")

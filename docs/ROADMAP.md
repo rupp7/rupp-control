@@ -148,7 +148,6 @@
 
 ## v1.4A - System QA, Repair, Runtime Sync, and Optimization
 
-- Current milestone.
 - Stabilize Run Mode so cycles start, run safe routines, create clear summaries, stop cleanly, and do not remain permanently stuck as `running`.
 - Make Alfonzo runtime status a single source of truth across Command Center, Run Mode, Execution Control, Runtime, and mission-step views.
 - Keep execution settings, provider/model selection, fallback mode, OpenAI/Ollama availability, route decisions, and UI status in sync after settings changes.
@@ -156,34 +155,40 @@
 - Add smoke-test tooling and a standard startup/testing checklist.
 - Improve user-facing error messages, backend reconnect behavior, and diagnostics without adding new autonomous external capabilities.
 
-## v1.4B - Stabilization, Speed, and Real Tool Readiness
+## v1.5 - OpenAI Primary Execution + Cost Governance + Real Data Mode
 
-- Continue repair work if v1.4A exposes performance or readiness gaps.
+- Current milestone.
+- Make OpenAI the primary provider for Alfonzo executive planning and high-value reasoning when `OPENAI_API_KEY` exists, the provider is enabled, role config permits it, and cost governance allows it.
+- Keep Ollama/local secondary routes and deterministic fallback for offline, smoke-test, provider failure, and emergency continuity.
+- Add role-based model mapping for Alfonzo, Critic/Risk, research, drafting, summarization, classification, E-Commerce ideation, mail drafting, code review planning, and fallback.
+- Add app-level cost governance, usage ledger, cost decisions, local pricing config, and budget warnings/blocks.
+- Add Real Data Mode so placeholder/sample workflows are labeled and can be restricted or blocked.
+- Add Model & Cost Control UI under Tools & Access.
 
-## v1.5 - Real Gmail OAuth + Draft/Read Integration
+## v1.6 - Real Gmail OAuth + Draft/Read Integration
 
 - Add safe Gmail OAuth, inbox read, and provider draft support. Sending remains approval-gated.
 
-## v1.6 - Scheduler / Recurring Autonomous Operations
+## v1.7 - Scheduler / Recurring Autonomous Operations
 
 - Add recurring autonomous scans and review queues.
 
-## v1.7 - Codex Builder Agent Integration
+## v1.8 - Codex Builder Agent Integration
 
 - Add supervised Codex Builder Agent integration with reviewable diffs and approval before file changes.
 
-## v1.8 - E-Commerce Real Draft Integrations
+## v1.9 - E-Commerce Real Draft Integrations
 
 - Add sandbox/draft-only Etsy, Shopify, and Printify provider readiness where safe.
 
-## v1.9 - Content Creation Division
+## v2.0 - Content Creation Division
 
 - Add content strategy, draft workflows, repurposing, and publishing approval gates.
 
-## v2.0 - Agent Hubs / Gamified UI
+## v2.1 - Agent Hubs / Gamified UI
 
 - Add individual agent hubs, progression, agent unlock/progression, and command center state.
 
-## Later - Welcome, Autostart, and Remote Control
+## Later - Welcome, Autostart, Remote Control, and Supervised Self-Improvement
 
 - Add welcome screen, optional open-at-login/autostart, OpenClaw remote control, and supervised codebase self-improvement after runtime stability is solid.

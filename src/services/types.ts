@@ -1,4 +1,4 @@
-export type ServiceConnectionStatus = "connected" | "configured" | "disconnected" | "not_configured" | "unavailable" | "error";
+export type ServiceConnectionStatus = "connected" | "configured" | "enabled" | "disabled" | "disconnected" | "not_configured" | "unavailable" | "error";
 
 export interface ServiceHealth {
   id: string;
