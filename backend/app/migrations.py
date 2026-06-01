@@ -66,6 +66,14 @@ PAYLOAD_TABLES = [
     "mail_drafts",
     "mail_workflow_runs",
     "admin_tasks",
+    "ecommerce_product_ideas",
+    "ecommerce_niches",
+    "product_concepts",
+    "listing_drafts",
+    "pricing_analyses",
+    "ip_risk_reviews",
+    "ecommerce_workflow_runs",
+    "ecommerce_feedback",
 ]
 
 
@@ -105,6 +113,14 @@ def _create_tool_access_tables(connection) -> None:
         "mail_drafts",
         "mail_workflow_runs",
         "admin_tasks",
+        "ecommerce_product_ideas",
+        "ecommerce_niches",
+        "product_concepts",
+        "listing_drafts",
+        "pricing_analyses",
+        "ip_risk_reviews",
+        "ecommerce_workflow_runs",
+        "ecommerce_feedback",
     ]:
         connection.execute(
             f"""
@@ -126,4 +142,5 @@ MIGRATIONS = [
     Migration(version=3, name="create_tool_access_tables", apply=_create_tool_access_tables),
     Migration(version=4, name="create_autonomous_run_tables", apply=_create_tool_access_tables),
     Migration(version=5, name="create_mail_admin_tables", apply=_create_tool_access_tables),
+    Migration(version=6, name="create_ecommerce_tables", apply=_create_tool_access_tables),
 ]

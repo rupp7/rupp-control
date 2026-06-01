@@ -303,3 +303,26 @@ v1.2 adds the Mail / Admin division. Preserve these rules:
 - Sending remains blocked in this milestone even if a draft has approval, because live Gmail sending is not implemented yet.
 
 Mail/Admin agents include Mail Triage Agent, Email Draft Agent, Follow-Up Agent, Admin Task Agent, Inbox Summary Agent, Outreach Review Agent, and Mail Risk / Compliance Agent. Keep their work draft-first and local unless a future secure provider layer is added.
+
+## E-Commerce Division Foundation
+
+v1.3 adds E-Commerce as a first-class division behind Alfonzo Command Center. Do not add a separate primary command box for commerce. Alfonzo should classify commerce goals and route them into E-Commerce Opportunity Scan.
+
+Preserve these E-Commerce records:
+
+- `EcommerceProductIdea`
+- `EcommerceNiche`
+- `ProductConcept`
+- `ListingDraft`
+- `PricingAnalysis`
+- `IPRiskReview`
+- `EcommerceWorkflowRun`
+- `EcommerceFeedback`
+
+Preserve these agent/tool boundaries:
+
+- E-Commerce agents may research, score, draft, estimate, tag, and run heuristic IP reviews.
+- Etsy, Shopify, Printify, supplier, payment, ad, order, sample, and publishing actions are not connected.
+- IP/trademark review is not legal advice.
+- Publishing, live product creation, store changes, supplier contact, ads, orders, samples, paid APIs, purchases, and spending money require approval before any future integration can act.
+- E-Commerce records must persist in SQLite and must not be reduced to localStorage or in-memory-only state.

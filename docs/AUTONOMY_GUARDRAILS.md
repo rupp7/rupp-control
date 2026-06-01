@@ -286,3 +286,32 @@ Blocked or approval-gated:
 - contacting leads or clients
 
 OAuth secrets, access tokens, refresh tokens, mailbox credentials, and API keys must not be stored in SQLite or exported. Future Gmail integration must use a secure credential path and still keep sending behind approval gates.
+
+## E-Commerce Rule
+
+E-Commerce workflows are research, scoring, drafting, and review only.
+
+Allowed without external action:
+
+- generating product ideas
+- validating niches with local/deterministic or configured model reasoning
+- creating Printify-style product concepts without creating live products
+- drafting Etsy/Shopify/Printify listing copy locally
+- creating pricing and margin estimates
+- creating SEO tags and keywords
+- running IP/trademark heuristic screens with a clear not-legal-advice disclaimer
+- storing local feedback and learning signals
+
+Blocked or approval-gated:
+
+- publishing Etsy listings
+- creating or publishing Shopify products/pages
+- creating Printify products
+- placing orders or buying samples
+- contacting suppliers
+- using paid APIs
+- running ads
+- spending money
+- making legal certainty claims about IP/trademarks
+
+Draft mode must never be presented as a live marketplace integration. If a marketplace provider is not configured, the system must say so clearly.

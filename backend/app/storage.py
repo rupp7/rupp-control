@@ -25,6 +25,14 @@ from .models import (
     AgentExecutionResult,
     AgentPerformanceSummary,
     Division,
+    EcommerceFeedback,
+    EcommerceFeedbackCreate,
+    EcommerceNiche,
+    EcommerceNicheCreate,
+    EcommerceProductIdea,
+    EcommerceProductIdeaCreate,
+    EcommerceProductIdeaPatch,
+    EcommerceWorkflowRun,
     LeadOutcome,
     LeadFeedback,
     LeadFeedbackCreate,
@@ -59,8 +67,12 @@ from .models import (
     ExecutionSettings,
     ExecutionSettingsPatch,
     IntegrityCheckResponse,
+    IPRiskReview,
+    ListingDraft,
     OutreachDraft,
     OrchestratorRun,
+    PricingAnalysis,
+    ProductConcept,
     ModelProvider,
     ModelProviderPatch,
     ModelRouteDecision,
@@ -582,6 +594,89 @@ class SQLiteStore:
         data["updatedAt"] = now_iso()
         return self.save_admin_task(AdminTask(**data))
 
+    def create_ecommerce_idea(self, payload: EcommerceProductIdeaCreate | dict) -> EcommerceProductIdea:
+        now = now_iso()
+        data = payload if isinstance(payload, dict) else payload.model_dump()
+        idea = EcommerceProductIdea(**data, id=new_id(), createdAt=now, updatedAt=now)
+        return self.save_ecommerce_idea(idea)
+
+    def save_ecommerce_idea(self, idea: EcommerceProductIdea) -> EcommerceProductIdea:
+        self._insert_payload("ecommerce_product_ideas", idea.id, idea.model_dump(), idea.createdAt, replace=True)
+        return idea
+
+    def list_ecommerce_ideas(self) -> List[EcommerceProductIdea]:
+        return [EcommerceProductIdea(**json.loads(row["payload"])) for row in self._list_rows("ecommerce_product_ideas")]
+
+    def get_ecommerce_idea(self, idea_id: str) -> EcommerceProductIdea | None:
+        row = self._get_row("ecommerce_product_ideas", idea_id)
+        return EcommerceProductIdea(**json.loads(row["payload"])) if row else None
+
+    def update_ecommerce_idea(self, idea_id: str, patch: EcommerceProductIdeaPatch | dict) -> EcommerceProductIdea | None:
+        current = self.get_ecommerce_idea(idea_id)
+        if current is None:
+            return None
+        patch_data = patch if isinstance(patch, dict) else patch.model_dump(exclude_none=True)
+        data = current.model_dump()
+        data.update(patch_data)
+        data["updatedAt"] = now_iso()
+        return self.save_ecommerce_idea(EcommerceProductIdea(**data))
+
+    def create_ecommerce_niche(self, payload: EcommerceNicheCreate | dict) -> EcommerceNiche:
+        now = now_iso()
+        data = payload if isinstance(payload, dict) else payload.model_dump()
+        niche = EcommerceNiche(**data, id=new_id(), createdAt=now, updatedAt=now)
+        return self.save_ecommerce_niche(niche)
+
+    def save_ecommerce_niche(self, niche: EcommerceNiche) -> EcommerceNiche:
+        self._insert_payload("ecommerce_niches", niche.id, niche.model_dump(), niche.createdAt, replace=True)
+        return niche
+
+    def list_ecommerce_niches(self) -> List[EcommerceNiche]:
+        return [EcommerceNiche(**json.loads(row["payload"])) for row in self._list_rows("ecommerce_niches")]
+
+    def save_product_concept(self, concept: ProductConcept) -> ProductConcept:
+        self._insert_payload("product_concepts", concept.id, concept.model_dump(), concept.createdAt, replace=True)
+        return concept
+
+    def list_product_concepts(self) -> List[ProductConcept]:
+        return [ProductConcept(**json.loads(row["payload"])) for row in self._list_rows("product_concepts")]
+
+    def save_listing_draft(self, draft: ListingDraft) -> ListingDraft:
+        self._insert_payload("listing_drafts", draft.id, draft.model_dump(), draft.createdAt, replace=True)
+        return draft
+
+    def list_listing_drafts(self) -> List[ListingDraft]:
+        return [ListingDraft(**json.loads(row["payload"])) for row in self._list_rows("listing_drafts")]
+
+    def save_pricing_analysis(self, analysis: PricingAnalysis) -> PricingAnalysis:
+        self._insert_payload("pricing_analyses", analysis.id, analysis.model_dump(), analysis.createdAt, replace=True)
+        return analysis
+
+    def list_pricing_analyses(self) -> List[PricingAnalysis]:
+        return [PricingAnalysis(**json.loads(row["payload"])) for row in self._list_rows("pricing_analyses")]
+
+    def save_ip_risk_review(self, review: IPRiskReview) -> IPRiskReview:
+        self._insert_payload("ip_risk_reviews", review.id, review.model_dump(), review.createdAt, replace=True)
+        return review
+
+    def list_ip_risk_reviews(self) -> List[IPRiskReview]:
+        return [IPRiskReview(**json.loads(row["payload"])) for row in self._list_rows("ip_risk_reviews")]
+
+    def save_ecommerce_workflow_run(self, run: EcommerceWorkflowRun) -> EcommerceWorkflowRun:
+        self._insert_payload("ecommerce_workflow_runs", run.id, run.model_dump(), run.createdAt, replace=True)
+        return run
+
+    def list_ecommerce_workflow_runs(self) -> List[EcommerceWorkflowRun]:
+        return [EcommerceWorkflowRun(**json.loads(row["payload"])) for row in self._list_rows("ecommerce_workflow_runs")]
+
+    def create_ecommerce_feedback(self, payload: EcommerceFeedbackCreate) -> EcommerceFeedback:
+        feedback = EcommerceFeedback(**payload.model_dump(), id=new_id(), createdAt=now_iso())
+        self._insert_payload("ecommerce_feedback", feedback.id, feedback.model_dump(), feedback.createdAt, replace=True)
+        return feedback
+
+    def list_ecommerce_feedback(self) -> List[EcommerceFeedback]:
+        return [EcommerceFeedback(**json.loads(row["payload"])) for row in self._list_rows("ecommerce_feedback")]
+
     def save_tool_execution(self, execution: ToolExecutionRecord) -> ToolExecutionRecord:
         self._insert_payload("tool_executions", execution.id, execution.model_dump(), execution.startedAt, replace=True)
         return execution
@@ -791,6 +886,14 @@ class SQLiteStore:
             mailDrafts=self.list_mail_drafts(),
             mailWorkflowRuns=self.list_mail_workflow_runs(),
             adminTasks=self.list_admin_tasks(),
+            ecommerceIdeas=self.list_ecommerce_ideas(),
+            ecommerceNiches=self.list_ecommerce_niches(),
+            productConcepts=self.list_product_concepts(),
+            listingDrafts=self.list_listing_drafts(),
+            pricingAnalyses=self.list_pricing_analyses(),
+            ipRiskReviews=self.list_ip_risk_reviews(),
+            ecommerceWorkflowRuns=self.list_ecommerce_workflow_runs(),
+            ecommerceFeedback=self.list_ecommerce_feedback(),
             executionSettings=self.get_execution_settings(),
             executionRecommendations=self.list_execution_recommendations(),
             modelBenchmarkResults=self.list_model_benchmark_results(),
@@ -839,7 +942,7 @@ class SQLiteStore:
         orphaned_gates = [
             gate.id for gate in self.list_approval_gates()
             if (
-                gate.missionPlanId not in {"autonomous-run", "mail-admin", "tool-access"}
+                gate.missionPlanId not in {"autonomous-run", "mail-admin", "tool-access", "ecommerce"}
                 and self.get_mission_plan(gate.missionPlanId) is None
             )
             or (gate.missionStepId and self.get_mission_step(gate.missionStepId) is None)

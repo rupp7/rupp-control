@@ -36,7 +36,7 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
     for item in [
             ("command", "Command", "Executive planning, orchestration, approvals, and final judgment.", ["Alfonzo - Boss Agent", "Critic / Risk Agent"], False),
             ("local-business", "Local Business", "Florida and future local-business lead intelligence workflows.", ["Florida Local Business Scout", "Digital Presence Detective", "Website Audit Agent"], False),
-            ("ecommerce", "E-Commerce", "Product research, listing drafts, marketplace operations, and commerce guardrails.", ["E-Commerce Product Research Agent", "Listing Draft Agent"], True),
+            ("ecommerce", "E-Commerce", "Researches, validates, scores, and drafts product opportunities for Etsy, Printify, Shopify, and dropshipping. Live integrations are not configured.", ["E-Commerce Product Trend Scout", "Niche Validation Agent", "Printify Product Concept Agent", "Etsy Listing Draft Agent", "IP / Trademark Risk Agent"], True),
             ("content", "Content Creation", "Content strategy, drafts, repurposing, and publishing preparation.", ["Content Strategy Agent"], True),
             ("market-intel", "Market Intelligence", "Trends, news, competitive signals, and opportunity research.", ["Market Trends Agent"], False),
             ("builder", "Builder / Coding", "Codex-backed software build, test, and refactor missions.", ["Builder Agent"], True),
@@ -47,6 +47,10 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
     ]:
         if item[0] not in existing_divisions:
             store.save_division(Division(id=item[0], name=item[1], description=item[2], status="needs_setup" if item[4] else "active", agents=item[3], requiresSetup=item[4], createdAt=now, updatedAt=now))
+        elif item[0] == "ecommerce":
+            current = next((division for division in store.list_divisions() if division.id == "ecommerce"), None)
+            if current is not None:
+                store.save_division(current.model_copy(update={"description": item[2], "agents": item[3], "requiresSetup": item[4], "status": "needs_setup", "updatedAt": now}))
 
     if not store.list_model_providers():
         for provider in [
@@ -71,6 +75,16 @@ def ensure_runtime_defaults(store: SQLiteStore) -> None:
             ("Outreach Draft Agent", "Local Business", "Creates draft-only outreach copy requiring approval before contact.", "deterministic-local", "outreach-template-rules", "deterministic-local", "outreach-template-rules", ["drafting"], "assisted", "low", "medium"),
             ("E-Commerce Product Research Agent", "E-Commerce", "Product, market, and marketplace draft research.", "openai-cloud", "mid/high reasoning", "deterministic-local", "commerce-research-stub", ["product_research"], "autonomous_safe_only", "medium", "medium"),
             ("Listing Draft Agent", "E-Commerce", "Marketplace listing draft writing.", "openai-cloud", "writing model", "deterministic-local", "listing-template-stub", ["drafting"], "assisted", "low", "medium"),
+            ("E-Commerce Product Trend Scout", "E-Commerce", "Identifies product and niche opportunity signals for marketplace draft workflows.", "deterministic-local", "commerce-trend-rules", "deterministic-local", "commerce-trend-rules", ["product_research", "classification"], "autonomous_safe_only", "medium", "high"),
+            ("Niche Validation Agent", "E-Commerce", "Scores niche demand, competition, difficulty, platform fit, and profitability assumptions.", "deterministic-local", "niche-validation-rules", "deterministic-local", "niche-validation-rules", ["validation", "scoring"], "autonomous_safe_only", "medium", "high"),
+            ("AI Dropshipping Research Agent", "E-Commerce", "Evaluates dropshipping angles in research mode. Supplier contact and orders remain blocked.", "deterministic-local", "dropshipping-research-rules", "deterministic-local", "dropshipping-research-rules", ["research", "supplier_risk"], "assisted", "medium", "high"),
+            ("Printify Product Concept Agent", "E-Commerce", "Creates print-on-demand product concepts without creating live Printify products.", "deterministic-local", "printify-concept-rules", "deterministic-local", "printify-concept-rules", ["concept_generation", "drafting"], "assisted", "medium", "medium"),
+            ("Etsy Listing Draft Agent", "E-Commerce", "Creates Etsy listing copy, bullets, keywords, and tags in draft mode only.", "deterministic-local", "etsy-listing-rules", "deterministic-local", "etsy-listing-rules", ["listing_draft", "seo"], "assisted", "low", "medium"),
+            ("Shopify Store Planning Agent", "E-Commerce", "Plans Shopify product pages and store structure without touching live stores.", "deterministic-local", "shopify-planning-rules", "deterministic-local", "shopify-planning-rules", ["store_planning"], "assisted", "medium", "medium"),
+            ("E-Commerce Pricing Agent", "E-Commerce", "Creates pricing and margin estimates with explicit assumptions.", "deterministic-local", "pricing-estimate-rules", "deterministic-local", "pricing-estimate-rules", ["pricing", "margin"], "autonomous_safe_only", "low", "high"),
+            ("SEO Tags Agent", "E-Commerce", "Creates marketplace SEO keywords and tags for drafts.", "deterministic-local", "seo-tags-rules", "deterministic-local", "seo-tags-rules", ["seo", "classification"], "autonomous_safe_only", "low", "high"),
+            ("IP / Trademark Risk Agent", "E-Commerce", "Runs heuristic IP/trademark risk screens and blocks legal certainty claims.", "deterministic-local", "ip-risk-heuristic-rules", "deterministic-local", "ip-risk-heuristic-rules", ["risk_review", "policy"], "autonomous_safe_only", "medium", "high"),
+            ("E-Commerce Critic Agent", "E-Commerce", "Reviews product ideas for commodity risk, low margin, weak demand, and unsafe action requests.", "deterministic-local", "commerce-critic-rules", "deterministic-local", "commerce-critic-rules", ["risk_review", "quality_review"], "autonomous_safe_only", "medium", "medium"),
             ("Content Strategy Agent", "Content Creation", "Content strategy and draft creation.", "deterministic-local", "content-template-stub", "deterministic-local", "content-template-stub", ["content_strategy", "drafting"], "assisted", "low", "medium"),
             ("Builder Agent", "Builder / Coding", "Code changes, tests, scaffolding, and build work.", "codex-cli", "Codex CLI", "deterministic-local", "coding-plan-stub", ["coding", "tests"], "approval_required", "low", "low"),
             ("Memory Learning Agent", "Memory / Learning", "Pattern summaries, lessons, and scoring memory.", "deterministic-local", "memory-summary-rules", "deterministic-local", "memory-summary-rules", ["summarization", "learning"], "autonomous_safe_only", "low", "high"),

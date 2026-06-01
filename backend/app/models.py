@@ -102,6 +102,26 @@ MailCategory = Literal["work", "lead", "support", "personal", "finance", "school
 MailDraftStatusV2 = Literal["local_draft", "provider_draft_created", "needs_review", "approved_to_send", "sent", "rejected", "archived"]
 AdminTaskCategory = Literal["email", "follow_up", "research", "scheduling", "document", "project", "finance", "other"]
 AdminTaskStatus = Literal["todo", "in_progress", "waiting_approval", "completed", "archived"]
+EcommercePlatform = Literal["etsy", "printify", "shopify", "dropshipping", "other"]
+EcommercePlatformFocus = Literal["etsy", "printify", "shopify", "dropshipping", "all"]
+EcommerceSignalLevel = Literal["low", "medium", "high", "unknown"]
+EcommerceIdeaStatus = Literal["idea", "researching", "validated", "rejected", "draft_ready", "awaiting_approval", "archived"]
+EcommerceSourceType = Literal["placeholder", "manual", "imported", "researched", "model_generated"]
+ProductConceptStatus = Literal["concept", "needs_review", "approved_to_prepare", "rejected", "archived"]
+ListingDraftStatus = Literal["draft", "needs_review", "approved_to_prepare", "rejected", "archived"]
+PricingTier = Literal["budget", "mid", "premium", "unknown"]
+EcommerceFeedbackType = Literal[
+    "good_idea",
+    "bad_idea",
+    "high_potential",
+    "too_competitive",
+    "too_risky",
+    "low_margin",
+    "wrong_niche",
+    "needs_more_research",
+    "draft_useful",
+    "draft_weak",
+]
 
 
 class Agent(BaseModel):
@@ -979,6 +999,168 @@ class MailAdminReviewRequest(BaseModel):
     maxMessages: int = Field(default=5, ge=1, le=25)
 
 
+class EcommerceProductIdeaCreate(BaseModel):
+    title: str
+    niche: str
+    productType: str
+    platformTargets: List[EcommercePlatform] = Field(default_factory=list)
+    targetAudience: str = ""
+    trendSignal: str = ""
+    problemSolved: str = ""
+    uniquenessAngle: str = ""
+    estimatedDemand: EcommerceSignalLevel = "unknown"
+    competitionLevel: EcommerceSignalLevel = "unknown"
+    difficultyScore: int = Field(default=50, ge=1, le=100)
+    opportunityScore: int = Field(default=50, ge=1, le=100)
+    confidenceScore: int = Field(default=45, ge=1, le=100)
+    riskLevel: RiskLevel = "medium"
+    status: EcommerceIdeaStatus = "idea"
+    sourceType: EcommerceSourceType = "manual"
+    createdByAgent: str = "E-Commerce Product Trend Scout"
+
+
+class EcommerceProductIdea(EcommerceProductIdeaCreate):
+    id: str
+    createdAt: str
+    updatedAt: str
+
+
+class EcommerceProductIdeaPatch(BaseModel):
+    title: Optional[str] = None
+    niche: Optional[str] = None
+    productType: Optional[str] = None
+    platformTargets: Optional[List[EcommercePlatform]] = None
+    targetAudience: Optional[str] = None
+    trendSignal: Optional[str] = None
+    problemSolved: Optional[str] = None
+    uniquenessAngle: Optional[str] = None
+    estimatedDemand: Optional[EcommerceSignalLevel] = None
+    competitionLevel: Optional[EcommerceSignalLevel] = None
+    difficultyScore: Optional[int] = Field(default=None, ge=1, le=100)
+    opportunityScore: Optional[int] = Field(default=None, ge=1, le=100)
+    confidenceScore: Optional[int] = Field(default=None, ge=1, le=100)
+    riskLevel: Optional[RiskLevel] = None
+    status: Optional[EcommerceIdeaStatus] = None
+    sourceType: Optional[EcommerceSourceType] = None
+    createdByAgent: Optional[str] = None
+
+
+class EcommerceNicheCreate(BaseModel):
+    name: str
+    description: str
+    targetAudience: str
+    trendSignals: List[str] = Field(default_factory=list)
+    demandScore: int = Field(default=50, ge=1, le=100)
+    competitionScore: int = Field(default=50, ge=1, le=100)
+    profitabilityScore: int = Field(default=50, ge=1, le=100)
+    difficultyScore: int = Field(default=50, ge=1, le=100)
+    riskScore: int = Field(default=35, ge=1, le=100)
+    overallScore: int = Field(default=50, ge=1, le=100)
+    recommendedPlatforms: List[EcommercePlatform] = Field(default_factory=list)
+    notes: str = ""
+
+
+class EcommerceNiche(EcommerceNicheCreate):
+    id: str
+    createdAt: str
+    updatedAt: str
+
+
+class ProductConcept(BaseModel):
+    id: str
+    productIdeaId: Optional[str] = None
+    title: str
+    productType: str
+    designDirection: str
+    mockupDescription: str
+    printifyProductSuggestion: str
+    variations: List[str] = Field(default_factory=list)
+    targetAudience: str
+    valueProposition: str
+    status: ProductConceptStatus = "concept"
+    createdAt: str
+    updatedAt: str
+
+
+class ListingDraft(BaseModel):
+    id: str
+    productIdeaId: Optional[str] = None
+    platform: EcommercePlatform = "etsy"
+    title: str
+    description: str
+    bulletPoints: List[str] = Field(default_factory=list)
+    tags: List[str] = Field(default_factory=list)
+    seoKeywords: List[str] = Field(default_factory=list)
+    priceSuggestion: str = ""
+    shippingNotes: str = ""
+    imagePromptIdeas: List[str] = Field(default_factory=list)
+    status: ListingDraftStatus = "draft"
+    approvalRequired: bool = True
+    createdAt: str
+    updatedAt: str
+
+
+class PricingAnalysis(BaseModel):
+    id: str
+    productIdeaId: Optional[str] = None
+    platform: EcommercePlatform = "etsy"
+    estimatedCost: str
+    suggestedPrice: str
+    estimatedMargin: str
+    pricingTier: PricingTier = "mid"
+    assumptions: List[str] = Field(default_factory=list)
+    reasoning: str
+    createdAt: str
+    updatedAt: str
+
+
+class IPRiskReview(BaseModel):
+    id: str
+    productIdeaId: Optional[str] = None
+    listingDraftId: Optional[str] = None
+    riskLevel: Literal["low", "medium", "high", "critical", "unknown"] = "unknown"
+    flaggedTerms: List[str] = Field(default_factory=list)
+    concerns: List[str] = Field(default_factory=list)
+    recommendation: str
+    disclaimer: str = "Heuristic screen only. This is not legal advice or a trademark clearance opinion."
+    createdAt: str
+    updatedAt: str
+
+
+class EcommerceWorkflowRun(BaseModel):
+    id: str
+    goal: str
+    platformFocus: EcommercePlatformFocus = "all"
+    niche: Optional[str] = None
+    status: Literal["queued", "running", "completed", "failed"] = "completed"
+    generatedIdeas: List[str] = Field(default_factory=list)
+    selectedIdeas: List[str] = Field(default_factory=list)
+    summary: str
+    approvalGateIds: List[str] = Field(default_factory=list)
+    createdAt: str
+    updatedAt: str
+
+
+class EcommerceFeedbackCreate(BaseModel):
+    relatedIdeaId: Optional[str] = None
+    relatedListingDraftId: Optional[str] = None
+    feedbackType: EcommerceFeedbackType
+    notes: Optional[str] = None
+
+
+class EcommerceFeedback(EcommerceFeedbackCreate):
+    id: str
+    createdAt: str
+
+
+class EcommerceOpportunityScanRequest(BaseModel):
+    goal: str = "Find safe e-commerce product ideas and draft listing concepts."
+    platformFocus: EcommercePlatformFocus = "all"
+    niche: Optional[str] = None
+    maxIdeas: int = Field(default=5, ge=1, le=12)
+    mode: Literal["placeholder", "manual", "researched", "model_generated"] = "placeholder"
+
+
 class ModelRouteRequest(BaseModel):
     agentName: str
     taskType: str
@@ -1122,6 +1304,14 @@ class SystemExportResponse(BaseModel):
     mailDrafts: List["MailDraft"] = Field(default_factory=list)
     mailWorkflowRuns: List["MailWorkflowRun"] = Field(default_factory=list)
     adminTasks: List["AdminTask"] = Field(default_factory=list)
+    ecommerceIdeas: List["EcommerceProductIdea"] = Field(default_factory=list)
+    ecommerceNiches: List["EcommerceNiche"] = Field(default_factory=list)
+    productConcepts: List["ProductConcept"] = Field(default_factory=list)
+    listingDrafts: List["ListingDraft"] = Field(default_factory=list)
+    pricingAnalyses: List["PricingAnalysis"] = Field(default_factory=list)
+    ipRiskReviews: List["IPRiskReview"] = Field(default_factory=list)
+    ecommerceWorkflowRuns: List["EcommerceWorkflowRun"] = Field(default_factory=list)
+    ecommerceFeedback: List["EcommerceFeedback"] = Field(default_factory=list)
     executionSettings: Optional["ExecutionSettings"] = None
     executionRecommendations: List["ExecutionOptimizationRecommendation"] = Field(default_factory=list)
     modelBenchmarkResults: List["OllamaBenchmarkResult"] = Field(default_factory=list)

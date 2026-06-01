@@ -4,6 +4,7 @@ import json
 from typing import Callable, List
 
 from .agent_executor import execute_agent
+from .ecommerce import EcommerceOpportunityScanRequest, run_ecommerce_opportunity_scan
 from .florida_intelligence import FloridaBusinessScanRequest, run_florida_business_scan, summarize_lessons
 from .market_trends import run_market_trends_research
 from .models import (
@@ -30,13 +31,14 @@ def create_mission_plan(store: SQLiteStore, payload: OrchestratorPlanRequest) ->
     now = now_iso()
     goal = payload.goal.strip()
     is_florida_business_goal = _is_florida_business_goal(goal)
+    is_ecommerce_goal = _is_ecommerce_goal(goal)
     plan = MissionPlan(
         id=new_id(),
-        title="Florida Business Opportunity Operation" if is_florida_business_goal else "General Mission Operation",
+        title="Florida Business Opportunity Operation" if is_florida_business_goal else ("E-Commerce Opportunity Operation" if is_ecommerce_goal else "General Mission Operation"),
         originalGoal=goal,
         createdBy="Alfonzo",
         status="planned",
-        priority="high" if is_florida_business_goal else "medium",
+        priority="high" if is_florida_business_goal or is_ecommerce_goal else "medium",
         riskLevel="medium",
         approvalRequired=False,
         createdAt=now,
@@ -59,7 +61,12 @@ def create_mission_plan(store: SQLiteStore, payload: OrchestratorPlanRequest) ->
             context={"goal": goal, "planTitle": plan.title},
         ),
     )
-    steps = _florida_business_steps(plan.id, now) if is_florida_business_goal else _general_steps(plan.id, goal, now)
+    if is_florida_business_goal:
+        steps = _florida_business_steps(plan.id, now)
+    elif is_ecommerce_goal:
+        steps = _ecommerce_steps(plan.id, now)
+    else:
+        steps = _general_steps(plan.id, goal, now)
     routed_steps = []
     for step in steps:
         route = route_model(
@@ -359,6 +366,39 @@ def _general_steps(plan_id: str, goal: str, now: str) -> List[MissionStep]:
     ]
 
 
+def _ecommerce_steps(plan_id: str, now: str) -> List[MissionStep]:
+    rows = [
+        ("Research e-commerce niches", "E-Commerce", "E-Commerce Product Trend Scout", "Identify product/niche ideas for Etsy, Printify, Shopify, or dropshipping in draft mode.", "low", False, []),
+        ("Validate niches", "E-Commerce", "Niche Validation Agent", "Score demand, competition, profitability, difficulty, and platform fit.", "low", False, [0]),
+        ("Create product concepts", "E-Commerce", "Printify Product Concept Agent", "Create draft product concepts and mockup directions. Do not create live products.", "low", False, [1]),
+        ("Draft listings", "E-Commerce", "Etsy Listing Draft Agent", "Draft listing copy, bullets, tags, SEO keywords, pricing notes, and image prompts.", "medium", False, [2]),
+        ("Estimate pricing", "E-Commerce", "E-Commerce Pricing Agent", "Create margin and pricing estimates with assumptions.", "low", False, [3]),
+        ("Review IP and trademark risk", "E-Commerce", "IP / Trademark Risk Agent", "Run heuristic IP/trademark risk screen. Do not claim legal certainty.", "medium", False, [3]),
+        ("Commerce critic review", "E-Commerce", "E-Commerce Critic Agent", "Reject weak, generic, low-margin, or high-risk ideas.", "medium", False, [4, 5]),
+        ("Approval before commerce action", "Command", "Alfonzo - Boss Agent", "Require approval before publishing, product creation, supplier contact, orders, samples, ads, paid APIs, or store changes.", "high", True, [6]),
+    ]
+    steps: List[MissionStep] = []
+    for index, (title, division, agent, description, risk, approval, dependency_indexes) in enumerate(rows, start=1):
+        steps.append(
+            MissionStep(
+                id=new_id(),
+                missionPlanId=plan_id,
+                stepNumber=index,
+                title=title,
+                description=description,
+                division=division,
+                assignedAgent=agent,
+                dependsOnStepIds=[steps[dependency].id for dependency in dependency_indexes],
+                riskLevel=risk,
+                approvalRequired=approval,
+                input={"mode": "placeholder", "guardrail": "research_scoring_drafting_only"},
+                createdAt=now,
+                updatedAt=now,
+            )
+        )
+    return steps
+
+
 def _required_tools_for_step(step: MissionStep) -> List[str]:
     tools = ["deterministic-local-reasoning", "local-database"]
     if step.title == "Identify Florida niches":
@@ -367,6 +407,20 @@ def _required_tools_for_step(step: MissionStep) -> List[str]:
         tools.append("website-homepage-fetch")
     if step.title == "Approval before contact":
         tools.append("email-send")
+    if step.title == "Research e-commerce niches":
+        tools.extend(["ecommerce-research", "product-idea-generator"])
+    if step.title == "Validate niches":
+        tools.append("ecommerce-research")
+    if step.title == "Create product concepts":
+        tools.append("product-idea-generator")
+    if step.title == "Draft listings":
+        tools.extend(["listing-draft", "seo-tags"])
+    if step.title == "Estimate pricing":
+        tools.append("pricing-estimate")
+    if step.title in {"Review IP and trademark risk", "Commerce critic review"}:
+        tools.append("ip-trademark-risk")
+    if step.title == "Approval before commerce action":
+        tools.extend(["etsy-draft", "shopify-draft", "printify-draft"])
     return tools
 
 
@@ -417,6 +471,13 @@ def _run_step_artifacts(store: SQLiteStore, step: MissionStep, context: dict) ->
         "Rank opportunities": lambda: _rank_output(store),
         "Clarify objective": lambda: {"result": "Objective converted into a local mission plan."},
         "Risk review": lambda: {"result": "External, paid, destructive, or reputation-impacting actions require approval."},
+        "Research e-commerce niches": lambda: _ecommerce_scan_output(store),
+        "Validate niches": lambda: _ecommerce_count_output(store, "Niche validation records reviewed."),
+        "Create product concepts": lambda: _ecommerce_count_output(store, "Product concepts prepared in draft mode."),
+        "Draft listings": lambda: _ecommerce_count_output(store, "Listing drafts prepared locally only."),
+        "Estimate pricing": lambda: _ecommerce_count_output(store, "Pricing estimates prepared with assumptions."),
+        "Review IP and trademark risk": lambda: _ecommerce_count_output(store, "IP/trademark heuristic reviews completed. Not legal advice."),
+        "Commerce critic review": lambda: _ecommerce_critic_output(store),
     }
     return runners.get(step.title, lambda: {"result": "Safe local step completed."})()
 
@@ -479,6 +540,30 @@ def _rank_output(store: SQLiteStore) -> dict:
     return {"bestLeads": best, "rejectedOrDeprioritized": rejected, "nextAction": "Review drafts and approve only specific outreach actions."}
 
 
+def _ecommerce_scan_output(store: SQLiteStore) -> dict:
+    workflow = run_ecommerce_opportunity_scan(store, EcommerceOpportunityScanRequest(maxIdeas=4))
+    return {"workflowRunId": workflow.id, "generatedIdeas": workflow.generatedIdeas, "selectedIdeas": workflow.selectedIdeas, "summary": workflow.summary}
+
+
+def _ecommerce_count_output(store: SQLiteStore, summary: str) -> dict:
+    return {
+        "ideas": len(store.list_ecommerce_ideas()),
+        "niches": len(store.list_ecommerce_niches()),
+        "concepts": len(store.list_product_concepts()),
+        "listingDrafts": len(store.list_listing_drafts()),
+        "pricingAnalyses": len(store.list_pricing_analyses()),
+        "ipRiskReviews": len(store.list_ip_risk_reviews()),
+        "summary": summary,
+    }
+
+
+def _ecommerce_critic_output(store: SQLiteStore) -> dict:
+    ideas = sorted(store.list_ecommerce_ideas(), key=lambda idea: idea.opportunityScore, reverse=True)
+    strong = [{"title": idea.title, "score": idea.opportunityScore, "risk": idea.riskLevel} for idea in ideas if idea.opportunityScore >= 65 and idea.riskLevel != "high"][:5]
+    weak = [{"title": idea.title, "score": idea.opportunityScore, "risk": idea.riskLevel} for idea in ideas if idea.opportunityScore < 55 or idea.riskLevel == "high"][:5]
+    return {"strongIdeas": strong, "deprioritizedIdeas": weak, "approvalRequiredBeforeExternalCommerceAction": True}
+
+
 def _create_task(store: SQLiteStore, plan_id: str, step: MissionStep, task_type: str) -> AgentTask:
     now = now_iso()
     task = AgentTask(id=new_id(), missionPlanId=plan_id, missionStepId=step.id, agentName=step.assignedAgent, taskType=task_type, input=step.input, status="running", createdAt=now, updatedAt=now)
@@ -515,6 +600,30 @@ def _dependencies_completed(store: SQLiteStore, step: MissionStep) -> bool:
 
 
 def _boss_summary(store: SQLiteStore, plan_id: str, status: str) -> str:
+    plan = store.get_mission_plan(plan_id)
+    if plan and plan.title.startswith("E-Commerce"):
+        ideas = sorted(store.list_ecommerce_ideas(), key=lambda idea: idea.opportunityScore, reverse=True)
+        best_ideas = ", ".join(f"{idea.title} ({idea.opportunityScore}/100, {idea.riskLevel} risk)" for idea in ideas[:3]) or "no product ideas yet"
+        weak_ideas = ", ".join(idea.title for idea in ideas if idea.opportunityScore < 55 or idea.riskLevel == "high") or "none explicitly rejected yet"
+        prompt = (
+            "Write the final Boss Agent summary for this e-commerce run. State what was drafted, strongest ideas, what needs approval, and next action.\n"
+            f"Run status: {status}\nStrongest ideas: {best_ideas}\nDeprioritized: {weak_ideas}\n"
+            "Remind the user that no listings, orders, ads, supplier contacts, paid APIs, or store changes were executed."
+        )
+        execution = execute_agent(
+            store,
+            AgentExecutionRequest(
+                agentName="Alfonzo - Boss Agent",
+                division="Command",
+                taskType="final_summary",
+                prompt=prompt,
+                missionPlanId=plan_id,
+                riskLevel="low",
+                requiredCapabilities=["planning", "review"],
+                context={"status": status, "bestIdeas": best_ideas, "weakIdeas": weak_ideas},
+            ),
+        )
+        return str(execution.output.get("text") or execution.output.get("preview") or "Alfonzo summary unavailable.")
     leads = sorted(store.list_leads(), key=lambda lead: (lead.opportunityScore, lead.confidenceScore or 0), reverse=True)
     best = ", ".join(f"{lead.businessName} ({lead.opportunityScore}/100)" for lead in leads[:3]) or "no qualified leads yet"
     weak = ", ".join(lead.businessName for lead in leads if lead.opportunityScore < 55) or "none explicitly rejected yet"
@@ -541,3 +650,9 @@ def _boss_summary(store: SQLiteStore, plan_id: str, status: str) -> str:
 def _is_florida_business_goal(goal: str) -> bool:
     text = goal.lower()
     return "florida" in text or any(city.lower() in text for city in ["jacksonville", "tallahassee", "orlando", "tampa"]) or ("business" in text and ("web" in text or "social" in text))
+
+
+def _is_ecommerce_goal(goal: str) -> bool:
+    text = goal.lower()
+    terms = ["etsy", "shopify", "printify", "dropshipping", "product ideas", "product research", "online store", "print on demand", "pod", "merch", "listing", "e-commerce", "ecommerce", "passive income product", "digital product", "niche product"]
+    return any(term in text for term in terms)

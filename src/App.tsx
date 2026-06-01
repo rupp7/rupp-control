@@ -11,6 +11,7 @@ import { ActivityLog } from "./components/logs/ActivityLog";
 import { MemoryPanel } from "./components/memory/MemoryPanel";
 import { LearningCenterPanel } from "./components/learning/LearningCenterPanel";
 import { MailAdminPanel } from "./components/mail/MailAdminPanel";
+import { EcommerceDivisionPanel } from "./components/ecommerce/EcommerceDivisionPanel";
 import { MissionCreator } from "./components/missions/MissionCreator";
 import { MissionQueue } from "./components/missions/MissionQueue";
 import { OperatorConsole } from "./components/operator/OperatorConsole";
@@ -31,20 +32,30 @@ import {
   benchmarkAllOllamaModels,
   benchmarkOllamaModel,
   createAdminTask,
+  createEcommerceConcept,
+  createEcommercePricingAnalysis,
   createMailDraft,
+  draftEcommerceListing,
   executeAgent,
   executeTool,
   fetchBackendOpportunities,
   fetchBackendTrends,
   fetchAgentExecutions,
   fetchAdminTasks,
+  fetchEcommerceFeedback,
+  fetchEcommerceIdeas,
+  fetchEcommerceNiches,
   fetchLearningMemory,
+  fetchListingDrafts,
   fetchMailDrafts,
   fetchMailMessages,
   fetchMailProviderStatus,
   fetchOllamaHealth,
   fetchOllamaModels,
   fetchOpenAIProviderStatus,
+  fetchProductConcepts,
+  fetchPricingAnalyses,
+  fetchIPRiskReviews,
   fetchWebsiteAudits,
   generateWithOllama,
   draftLeadOutreach,
@@ -82,6 +93,7 @@ import {
   importSampleMailMessages,
   optimizeExecutionForMachine,
   patchAutonomousRoutine,
+  patchEcommerceIdea,
   patchExecutionSettings,
   pauseAutonomousRun,
   recalculateAgentPerformance,
@@ -94,6 +106,8 @@ import {
   resetBackendLocalData,
   runIntegrityCheck,
   runMailAdminReview,
+  runEcommerceIPRiskReview,
+  runEcommerceOpportunityScan,
   recordLeadOutcome,
   runDigitalPresenceAudit,
   runBackendLocalBusinessScout,
@@ -112,6 +126,7 @@ import {
   submitRecommendationFeedback,
   submitRouteFeedback,
   submitCommandCenterCommand,
+  submitEcommerceFeedback,
   testOpenAIProvider,
   exportSystemData,
 } from "./services/backendClient";
@@ -135,6 +150,12 @@ import type {
   CommandCenterResponse,
   DatabaseStatus,
   Division,
+  EcommerceFeedback,
+  EcommerceFeedbackType,
+  EcommerceNiche,
+  EcommercePlatformFocus,
+  EcommerceProductIdea,
+  EcommerceWorkflowRun,
   ExecutionOptimizationRecommendation,
   ExecutionSettings,
   ExecutionSettingsPatch,
@@ -142,8 +163,10 @@ import type {
   LeadFeedback,
   LeadFeedbackType,
   IntegrityCheckResponse,
+  IPRiskReview,
   LearningInsight,
   LearningMemory,
+  ListingDraft,
   MarketOpportunity,
   AdminTask,
   AdminTaskCreate,
@@ -165,6 +188,8 @@ import type {
   OllamaModelInfo,
   OpenAIProviderStatus,
   OrchestratorRun,
+  PricingAnalysis,
+  ProductConcept,
   RecommendationDecision,
   RecommendationFeedback,
   RouteFeedback,
@@ -287,6 +312,14 @@ function App() {
   const [mailDrafts, setMailDrafts] = useState<MailDraft[]>([]);
   const [adminTasks, setAdminTasks] = useState<AdminTask[]>([]);
   const [mailWorkflowRuns, setMailWorkflowRuns] = useState<MailWorkflowRun[]>([]);
+  const [ecommerceIdeas, setEcommerceIdeas] = useState<EcommerceProductIdea[]>([]);
+  const [ecommerceNiches, setEcommerceNiches] = useState<EcommerceNiche[]>([]);
+  const [productConcepts, setProductConcepts] = useState<ProductConcept[]>([]);
+  const [listingDrafts, setListingDrafts] = useState<ListingDraft[]>([]);
+  const [pricingAnalyses, setPricingAnalyses] = useState<PricingAnalysis[]>([]);
+  const [ipRiskReviews, setIpRiskReviews] = useState<IPRiskReview[]>([]);
+  const [ecommerceFeedback, setEcommerceFeedback] = useState<EcommerceFeedback[]>([]);
+  const [ecommerceWorkflowRuns, setEcommerceWorkflowRuns] = useState<EcommerceWorkflowRun[]>([]);
   const [operatorAssessments, setOperatorAssessments] = useState<OperatorAssessment[]>(() =>
     loadOperatorAssessments(),
   );
@@ -686,6 +719,13 @@ function App() {
         mailMessageData,
         mailDraftData,
         adminTaskData,
+        ecommerceIdeaData,
+        ecommerceNicheData,
+        productConceptData,
+        listingDraftData,
+        pricingAnalysisData,
+        ipRiskReviewData,
+        ecommerceFeedbackData,
       ] = await Promise.all([
         fetchDivisions(),
         fetchAgentRuntimeProfiles(),
@@ -726,6 +766,13 @@ function App() {
         fetchMailMessages(),
         fetchMailDrafts(),
         fetchAdminTasks(),
+        fetchEcommerceIdeas(),
+        fetchEcommerceNiches(),
+        fetchProductConcepts(),
+        fetchListingDrafts(),
+        fetchPricingAnalyses(),
+        fetchIPRiskReviews(),
+        fetchEcommerceFeedback(),
       ]);
       setDivisions(divisionData);
       setRuntimeProfiles(profileData);
@@ -759,6 +806,13 @@ function App() {
       setMailMessages(mailMessageData);
       setMailDrafts(mailDraftData);
       setAdminTasks(adminTaskData);
+      setEcommerceIdeas(ecommerceIdeaData);
+      setEcommerceNiches(ecommerceNicheData);
+      setProductConcepts(productConceptData);
+      setListingDrafts(listingDraftData);
+      setPricingAnalyses(pricingAnalysisData);
+      setIpRiskReviews(ipRiskReviewData);
+      setEcommerceFeedback(ecommerceFeedbackData);
     } catch {
       // Backend-offline fallback: leave runtime panels empty and keep the rest of the app usable.
     }
@@ -1535,6 +1589,66 @@ function App() {
     }
   }
 
+  async function runEcommerceScan(input: { goal: string; platformFocus: EcommercePlatformFocus; niche?: string; maxIdeas: number }) {
+    try {
+      const run = await runEcommerceOpportunityScan({ ...input, mode: "placeholder" });
+      const [ideas, concepts, drafts, pricing, reviews, gates, feedback] = await Promise.all([
+        fetchEcommerceIdeas(),
+        fetchProductConcepts(),
+        fetchListingDrafts(),
+        fetchPricingAnalyses(),
+        fetchIPRiskReviews(),
+        fetchApprovalGates(),
+        fetchEcommerceFeedback(),
+      ]);
+      setEcommerceWorkflowRuns((current) => [run, ...current]);
+      setEcommerceIdeas(ideas);
+      setProductConcepts(concepts);
+      setListingDrafts(drafts);
+      setPricingAnalyses(pricing);
+      setIpRiskReviews(reviews);
+      setApprovalGates(gates);
+      setEcommerceFeedback(feedback);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(run.summary, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("E-Commerce Opportunity Scan failed because the backend is offline or blocked.", "warning"), ...current]);
+    }
+  }
+
+  async function runEcommerceIdeaAction(ideaId: string, action: "concept" | "listing" | "pricing" | "ip") {
+    try {
+      if (action === "concept") await createEcommerceConcept(ideaId);
+      if (action === "listing") await draftEcommerceListing(ideaId);
+      if (action === "pricing") await createEcommercePricingAnalysis(ideaId);
+      if (action === "ip") await runEcommerceIPRiskReview(ideaId);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`E-Commerce ${action} action completed in local draft mode.`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog(`E-Commerce ${action} action failed.`, "warning"), ...current]);
+    }
+  }
+
+  async function archiveEcommerceIdea(ideaId: string) {
+    try {
+      await patchEcommerceIdea(ideaId, { status: "archived" });
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("E-Commerce idea archived locally.", "warning"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Could not archive E-Commerce idea.", "warning"), ...current]);
+    }
+  }
+
+  async function submitEcommerceIdeaFeedback(ideaId: string, feedbackType: EcommerceFeedbackType) {
+    try {
+      const feedback = await submitEcommerceFeedback({ relatedIdeaId: ideaId, feedbackType });
+      setEcommerceFeedback((current) => [feedback, ...current]);
+      setActivityLog((current) => [createLog(`E-Commerce feedback recorded: ${feedbackType.replace(/_/g, " ")}.`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Could not record E-Commerce feedback.", "warning"), ...current]);
+    }
+  }
+
   async function decideGate(gateId: string, approved: boolean) {
     try {
       await (approved ? approveApprovalGate(gateId) : rejectApprovalGate(gateId));
@@ -1747,6 +1861,24 @@ function App() {
               onRunReview={runMailReview}
               onRequestSendApproval={requestDraftSendApproval}
               onSendApproved={sendApprovedDraft}
+            />
+            <EcommerceDivisionPanel
+              ideas={ecommerceIdeas}
+              nicheCount={ecommerceNiches.length}
+              feedbackCount={ecommerceFeedback.length}
+              concepts={productConcepts}
+              listingDrafts={listingDrafts}
+              pricingAnalyses={pricingAnalyses}
+              ipRiskReviews={ipRiskReviews}
+              approvalGates={approvalGates}
+              latestRun={ecommerceWorkflowRuns[0]}
+              onRunScan={runEcommerceScan}
+              onCreateConcept={(ideaId) => runEcommerceIdeaAction(ideaId, "concept")}
+              onDraftListing={(ideaId) => runEcommerceIdeaAction(ideaId, "listing")}
+              onPricingAnalysis={(ideaId) => runEcommerceIdeaAction(ideaId, "pricing")}
+              onIPRiskReview={(ideaId) => runEcommerceIdeaAction(ideaId, "ip")}
+              onArchiveIdea={archiveEcommerceIdea}
+              onFeedback={submitEcommerceIdeaFeedback}
             />
             <AgentRegistry agents={agents} />
           </>

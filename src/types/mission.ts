@@ -688,6 +688,148 @@ export interface MailWorkflowRun {
   updatedAt: string;
 }
 
+export type EcommercePlatform = "etsy" | "printify" | "shopify" | "dropshipping" | "other";
+export type EcommercePlatformFocus = "etsy" | "printify" | "shopify" | "dropshipping" | "all";
+export type EcommerceSignalLevel = "low" | "medium" | "high" | "unknown";
+export type EcommerceIdeaStatus = "idea" | "researching" | "validated" | "rejected" | "draft_ready" | "awaiting_approval" | "archived";
+export type EcommerceSourceType = "placeholder" | "manual" | "imported" | "researched" | "model_generated";
+export type EcommerceFeedbackType =
+  | "good_idea"
+  | "bad_idea"
+  | "high_potential"
+  | "too_competitive"
+  | "too_risky"
+  | "low_margin"
+  | "wrong_niche"
+  | "needs_more_research"
+  | "draft_useful"
+  | "draft_weak";
+
+export interface EcommerceProductIdea {
+  id: string;
+  title: string;
+  niche: string;
+  productType: string;
+  platformTargets: EcommercePlatform[];
+  targetAudience: string;
+  trendSignal: string;
+  problemSolved: string;
+  uniquenessAngle: string;
+  estimatedDemand: EcommerceSignalLevel;
+  competitionLevel: EcommerceSignalLevel;
+  difficultyScore: number;
+  opportunityScore: number;
+  confidenceScore: number;
+  riskLevel: RiskLevel;
+  status: EcommerceIdeaStatus;
+  sourceType: EcommerceSourceType;
+  createdByAgent: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EcommerceNiche {
+  id: string;
+  name: string;
+  description: string;
+  targetAudience: string;
+  trendSignals: string[];
+  demandScore: number;
+  competitionScore: number;
+  profitabilityScore: number;
+  difficultyScore: number;
+  riskScore: number;
+  overallScore: number;
+  recommendedPlatforms: EcommercePlatform[];
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductConcept {
+  id: string;
+  productIdeaId?: string;
+  title: string;
+  productType: string;
+  designDirection: string;
+  mockupDescription: string;
+  printifyProductSuggestion: string;
+  variations: string[];
+  targetAudience: string;
+  valueProposition: string;
+  status: "concept" | "needs_review" | "approved_to_prepare" | "rejected" | "archived";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListingDraft {
+  id: string;
+  productIdeaId?: string;
+  platform: EcommercePlatform;
+  title: string;
+  description: string;
+  bulletPoints: string[];
+  tags: string[];
+  seoKeywords: string[];
+  priceSuggestion: string;
+  shippingNotes: string;
+  imagePromptIdeas: string[];
+  status: "draft" | "needs_review" | "approved_to_prepare" | "rejected" | "archived";
+  approvalRequired: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PricingAnalysis {
+  id: string;
+  productIdeaId?: string;
+  platform: EcommercePlatform;
+  estimatedCost: string;
+  suggestedPrice: string;
+  estimatedMargin: string;
+  pricingTier: "budget" | "mid" | "premium" | "unknown";
+  assumptions: string[];
+  reasoning: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IPRiskReview {
+  id: string;
+  productIdeaId?: string;
+  listingDraftId?: string;
+  riskLevel: RiskLevel | "unknown";
+  flaggedTerms: string[];
+  concerns: string[];
+  recommendation: string;
+  disclaimer: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EcommerceWorkflowRun {
+  id: string;
+  goal: string;
+  platformFocus: EcommercePlatformFocus;
+  niche?: string;
+  status: "queued" | "running" | "completed" | "failed";
+  generatedIdeas: string[];
+  selectedIdeas: string[];
+  summary: string;
+  approvalGateIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EcommerceFeedback {
+  id: string;
+  relatedIdeaId?: string;
+  relatedListingDraftId?: string;
+  feedbackType: EcommerceFeedbackType;
+  notes?: string;
+  createdAt: string;
+}
+
 export interface ModelRouteDecision {
   id: string;
   agentName: string;

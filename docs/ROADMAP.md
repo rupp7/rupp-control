@@ -132,7 +132,6 @@
 
 ## v1.2 - Mail/Admin Draft Integration
 
-- Current milestone.
 - Add mail draft/admin task workflows. No sending without approval.
 - Add Mail / Admin division, mail triage agents, inbox summaries, local email drafts, admin tasks, and sample/manual review workflow.
 - Add provider-status endpoints for Gmail preparation without storing OAuth secrets in SQLite.
@@ -141,7 +140,12 @@
 
 ## v1.3 - E-Commerce Division Foundation
 
-- Add product research, listing drafts, pricing drafts, compliance checks, and marketplace guardrails.
+- Current milestone.
+- Add E-Commerce as a first-class division behind Alfonzo Command Center.
+- Support draft/research workflows for Etsy, Printify, Shopify, dropshipping, product ideas, POD, merch, digital products, and niche validation.
+- Add E-Commerce agents for trend scouting, niche validation, dropshipping research, Printify concepts, Etsy drafts, Shopify planning, pricing, SEO tags, IP/trademark heuristics, and critique.
+- Persist product ideas, niches, product concepts, listing drafts, pricing analyses, IP-risk reviews, workflow runs, and feedback in SQLite.
+- Keep Etsy, Shopify, Printify, suppliers, ads, payments, orders, samples, publishing, and paid APIs not configured or approval-gated.
 
 ## v1.4 - Content Creation Division Foundation
 

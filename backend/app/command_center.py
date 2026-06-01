@@ -87,14 +87,24 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
         ]
         tools = ["deterministic-local-reasoning", "local-database", "rss-news-fetch", "website-homepage-fetch", "email-draft"]
         risk = "medium"
-    elif any(term in text for term in ["etsy", "shopify", "printify", "product", "listing", "e-commerce", "ecommerce"]):
+    elif any(term in text for term in ["etsy", "shopify", "printify", "dropshipping", "product ideas", "product research", "online store", "pod", "print on demand", "merch", "listing", "e-commerce", "ecommerce", "passive income product", "digital product", "niche product"]):
         division = "E-Commerce"
-        intent = "ecommerce_draft"
-        workflow = "E-Commerce draft workflow"
-        agents = ["Alfonzo - Boss Agent", "E-Commerce Agent", "Critic / Risk Agent"]
-        tools = ["deterministic-local-reasoning", "local-database", "etsy-draft", "shopify-draft", "printify-draft"]
-        risk = "high"
-        blockers.append("Marketplace draft tools are not configured for real store access.")
+        intent = "ecommerce_opportunity_scan"
+        workflow = "E-Commerce Opportunity Scan"
+        agents = [
+            "Alfonzo - Boss Agent",
+            "E-Commerce Product Trend Scout",
+            "Niche Validation Agent",
+            "Printify Product Concept Agent",
+            "Etsy Listing Draft Agent",
+            "E-Commerce Pricing Agent",
+            "SEO Tags Agent",
+            "IP / Trademark Risk Agent",
+            "E-Commerce Critic Agent",
+        ]
+        tools = ["deterministic-local-reasoning", "local-database", "ecommerce-research", "product-idea-generator", "listing-draft", "pricing-estimate", "seo-tags", "ip-trademark-risk"]
+        risk = "medium"
+        blockers.append("Live Etsy, Shopify, Printify, supplier, ad, and payment tools are not configured; draft/research workflow can run.")
     elif any(term in text for term in ["content", "brand", "post ideas", "content plan"]):
         division = "Content Creation"
         intent = "content_strategy"
@@ -146,7 +156,10 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
 
     external_terms = ["send", "publish", "post", "buy", "purchase", "trade", "delete", "spend", "email", "dm"]
     requires_approval = approval_required or any(term in text for term in external_terms) or risk in {"high", "critical"}
-    can_run_now = not requires_approval and not any("not configured" in blocker.lower() or "disabled" in blocker.lower() for blocker in blockers)
+    blocking_missing_setup = any("not configured" in blocker.lower() or "disabled" in blocker.lower() for blocker in blockers)
+    if intent == "ecommerce_opportunity_scan":
+        blocking_missing_setup = False
+    can_run_now = not requires_approval and not blocking_missing_setup
     if requires_approval:
         blockers.append("Approval required before external-facing, paid, destructive, legal, financial, or reputation-impacting action.")
 
@@ -165,6 +178,8 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
 
 
 def _recommended_actions(classification: CommandClassification, has_plan: bool) -> list[str]:
+    if classification.detectedIntent == "ecommerce_opportunity_scan":
+        return ["Run E-Commerce Opportunity Scan in draft/research mode.", "Review ideas, pricing, SEO, and IP risk before preparing anything external.", "Keep publishing, orders, samples, ads, and paid APIs blocked until approval."]
     if classification.detectedIntent == "mail_admin_review":
         return ["Run Mail/Admin Review in sample or manual mode.", "Review local drafts and admin tasks.", "Request send approval only after provider configuration."]
     if classification.detectedIntent == "capability_check":
@@ -187,8 +202,16 @@ def _agent_for_tool(tool_id: str, agents: list[str]) -> str:
         return "Market Trends Agent"
     if tool_id == "website-homepage-fetch":
         return "Website Audit Agent"
-    if tool_id == "email-draft":
-        return "Outreach Draft Agent"
+    if tool_id in {"ecommerce-research", "product-idea-generator"}:
+        return "E-Commerce Product Trend Scout"
+    if tool_id == "listing-draft":
+        return "Etsy Listing Draft Agent"
+    if tool_id == "pricing-estimate":
+        return "E-Commerce Pricing Agent"
+    if tool_id == "seo-tags":
+        return "SEO Tags Agent"
+    if tool_id == "ip-trademark-risk":
+        return "IP / Trademark Risk Agent"
     return agents[0] if agents else "Alfonzo - Boss Agent"
 
 
@@ -199,6 +222,8 @@ def _division_for_tool(tool_id: str, detected_division: str) -> str:
         return "Market Intelligence"
     if tool_id in {"website-homepage-fetch", "email-draft"}:
         return "Local Business"
+    if tool_id in {"ecommerce-research", "product-idea-generator", "listing-draft", "pricing-estimate", "seo-tags", "ip-trademark-risk", "etsy-draft", "shopify-draft", "printify-draft"}:
+        return "E-Commerce"
     return detected_division
 
 
@@ -211,4 +236,8 @@ def _risk_for_tool(tool_id: str, fallback: str) -> str:
         return "medium"
     if tool_id == "email-send":
         return "critical"
+    if tool_id in {"ecommerce-research", "product-idea-generator", "seo-tags", "pricing-estimate"}:
+        return "low"
+    if tool_id in {"listing-draft", "ip-trademark-risk"}:
+        return "medium"
     return fallback

@@ -499,3 +499,37 @@ Current behavior:
 - Sending remains blocked unless the approval gate is approved and a provider is connected. Live Gmail sending is not implemented in v1.2.
 
 Secrets rule: do not store OAuth secrets, access tokens, refresh tokens, mailbox credentials, or API keys in SQLite or exports.
+
+## E-Commerce Division Foundation
+
+v1.3 adds the E-Commerce Division as a draft/research layer behind Alfonzo Command Center. Use Alfonzo for high-level goals such as “Research Etsy product ideas for Printify” or run the division-specific scan controls for testing.
+
+Endpoints:
+
+- `GET /ecommerce/ideas`
+- `POST /ecommerce/ideas`
+- `GET /ecommerce/ideas/{ideaId}`
+- `PATCH /ecommerce/ideas/{ideaId}`
+- `GET /ecommerce/niches`
+- `POST /ecommerce/niches`
+- `POST /ecommerce/generate-ideas`
+- `POST /ecommerce/validate-niche`
+- `POST /ecommerce/ideas/{ideaId}/create-concept`
+- `POST /ecommerce/ideas/{ideaId}/draft-listing`
+- `POST /ecommerce/ideas/{ideaId}/pricing-analysis`
+- `POST /ecommerce/ideas/{ideaId}/ip-risk-review`
+- `GET /ecommerce/listing-drafts`
+- `GET /ecommerce/product-concepts`
+- `GET /ecommerce/pricing-analyses`
+- `GET /ecommerce/ip-risk-reviews`
+- `POST /ecommerce/feedback`
+- `GET /ecommerce/feedback`
+- `POST /workflows/ecommerce-opportunity-scan`
+
+Current behavior:
+
+- Product ideas, concepts, listing drafts, pricing analyses, SEO tags, and IP/trademark risk reviews are local draft records.
+- Etsy, Shopify, Printify, suppliers, payment, ads, orders, samples, and live publishing are not connected.
+- IP/trademark review is heuristic only and is not legal advice.
+- Any publishing, product creation, paid API use, supplier contact, ad spend, purchase, or store change must create an approval gate before a future integration can act.
+- E-Commerce records persist in SQLite after backend restart.

@@ -15,6 +15,12 @@ import type {
   DatabaseStatus,
   DigitalPresenceAudit,
   Division,
+  EcommerceFeedback,
+  EcommerceFeedbackType,
+  EcommerceNiche,
+  EcommercePlatformFocus,
+  EcommerceProductIdea,
+  EcommerceWorkflowRun,
   ExecutionOptimizationRecommendation,
   ExecutionSettings,
   ExecutionSettingsPatch,
@@ -60,7 +66,11 @@ import type {
   ToolPermission,
   TrendItem,
   IntegrityCheckResponse,
+  IPRiskReview,
+  ListingDraft,
   WebsiteAudit,
+  PricingAnalysis,
+  ProductConcept,
 } from "../types/mission";
 
 const BACKEND_BASE_URL = "http://127.0.0.1:8765";
@@ -405,6 +415,82 @@ export async function runMailAdminReview(input: {
     method: "POST",
     body: JSON.stringify(input),
   }, 90000);
+}
+
+export async function fetchEcommerceIdeas(): Promise<EcommerceProductIdea[]> {
+  return request<EcommerceProductIdea[]>("/ecommerce/ideas");
+}
+
+export async function fetchEcommerceNiches(): Promise<EcommerceNiche[]> {
+  return request<EcommerceNiche[]>("/ecommerce/niches");
+}
+
+export async function fetchProductConcepts(): Promise<ProductConcept[]> {
+  return request<ProductConcept[]>("/ecommerce/product-concepts");
+}
+
+export async function fetchListingDrafts(): Promise<ListingDraft[]> {
+  return request<ListingDraft[]>("/ecommerce/listing-drafts");
+}
+
+export async function fetchPricingAnalyses(): Promise<PricingAnalysis[]> {
+  return request<PricingAnalysis[]>("/ecommerce/pricing-analyses");
+}
+
+export async function fetchIPRiskReviews(): Promise<IPRiskReview[]> {
+  return request<IPRiskReview[]>("/ecommerce/ip-risk-reviews");
+}
+
+export async function runEcommerceOpportunityScan(input: {
+  goal: string;
+  platformFocus: EcommercePlatformFocus;
+  niche?: string;
+  maxIdeas?: number;
+  mode: "placeholder" | "manual" | "researched" | "model_generated";
+}): Promise<EcommerceWorkflowRun> {
+  return request<EcommerceWorkflowRun>("/workflows/ecommerce-opportunity-scan", {
+    method: "POST",
+    body: JSON.stringify(input),
+  }, 90000);
+}
+
+export async function createEcommerceConcept(ideaId: string): Promise<ProductConcept> {
+  return request<ProductConcept>(`/ecommerce/ideas/${ideaId}/create-concept`, { method: "POST" });
+}
+
+export async function draftEcommerceListing(ideaId: string): Promise<ListingDraft> {
+  return request<ListingDraft>(`/ecommerce/ideas/${ideaId}/draft-listing`, { method: "POST" });
+}
+
+export async function createEcommercePricingAnalysis(ideaId: string): Promise<PricingAnalysis> {
+  return request<PricingAnalysis>(`/ecommerce/ideas/${ideaId}/pricing-analysis`, { method: "POST" });
+}
+
+export async function runEcommerceIPRiskReview(ideaId: string): Promise<IPRiskReview> {
+  return request<IPRiskReview>(`/ecommerce/ideas/${ideaId}/ip-risk-review`, { method: "POST" });
+}
+
+export async function patchEcommerceIdea(ideaId: string, input: Partial<EcommerceProductIdea>): Promise<EcommerceProductIdea> {
+  return request<EcommerceProductIdea>(`/ecommerce/ideas/${ideaId}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function submitEcommerceFeedback(input: {
+  relatedIdeaId?: string;
+  relatedListingDraftId?: string;
+  feedbackType: EcommerceFeedbackType;
+  notes?: string;
+}): Promise<EcommerceFeedback> {
+  return request<EcommerceFeedback>("/ecommerce/feedback", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchEcommerceFeedback(): Promise<EcommerceFeedback[]> {
+  return request<EcommerceFeedback[]>("/ecommerce/feedback");
 }
 
 export async function testOpenAIProvider(): Promise<OpenAIProviderStatus> {

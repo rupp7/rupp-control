@@ -428,6 +428,36 @@ Mail/Admin workflow:
 
 Sending remains blocked unless a draft has an approved approval gate and a provider is connected. In v1.2, live Gmail sending is still not implemented.
 
+## E-Commerce Division
+
+v1.3 adds E-Commerce as a first-class division, not a separate command surface. Alfonzo Command Center remains the primary entry point. E-Commerce requests route to an E-Commerce Opportunity Scan when the user mentions Etsy, Printify, Shopify, dropshipping, POD, merch, listing drafts, digital products, or product research.
+
+Agents:
+
+- E-Commerce Product Trend Scout.
+- Niche Validation Agent.
+- AI Dropshipping Research Agent.
+- Printify Product Concept Agent.
+- Etsy Listing Draft Agent.
+- Shopify Store Planning Agent.
+- E-Commerce Pricing Agent.
+- SEO Tags Agent.
+- IP / Trademark Risk Agent.
+- E-Commerce Critic Agent.
+
+Persisted records:
+
+- product ideas
+- niches
+- product concepts
+- listing drafts
+- pricing analyses
+- IP/trademark heuristic reviews
+- workflow runs
+- E-Commerce feedback
+
+The division uses draft-safe tools for local research, idea generation, listing drafts, pricing estimates, SEO tags, and heuristic IP review. Live Etsy, Shopify, Printify, supplier, payment, ad, order, sample, and marketplace publishing tools remain not configured or blocked. Any future live action must pass through Tool Access and Approval Gates.
+
 ## Design Constraints
 
 - Keep the UI truthful about connection state.

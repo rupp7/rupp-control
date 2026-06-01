@@ -27,6 +27,15 @@ from .execution_intelligence import (
     optimize_for_machine,
     reset_execution_settings,
 )
+from .ecommerce import (
+    create_pricing_analysis,
+    create_product_concept,
+    draft_listing,
+    generate_product_ideas,
+    run_ecommerce_opportunity_scan,
+    run_ip_risk_review,
+    validate_niche,
+)
 from .local_business_scout import run_local_business_scout
 from .market_trends import create_missions_from_opportunities, run_market_trends_research
 from .mail_admin import (
@@ -63,6 +72,15 @@ from .models import (
     BusinessLeadCreate,
     BusinessLeadPatch,
     DigitalPresenceAudit,
+    EcommerceFeedback,
+    EcommerceFeedbackCreate,
+    EcommerceNiche,
+    EcommerceNicheCreate,
+    EcommerceOpportunityScanRequest,
+    EcommerceProductIdea,
+    EcommerceProductIdeaCreate,
+    EcommerceProductIdeaPatch,
+    EcommerceWorkflowRun,
     FloridaBusinessScanRequest,
     LeadOutcome,
     LeadOutcomeCreate,
@@ -103,9 +121,11 @@ from .models import (
     ExecutionSettingsPatch,
     ExecutionStatus,
     IntegrityCheckResponse,
+    IPRiskReview,
     LeadFeedback,
     LeadFeedbackCreate,
     LearningInsight,
+    ListingDraft,
     ModelProvider,
     ModelProviderPatch,
     ModelRouteDecision,
@@ -121,6 +141,8 @@ from .models import (
     OpenAIProviderSettings,
     OpenAIProviderSettingsPatch,
     OpenAIProviderStatus,
+    PricingAnalysis,
+    ProductConcept,
     MailAdminReviewRequest,
     MailDraft,
     MailDraftCreate,
@@ -546,6 +568,119 @@ def admin_patch_task(task_id: str, payload: AdminTaskPatch):
 @app.post("/workflows/mail-admin-review", response_model=MailWorkflowRun)
 def workflow_mail_admin_review(payload: MailAdminReviewRequest):
     return run_mail_admin_review(store, payload)
+
+
+@app.get("/ecommerce/ideas", response_model=list[EcommerceProductIdea])
+def ecommerce_ideas():
+    return store.list_ecommerce_ideas()
+
+
+@app.post("/ecommerce/ideas", response_model=EcommerceProductIdea)
+def ecommerce_create_idea(payload: EcommerceProductIdeaCreate):
+    return store.create_ecommerce_idea(payload)
+
+
+@app.get("/ecommerce/ideas/{idea_id}", response_model=EcommerceProductIdea)
+def ecommerce_idea(idea_id: str):
+    idea = store.get_ecommerce_idea(idea_id)
+    if idea is None:
+        raise HTTPException(status_code=404, detail="E-Commerce idea not found")
+    return idea
+
+
+@app.patch("/ecommerce/ideas/{idea_id}", response_model=EcommerceProductIdea)
+def ecommerce_patch_idea(idea_id: str, payload: EcommerceProductIdeaPatch):
+    idea = store.update_ecommerce_idea(idea_id, payload)
+    if idea is None:
+        raise HTTPException(status_code=404, detail="E-Commerce idea not found")
+    return idea
+
+
+@app.get("/ecommerce/niches", response_model=list[EcommerceNiche])
+def ecommerce_niches():
+    return store.list_ecommerce_niches()
+
+
+@app.post("/ecommerce/niches", response_model=EcommerceNiche)
+def ecommerce_create_niche(payload: EcommerceNicheCreate):
+    return store.create_ecommerce_niche(payload)
+
+
+@app.post("/ecommerce/generate-ideas", response_model=list[EcommerceProductIdea])
+def ecommerce_generate_ideas(payload: EcommerceOpportunityScanRequest):
+    return generate_product_ideas(store, payload)
+
+
+@app.post("/ecommerce/validate-niche", response_model=EcommerceNiche)
+def ecommerce_validate_niche(payload: EcommerceNicheCreate):
+    return validate_niche(store, payload)
+
+
+@app.post("/ecommerce/ideas/{idea_id}/create-concept", response_model=ProductConcept)
+def ecommerce_create_concept(idea_id: str):
+    try:
+        return create_product_concept(store, idea_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/ecommerce/ideas/{idea_id}/draft-listing", response_model=ListingDraft)
+def ecommerce_draft_listing(idea_id: str):
+    try:
+        return draft_listing(store, idea_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/ecommerce/ideas/{idea_id}/pricing-analysis", response_model=PricingAnalysis)
+def ecommerce_pricing_analysis(idea_id: str):
+    try:
+        return create_pricing_analysis(store, idea_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/ecommerce/ideas/{idea_id}/ip-risk-review", response_model=IPRiskReview)
+def ecommerce_ip_risk_review(idea_id: str):
+    try:
+        return run_ip_risk_review(store, idea_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.get("/ecommerce/listing-drafts", response_model=list[ListingDraft])
+def ecommerce_listing_drafts():
+    return store.list_listing_drafts()
+
+
+@app.get("/ecommerce/product-concepts", response_model=list[ProductConcept])
+def ecommerce_product_concepts():
+    return store.list_product_concepts()
+
+
+@app.get("/ecommerce/pricing-analyses", response_model=list[PricingAnalysis])
+def ecommerce_pricing_analyses():
+    return store.list_pricing_analyses()
+
+
+@app.get("/ecommerce/ip-risk-reviews", response_model=list[IPRiskReview])
+def ecommerce_ip_risk_reviews():
+    return store.list_ip_risk_reviews()
+
+
+@app.post("/ecommerce/feedback", response_model=EcommerceFeedback)
+def ecommerce_create_feedback(payload: EcommerceFeedbackCreate):
+    return store.create_ecommerce_feedback(payload)
+
+
+@app.get("/ecommerce/feedback", response_model=list[EcommerceFeedback])
+def ecommerce_feedback():
+    return store.list_ecommerce_feedback()
+
+
+@app.post("/workflows/ecommerce-opportunity-scan", response_model=EcommerceWorkflowRun)
+def workflow_ecommerce_opportunity_scan(payload: EcommerceOpportunityScanRequest):
+    return run_ecommerce_opportunity_scan(store, payload)
 
 
 @app.get("/providers/openai/status", response_model=OpenAIProviderStatus)
