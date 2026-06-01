@@ -9,6 +9,7 @@ import type {
   CommandCenterResponse,
   ExecutionSettings,
   ExecutionStatus,
+  AlfonzoStatus,
   MissionPlanDetail,
   OpenAIProviderStatus,
 } from "../../types/mission";
@@ -23,6 +24,7 @@ interface AlfonzoCommandCenterProps {
   executionSettings?: ExecutionSettings;
   executionStatus?: ExecutionStatus;
   alfonzoStatusLabel: string;
+  alfonzoStatus?: AlfonzoStatus;
   openAIStatus?: OpenAIProviderStatus;
   autonomousRunState?: AutonomousRunState;
   autonomousCycles: AutonomousRunCycle[];
@@ -57,6 +59,7 @@ export function AlfonzoCommandCenter({
   executionSettings,
   executionStatus,
   alfonzoStatusLabel,
+  alfonzoStatus,
   openAIStatus,
   autonomousRunState,
   autonomousCycles,
@@ -136,11 +139,14 @@ export function AlfonzoCommandCenter({
           </div>
           <div className="lead-meta-grid">
             <span>{alfonzoStatusLabel}</span>
+            <span>Mode: {alfonzoStatus?.currentMode?.replace(/_/g, " ") ?? executionSettings?.mode?.replace(/_/g, " ") ?? "unknown"}</span>
+            <span>Provider health: {alfonzoStatus?.providerHealth ?? "unknown"}</span>
+            <span>Fallback active: {alfonzoStatus?.fallbackActive ? "yes" : "no"}</span>
             <span>OpenAI: {openAIStatus?.status ?? "unknown"}</span>
-            <span>Cloud enabled: {openAIStatus?.enabled ? "yes" : "no"}</span>
+            <span>Cloud allowed: {alfonzoStatus?.cloudAllowed ? "yes" : "no"}</span>
             <span>API key: {openAIStatus?.apiKeyPresent ? "present" : "not set"}</span>
           </div>
-          <p className="meta-line">{openAIStatus?.detail ?? "Cloud model use requires provider setup and explicit enablement."}</p>
+          <p className="meta-line">{alfonzoStatus?.recommendedAction ?? openAIStatus?.detail ?? "Cloud model use requires provider setup and explicit enablement."}</p>
           <button onClick={onTestOpenAIProvider} type="button">Test OpenAI Provider</button>
         </article>
       </div>

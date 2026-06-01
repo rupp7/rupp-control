@@ -1,0 +1,42 @@
+# Mission Control Smoke Test
+
+Use this checklist after backend/frontend repair work. The standard backend URL is `http://127.0.0.1:8765`.
+
+## Start Backend
+
+```bash
+cd backend
+PYTHONPATH=/private/tmp/mission-control-backend-deps python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8765
+```
+
+## Run Script
+
+From the project root:
+
+```bash
+python3 backend/scripts/smoke_test.py
+```
+
+To target another backend URL:
+
+```bash
+MISSION_CONTROL_BACKEND_URL=http://127.0.0.1:8765 python3 backend/scripts/smoke_test.py
+```
+
+## Manual Curl Checks
+
+```bash
+curl -s http://127.0.0.1:8765/health
+curl -s http://127.0.0.1:8765/system/database-status
+curl -s http://127.0.0.1:8765/system/integrity-check
+curl -s http://127.0.0.1:8765/execution-status
+curl -s http://127.0.0.1:8765/alfonzo/status
+curl -s http://127.0.0.1:8765/tools
+curl -s -X POST http://127.0.0.1:8765/command-center/submit -H "Content-Type: application/json" -d '{"command":"Check system status."}'
+curl -s -X POST http://127.0.0.1:8765/autonomous/run -H "Content-Type: application/json" -d '{"triggerType":"manual_run"}'
+curl -s -X POST http://127.0.0.1:8765/autonomous/stop
+curl -s http://127.0.0.1:8765/mail/provider-status
+curl -s http://127.0.0.1:8765/providers/ollama/health
+```
+
+The smoke test intentionally exercises safe workflows only. It does not send email, publish listings, post externally, trade, spend money, or delete data.

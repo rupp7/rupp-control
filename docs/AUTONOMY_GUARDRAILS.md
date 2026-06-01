@@ -164,6 +164,8 @@ The Model Router may select configured providers or deterministic local fallback
 
 Real execution must also be labeled honestly. A route to Ollama is not enough. The system must show whether the step actually ran in `real_model` mode or dropped to deterministic fallback.
 
+Alfonzo runtime state must come from the shared status path, not stale panel-specific inference. `GET /alfonzo/status` should explain current execution mode, selected provider/model, provider health, fallback state, fallback reason, cloud/local allowance, last execution metadata, and recommended action.
+
 ## Execution Mode Rule
 
 Execution settings control compute strategy only. They do not grant permission to perform external actions.
@@ -216,6 +218,24 @@ Tools requiring approval or blocked status include:
 - Codex file edits unless explicitly permitted
 
 If a tool is disabled, not configured, or unavailable, the system must say so and must not pretend the tool ran. If a safe fallback is used, the fallback reason must be recorded.
+
+Autonomous Run Mode must check required tools before routines run. Missing or approval-required tools should produce a blocked finding or approval gate rather than a silent routine failure. Run cycles and mission steps should end as completed, paused, failed, skipped, blocked, or timed out; they should not remain permanently running.
+
+## Error and QA Rule
+
+Backend endpoints should return clean JSON errors where practical:
+
+```json
+{
+  "error": "request_error",
+  "message": "What failed.",
+  "code": "optional_code",
+  "details": {},
+  "recommendedAction": "What to check or retry."
+}
+```
+
+Runtime repair work should validate safe paths with `backend/scripts/smoke_test.py`. Smoke tests may create local records and approval gates, but they must not send email, publish, spend money, trade, delete data, or use paid APIs.
 
 ## Feedback and Learning Rule
 

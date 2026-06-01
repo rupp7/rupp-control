@@ -22,6 +22,8 @@ v0.7 adds a Real Agent Execution Layer. The backend can:
 
 v1.0 adds the Unified Command Center and Tool Access Framework. Alfonzo is the main command entry point. The backend now classifies high-level commands, routes them to a division/workflow, checks tool access, creates mission plans when safe, and records tool decisions/executions.
 
+v1.4A is a stabilization milestone. It adds a shared Alfonzo status endpoint, tighter Run Mode/tool-access checks, clearer JSON error responses, and smoke-test tooling so runtime/provider settings can be verified consistently across Command Center, Model Router, Agent Executor, Run Mode, and frontend status panels.
+
 ## Setup
 
 From the project root:
@@ -46,6 +48,22 @@ Health check:
 ```bash
 curl http://127.0.0.1:8765/health
 ```
+
+Standard local launch sequence:
+
+1. Start the backend on port `8765`.
+2. Start the desktop app with `npm run tauri dev` from the project root.
+3. Open Execution Control Center and confirm the intended execution mode.
+4. Check Alfonzo Command Center for provider/model/fallback status.
+5. Run the smoke test before handoff.
+
+Smoke test:
+
+```bash
+python3 backend/scripts/smoke_test.py
+```
+
+The smoke test exercises safe backend paths only. It does not send email, publish listings, post externally, trade, spend money, or delete data.
 
 ## Ollama
 
@@ -92,6 +110,7 @@ If Ollama is healthy and fast enough, the response shows `executionMode: "real_m
 - `GET /agents`
 - `POST /boss-agent/assess`
 - `POST /command-center/submit`
+- `GET /alfonzo/status`
 - `GET /missions`
 - `POST /missions`
 - `POST /orchestrator/plan`
@@ -241,6 +260,14 @@ curl -X POST http://127.0.0.1:8765/execution-settings/reset-defaults
 ```
 
 Alfonzo is powered by a real local model only when an execution response shows `executionMode: "real_model"` and `selectedProvider: "ollama-local"`. If it shows `deterministic_fallback`, check Ollama health, selected model availability, timeout settings, execution mode, and fallback reason.
+
+Alfonzo runtime status:
+
+```bash
+curl http://127.0.0.1:8765/alfonzo/status
+```
+
+Use this endpoint as the source of truth for current execution mode, selected provider/model, provider health, fallback state, fallback reason, cloud/local allowance, last execution mode, last duration, and recommended action. If different frontend panels disagree, refresh runtime status and compare against this endpoint.
 
 This phase is research-only and draft-only. Website Audit Agent is limited to one public homepage with a timeout. Social Media Audit Agent stores public-status data only; no live social scraping is active yet.
 
@@ -451,6 +478,15 @@ Default disabled routines:
 
 Disabled or risky routines must create approval gates before execution. The codebase improvement routine is suggestion-only and must not edit files, run Codex, commit, push, or delete files automatically.
 
+Run Mode troubleshooting:
+
+- If a cycle fails immediately, check `/tools/access-decisions`, `/approval-gates`, and `/alfonzo/status`.
+- If a routine is skipped, inspect the required tools and tool permission records.
+- If the UI still shows fallback after settings changed, refresh Execution Control Center and compare `/execution-settings`, `/execution-status`, and `/alfonzo/status`.
+- `fallback_only` mode intentionally forces deterministic fallback everywhere.
+- `local_only` mode blocks OpenAI/cloud routing even when `OPENAI_API_KEY` exists.
+- OpenAI routing requires provider settings to be enabled, role allowance to be true, the environment key to exist, and execution mode to permit cloud.
+
 ## OpenAI Provider
 
 OpenAI cloud support is optional and disabled by default. The backend reads the API key from:
@@ -533,3 +569,23 @@ Current behavior:
 - IP/trademark review is heuristic only and is not legal advice.
 - Any publishing, product creation, paid API use, supplier contact, ad spend, purchase, or store change must create an approval gate before a future integration can act.
 - E-Commerce records persist in SQLite after backend restart.
+
+## QA and Repair Checklist
+
+Before handing off runtime repair work:
+
+```bash
+python3 -m py_compile backend/app/*.py
+python3 backend/scripts/smoke_test.py
+npm run build
+npm run tauri dev
+```
+
+Manual checks:
+
+- Command Center classifies system, Florida, Mail/Admin, and E-Commerce requests.
+- Run Mode starts, creates a cycle, runs safe enabled routines, and returns to idle/stopped or pauses for approval.
+- Execution settings changes are reflected by `/alfonzo/status`.
+- Tool Access Center shows blocked live email/store/social/trading tools honestly.
+- System Data export, backup, and integrity check still work.
+- Florida, Mail/Admin, E-Commerce, Learning, Execution Control, and Tool Access panels still load without crashing.

@@ -70,9 +70,10 @@ Validate before handoff:
 npm run build
 npm run tauri dev
 python3 -m py_compile backend/app/*.py
+python3 backend/scripts/smoke_test.py
 ```
 
-There is no dedicated test script yet. When tests are added, keep focused unit tests around mission state transitions, persistence, service adapters, Alfonzo decision logic, and local business lead workflows.
+`backend/scripts/smoke_test.py` checks the safe backend surface on `http://127.0.0.1:8765`, including health, database status, integrity, execution status, Alfonzo status, tools, Command Center, Run Mode, Mail/Admin, E-Commerce, Florida workflow, and Ollama health. It must remain safe-only.
 
 ## Development Rules
 
@@ -84,6 +85,8 @@ There is no dedicated test script yet. When tests are added, keep focused unit t
 - Do not connect real external APIs unless explicitly requested.
 - The frontend must remain functional if the backend is offline.
 - Preserve execution-mode honesty. Do not imply a real model ran when the result came from deterministic fallback or placeholder logic.
+- Preserve Alfonzo runtime status consistency. `/alfonzo/status` is the source of truth for current execution mode, selected provider/model, provider health, fallback state/reason, cloud/local allowance, and last execution metadata.
+- `fallback_only` mode must force deterministic fallback everywhere. `local_only` mode must block cloud providers. OpenAI/cloud routing requires explicit settings plus `OPENAI_API_KEY`.
 - Preserve SQLite-backed backend persistence. Do not replace durable storage with in-memory state for persisted backend records.
 - Backend endpoints must preserve guardrails: no sends, trades, publishing, purchases, or paid API calls without explicit approval.
 - Market trend and local business research must remain research-only and draft-only. Public RSS reads are acceptable with conservative timeouts; aggressive scraping is not.
@@ -197,6 +200,15 @@ The backend orchestrator lets Alfonzo create mission plans from high-level goals
 Allowed automatic orchestration includes planning, trend research, lead organization, placeholder/manual/imported lead analysis, homepage-only website audits, digital presence scoring, no-website scoring, offer generation, draft-only outreach, ranking, learning memory updates, activity logging, mission creation, and sub-agent assignment.
 
 The orchestrator must pause before emails, DMs, social posting, e-commerce posting, spending, trades, domain purchases, paid APIs, file deletion, contacting real people, publishing, or production-setting changes.
+
+## Runtime QA and Repair Rules
+
+- Keep backend port references standardized to `8765`.
+- If Run Mode breaks, inspect `backend/app/autonomous.py`, `backend/app/orchestrator.py`, `backend/app/agent_executor.py`, `backend/app/runtime.py`, `backend/app/execution_intelligence.py`, `backend/app/tools.py`, and `backend/app/command_center.py` together. Runtime bugs often come from stale assumptions between those layers.
+- Safe routines must check Tool Access before execution and record blocked or approval-required decisions.
+- Do not leave run cycles or mission steps permanently `running`; complete, pause, fail, or time them out with a clear reason.
+- Frontend panels should refresh execution settings, execution status, model providers, and Alfonzo status after settings updates or backend reconnects.
+- Backend errors should use the JSON shape `{ error, message, code, details, recommendedAction }` where practical.
 
 ## Divisions and Model Routing
 

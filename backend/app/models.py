@@ -1493,6 +1493,26 @@ class ExecutionStatus(BaseModel):
     healthSummary: str = ""
 
 
+class AlfonzoStatus(BaseModel):
+    currentExecutionMode: ExecutionMode
+    selectedProvider: str
+    selectedModel: str
+    providerHealth: ProviderStatus
+    realModelEnabled: bool
+    fallbackActive: bool
+    fallbackReason: Optional[str] = None
+    lastExecutionMode: Optional[ExecutionMode] = None
+    lastExecutionDurationMs: Optional[int] = None
+    lastError: Optional[str] = None
+    cloudAllowed: bool = False
+    localAllowed: bool = True
+    currentMode: ExecutionModeSetting
+    routeReason: str
+    settingInfluence: Optional[str] = None
+    recommendedAction: str
+    updatedAt: str
+
+
 class AgentExecutionRequest(BaseModel):
     agentName: str
     division: str

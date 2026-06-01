@@ -112,8 +112,10 @@ class SQLiteStore:
         self._last_initialized_at = init_result.last_initialized_at
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(str(self.db_path), timeout=30)
         connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout = 30000")
         return connection
 
     def list_agents(self) -> List[Agent]:
@@ -935,17 +937,18 @@ class SQLiteStore:
         return BackupResponse(**setting.value) if setting else None
 
     def run_integrity_check(self) -> IntegrityCheckResponse:
-        orphaned_steps = [
-            step.id for step in self.list_mission_steps()
-            if self.get_mission_plan(step.missionPlanId) is None
-        ]
+        mission_steps = self.list_mission_steps()
+        mission_plan_ids = {plan.id for plan in self.list_mission_plans()}
+        mission_step_ids = {step.id for step in mission_steps}
+        approval_gates = self.list_approval_gates()
+        orphaned_steps = [step.id for step in mission_steps if step.missionPlanId not in mission_plan_ids]
         orphaned_gates = [
-            gate.id for gate in self.list_approval_gates()
+            gate.id for gate in approval_gates
             if (
                 gate.missionPlanId not in {"autonomous-run", "mail-admin", "tool-access", "ecommerce"}
-                and self.get_mission_plan(gate.missionPlanId) is None
+                and gate.missionPlanId not in mission_plan_ids
             )
-            or (gate.missionStepId and self.get_mission_step(gate.missionStepId) is None)
+            or (gate.missionStepId and gate.missionStepId not in mission_step_ids)
         ]
         orphaned_routes = []
         valid_agents = {agent.name for agent in self.list_agents()}

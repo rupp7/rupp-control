@@ -1,6 +1,7 @@
 import type {
   ActivityLogEntry,
   AgentExecutionResult,
+  AlfonzoStatus,
   AgentRuntimeProfile,
   AgentFeedback,
   AgentFeedbackRating,
@@ -100,7 +101,14 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs = 2500): P
     });
 
     if (!response.ok) {
-      throw new Error(`Backend request failed with ${response.status}`);
+      let message = `Backend request failed with ${response.status}`;
+      try {
+        const payload = (await response.json()) as { message?: string; recommendedAction?: string };
+        message = [payload.message, payload.recommendedAction].filter(Boolean).join(" ");
+      } catch {
+        // Keep the HTTP status fallback when the backend is unavailable or returns non-JSON.
+      }
+      throw new Error(message);
     }
 
     return (await response.json()) as T;
@@ -621,6 +629,10 @@ export async function resetExecutionSettings(): Promise<ExecutionSettings> {
 
 export async function fetchExecutionStatus(): Promise<ExecutionStatus> {
   return request<ExecutionStatus>("/execution-status");
+}
+
+export async function fetchAlfonzoStatus(): Promise<AlfonzoStatus> {
+  return request<AlfonzoStatus>("/alfonzo/status");
 }
 
 export async function recommendExecutionSettings(): Promise<ExecutionOptimizationRecommendation[]> {

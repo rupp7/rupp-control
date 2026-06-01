@@ -1,8 +1,10 @@
 import logging
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi import HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agent_executor import execute_agent
@@ -22,6 +24,7 @@ from .database import resolve_db_path
 from .boss_agent import assess_command_with_execution
 from .execution_intelligence import (
     classify_model_info,
+    get_alfonzo_status,
     generate_execution_recommendations,
     get_execution_status,
     optimize_for_machine,
@@ -104,6 +107,7 @@ from .models import (
     AgentExecutionRequest,
     AgentExecutionResult,
     AgentPerformanceSummary,
+    AlfonzoStatus,
     AdminTask,
     AdminTaskCreate,
     AdminTaskPatch,
@@ -200,6 +204,50 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
+    detail = exc.detail if isinstance(exc.detail, dict) else {"message": str(exc.detail)}
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": detail.get("error", "request_error"),
+            "message": detail.get("message", str(exc.detail)),
+            "code": detail.get("code"),
+            "details": detail.get("details"),
+            "recommendedAction": detail.get("recommendedAction", "Review the request and retry."),
+        },
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": "validation_error",
+            "message": "Request body or parameters did not match the API schema.",
+            "code": "invalid_request",
+            "details": exc.errors(),
+            "recommendedAction": "Check required fields, enum values, and payload shape.",
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_: Request, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled backend error")
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": "internal_error",
+            "message": str(exc) or "Unexpected backend error.",
+            "code": "backend_exception",
+            "details": None,
+            "recommendedAction": "Refresh backend status, run the smoke test, and inspect backend logs.",
+        },
+    )
 
 
 @app.get("/health")
@@ -466,6 +514,12 @@ def execution_settings_reset_defaults():
 def execution_status():
     refresh_model_provider_statuses(store)
     return get_execution_status(store)
+
+
+@app.get("/alfonzo/status", response_model=AlfonzoStatus)
+def alfonzo_status():
+    refresh_model_provider_statuses(store)
+    return get_alfonzo_status(store)
 
 
 @app.post("/execution/recommend-settings", response_model=list[ExecutionOptimizationRecommendation])

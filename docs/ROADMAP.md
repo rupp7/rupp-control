@@ -140,41 +140,50 @@
 
 ## v1.3 - E-Commerce Division Foundation
 
-- Current milestone.
 - Add E-Commerce as a first-class division behind Alfonzo Command Center.
 - Support draft/research workflows for Etsy, Printify, Shopify, dropshipping, product ideas, POD, merch, digital products, and niche validation.
 - Add E-Commerce agents for trend scouting, niche validation, dropshipping research, Printify concepts, Etsy drafts, Shopify planning, pricing, SEO tags, IP/trademark heuristics, and critique.
 - Persist product ideas, niches, product concepts, listing drafts, pricing analyses, IP-risk reviews, workflow runs, and feedback in SQLite.
 - Keep Etsy, Shopify, Printify, suppliers, ads, payments, orders, samples, publishing, and paid APIs not configured or approval-gated.
 
-## v1.4 - Content Creation Division Foundation
+## v1.4A - System QA, Repair, Runtime Sync, and Optimization
 
-- Add content strategy, draft workflows, repurposing, and publishing approval gates.
+- Current milestone.
+- Stabilize Run Mode so cycles start, run safe routines, create clear summaries, stop cleanly, and do not remain permanently stuck as `running`.
+- Make Alfonzo runtime status a single source of truth across Command Center, Run Mode, Execution Control, Runtime, and mission-step views.
+- Keep execution settings, provider/model selection, fallback mode, OpenAI/Ollama availability, route decisions, and UI status in sync after settings changes.
+- Harden Tool Access checks before routines and orchestrator steps run.
+- Add smoke-test tooling and a standard startup/testing checklist.
+- Improve user-facing error messages, backend reconnect behavior, and diagnostics without adding new autonomous external capabilities.
 
-## v1.5 - Scheduler / Recurring Autonomous Operations
+## v1.4B - Stabilization, Speed, and Real Tool Readiness
+
+- Continue repair work if v1.4A exposes performance or readiness gaps.
+
+## v1.5 - Real Gmail OAuth + Draft/Read Integration
+
+- Add safe Gmail OAuth, inbox read, and provider draft support. Sending remains approval-gated.
+
+## v1.6 - Scheduler / Recurring Autonomous Operations
 
 - Add recurring autonomous scans and review queues.
 
-## v1.6 - Real Integrations in Draft/Sandbox Mode
+## v1.7 - Codex Builder Agent Integration
 
-- Add real website/social audit improvements, Google Business/search provider integration, store draft providers, and sandbox-only workflow providers after review.
+- Add supervised Codex Builder Agent integration with reviewable diffs and approval before file changes.
 
-## v1.7 - Agent Hubs / Gamified UI
+## v1.8 - E-Commerce Real Draft Integrations
+
+- Add sandbox/draft-only Etsy, Shopify, and Printify provider readiness where safe.
+
+## v1.9 - Content Creation Division
+
+- Add content strategy, draft workflows, repurposing, and publishing approval gates.
+
+## v2.0 - Agent Hubs / Gamified UI
 
 - Add individual agent hubs, progression, agent unlock/progression, and command center state.
 
-## v1.8 - Welcome Screen
+## Later - Welcome, Autostart, and Remote Control
 
-- Add a "Welcome {{User}}" sci-fi intro screen.
-
-## v1.9 - Open At Login / Autostart
-
-- Add optional Tauri autostart using the official plugin. Disabled by default.
-
-## v2.0 - Supervised Codebase Self-Improvement
-
-- Let Alfonzo propose scoped codebase improvements and Codex prompts. File edits, commits, deletion, and pushes require explicit approval.
-
-## v2.1 - OpenClaw Remote Control
-
-- Add supervised OpenClaw remote/browser/computer control.
+- Add welcome screen, optional open-at-login/autostart, OpenClaw remote control, and supervised codebase self-improvement after runtime stability is solid.

@@ -5,6 +5,7 @@ from typing import Any
 
 from .models import (
     AgentRuntimeProfile,
+    AlfonzoStatus,
     ExecutionModeSetting,
     ExecutionOptimizationRecommendation,
     ExecutionSettings,
@@ -13,6 +14,7 @@ from .models import (
     OllamaModelInfo,
 )
 from .ollama_client import OllamaClient
+from .openai_provider import ensure_openai_settings, openai_status
 from .storage import SQLiteStore
 from .utils import new_id, now_iso
 
@@ -293,6 +295,103 @@ def get_execution_status(store: SQLiteStore) -> ExecutionStatus:
         recommendedChanges=recommended_changes or ["Balanced mode is the best default for this machine."],
         warnings=warnings,
         healthSummary=_health_summary(settings.mode, health.available, real_count, fallback_count, timeout_count),
+    )
+
+
+def get_alfonzo_status(store: SQLiteStore) -> AlfonzoStatus:
+    settings = ensure_execution_settings(store)
+    openai_settings = ensure_openai_settings(store)
+    openai = openai_status(store)
+    ollama = OllamaClient().health()
+    role_settings = apply_mode_to_role(settings, "alfonzo", settings_for_role(settings, "alfonzo"))
+    cloud_allowed = (
+        settings.mode not in {"local_only", "fallback_only"}
+        and openai_settings.enabled
+        and openai_settings.allowCloudForAlfonzo
+        and openai.apiKeyPresent
+    )
+    local_allowed = settings.mode != "fallback_only"
+
+    provider = str(role_settings["provider"])
+    model = str(role_settings["model"])
+    profile = next((item for item in store.list_runtime_profiles() if item.agentName == "Alfonzo - Boss Agent"), None)
+    fallback_model = profile.fallbackModel if profile else settings.defaultModel
+    enabled = bool(role_settings["enabled"])
+    setting_influence = role_settings.get("settingInfluence")
+    provider_health = "connected"
+    fallback_active = False
+    fallback_reason = None
+    execution_mode = "real_model"
+    route_reason = f"Alfonzo status calculated from {settings.mode} execution settings."
+
+    if cloud_allowed:
+        provider = "openai-cloud"
+        model = openai_settings.alfonzoModel
+        provider_health = openai.status
+        route_reason = "OpenAI cloud is configured, enabled, allowed for Alfonzo, and execution mode permits cloud."
+    elif not enabled:
+        provider = "deterministic-local"
+        model = fallback_model
+        provider_health = "connected"
+        fallback_active = True
+        fallback_reason = setting_influence or "Real-model execution is disabled for Alfonzo."
+        execution_mode = "deterministic_fallback"
+    elif provider == "ollama-local":
+        provider_health = "connected" if ollama.available else ollama.status
+        available_models = [item.name for item in ollama.models]
+        if not ollama.available:
+            provider = "deterministic-local"
+            model = fallback_model
+            fallback_active = True
+            fallback_reason = "Ollama is disconnected."
+            execution_mode = "deterministic_fallback"
+        elif model not in available_models:
+            provider = "deterministic-local"
+            model = fallback_model
+            fallback_active = True
+            fallback_reason = f"Configured Alfonzo model is missing. Available models: {', '.join(available_models) or 'none'}."
+            execution_mode = "deterministic_fallback"
+    elif provider == "openai-cloud":
+        provider_health = openai.status
+        if not cloud_allowed:
+            provider = "deterministic-local"
+            model = fallback_model
+            fallback_active = True
+            fallback_reason = "OpenAI is not configured/enabled/allowed for Alfonzo, or current mode blocks cloud."
+            execution_mode = "deterministic_fallback"
+    elif provider == "deterministic-local":
+        fallback_active = True
+        fallback_reason = "Alfonzo is configured for deterministic local runtime."
+        execution_mode = "deterministic_fallback"
+        provider_health = "connected"
+
+    last = next((item for item in store.list_agent_executions() if item.agentName == "Alfonzo - Boss Agent"), None)
+    recommended_action = "Alfonzo can use the selected runtime."
+    if fallback_active:
+        recommended_action = "Switch out of fallback_only, start Ollama, select an installed local model, or configure/enable OpenAI if you want real_model execution."
+    elif provider == "openai-cloud":
+        recommended_action = "Cloud routing is allowed for Alfonzo. Approval gates still control external actions."
+    elif provider == "ollama-local":
+        recommended_action = "Ollama is available for Alfonzo. If runs are slow, use balanced or fallback_only mode."
+
+    return AlfonzoStatus(
+        currentExecutionMode=execution_mode,
+        selectedProvider=provider,
+        selectedModel=model,
+        providerHealth=provider_health,
+        realModelEnabled=not fallback_active,
+        fallbackActive=fallback_active,
+        fallbackReason=fallback_reason,
+        lastExecutionMode=last.executionMode if last else None,
+        lastExecutionDurationMs=last.durationMs if last else None,
+        lastError=last.error if last else None,
+        cloudAllowed=cloud_allowed,
+        localAllowed=local_allowed,
+        currentMode=settings.mode,
+        routeReason=route_reason,
+        settingInfluence=setting_influence,
+        recommendedAction=recommended_action,
+        updatedAt=now_iso(),
     )
 
 

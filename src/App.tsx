@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AgentRegistry } from "./components/agents/AgentRegistry";
 import { ApprovalPanel } from "./components/approvals/ApprovalPanel";
 import { BusinessOpportunitiesPanel } from "./components/business/BusinessOpportunitiesPanel";
@@ -38,6 +38,7 @@ import {
   draftEcommerceListing,
   executeAgent,
   executeTool,
+  fetchAlfonzoStatus,
   fetchBackendOpportunities,
   fetchBackendTrends,
   fetchAgentExecutions,
@@ -140,6 +141,7 @@ import type {
   AgentFeedbackRating,
   AgentPerformanceSummary,
   AgentStatus,
+  AlfonzoStatus,
   ApprovalGate,
   AgentRuntimeProfile,
   AutonomousRoutine,
@@ -291,6 +293,7 @@ function App() {
   const [agentExecutions, setAgentExecutions] = useState<AgentExecutionResult[]>([]);
   const [executionSettings, setExecutionSettings] = useState<ExecutionSettings>();
   const [executionStatus, setExecutionStatus] = useState<ExecutionStatus>();
+  const [alfonzoStatus, setAlfonzoStatus] = useState<AlfonzoStatus>();
   const [executionRecommendations, setExecutionRecommendations] = useState<ExecutionOptimizationRecommendation[]>([]);
   const [benchmarkResults, setBenchmarkResults] = useState<OllamaBenchmarkResult[]>([]);
   const [databaseStatus, setDatabaseStatus] = useState<DatabaseStatus>();
@@ -332,10 +335,10 @@ function App() {
   const [selectedMissionId, setSelectedMissionId] = useState<string>();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [activeSection, setActiveSection] = useState<AppSection>("command");
+  const runtimeRefreshRef = useRef<Promise<void> | null>(null);
 
   const latestAssessment = operatorAssessments[0];
   const latestExecution = agentExecutions[0];
-  const latestAlfonzoExecution = agentExecutions.find((execution) => execution.agentName === "Alfonzo - Boss Agent");
   const alfonzoProfile = runtimeProfiles.find((profile) => profile.agentName === "Alfonzo - Boss Agent");
   const systemStatus = useMemo(
     () => {
@@ -363,14 +366,14 @@ function App() {
     },
     [backendHealth, modelProviders],
   );
-  const alfonzoStatusLabel = latestAlfonzoExecution
-    ? `Alfonzo status: ${latestAlfonzoExecution.executionMode === "real_model" ? "Real Model Online" : "Fallback Mode"} / ${latestAlfonzoExecution.selectedProvider} / ${latestAlfonzoExecution.selectedModel} / ${latestAlfonzoExecution.durationMs ?? 0}ms`
+  const alfonzoStatusLabel = alfonzoStatus
+    ? `Alfonzo status: ${alfonzoStatus.currentExecutionMode === "real_model" ? "Real Model Online" : "Fallback Mode"} / ${alfonzoStatus.selectedProvider} / ${alfonzoStatus.selectedModel}${alfonzoStatus.lastExecutionDurationMs ? ` / ${alfonzoStatus.lastExecutionDurationMs}ms` : ""}`
     : `Mode: ${executionSettings?.mode ?? "balanced"} / Runtime target: ${alfonzoProfile?.preferredModelProvider ?? "deterministic-local"} / ${alfonzoProfile?.preferredModel ?? "local rules"}`;
   const alfonzoRouteDetail =
     executionStatus?.warnings[0]
-    ?? latestAlfonzoExecution?.fallbackReason
-    ?? latestAlfonzoExecution?.settingInfluence
-    ?? latestAlfonzoExecution?.routeReason
+    ?? alfonzoStatus?.fallbackReason
+    ?? alfonzoStatus?.settingInfluence
+    ?? alfonzoStatus?.routeReason
     ?? latestAssessment?.routeReason
     ?? "No execution recorded yet. Use Test Alfonzo or submit a command.";
 
@@ -686,6 +689,10 @@ function App() {
   }
 
   async function refreshRuntimeLayer() {
+    if (runtimeRefreshRef.current) {
+      return runtimeRefreshRef.current;
+    }
+    const refreshPromise = (async () => {
     try {
       const [
         divisionData,
@@ -705,6 +712,7 @@ function App() {
         performanceData,
         executionSettingsData,
         executionStatusData,
+        alfonzoStatusData,
         databaseStatusData,
         integrityCheckData,
         toolData,
@@ -752,6 +760,7 @@ function App() {
         fetchAgentPerformance(),
         fetchExecutionSettings(),
         fetchExecutionStatus(),
+        fetchAlfonzoStatus(),
         getDatabaseStatus(),
         runIntegrityCheck(),
         fetchTools(),
@@ -791,6 +800,7 @@ function App() {
       setAgentPerformance(performanceData);
       setExecutionSettings(executionSettingsData);
       setExecutionStatus(executionStatusData);
+      setAlfonzoStatus(alfonzoStatusData);
       setDatabaseStatus(databaseStatusData);
       setIntegrityCheck(integrityCheckData);
       setLastBackup(databaseStatusData.lastBackup);
@@ -815,7 +825,12 @@ function App() {
       setEcommerceFeedback(ecommerceFeedbackData);
     } catch {
       // Backend-offline fallback: leave runtime panels empty and keep the rest of the app usable.
+    } finally {
+      runtimeRefreshRef.current = null;
     }
+    })();
+    runtimeRefreshRef.current = refreshPromise;
+    return refreshPromise;
   }
 
   async function triggerBackendBusinessScan() {
@@ -1765,6 +1780,7 @@ function App() {
             executionSettings={executionSettings}
             executionStatus={executionStatus}
             alfonzoStatusLabel={alfonzoStatusLabel}
+            alfonzoStatus={alfonzoStatus}
             openAIStatus={openAIStatus}
             autonomousRunState={autonomousRunState}
             autonomousCycles={autonomousCycles}

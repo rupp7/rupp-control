@@ -85,6 +85,8 @@ The backend also exposes operational persistence tooling:
 
 Boss Agent is the role. Alfonzo is the persona running the role. Alfonzo assesses user goals, challenges weak requests, creates missions, delegates work, reviews results, evaluates risk, and determines approval requirements.
 
+`GET /alfonzo/status` is the source of truth for Alfonzo runtime state. It reports the current execution mode, selected provider/model, provider health, whether real-model execution is enabled, whether fallback is active, why fallback is active, cloud/local allowance, last execution metadata, and recommended action. Command Center, Run Mode, Execution Control, Runtime, and mission-step views should align with this status rather than inferring Alfonzo state from stale local UI state.
+
 ### Autonomous Mission Orchestrator
 
 The Autonomous Mission Orchestrator is a backend system for turning high-level goals into ordered mission plans. It stores `MissionPlan`, `MissionStep`, `OrchestratorRun`, `ApprovalGate`, and `AgentTask` records in SQLite.
@@ -190,6 +192,21 @@ Tool endpoints:
 - `GET /tools/access-decisions`.
 
 Before orchestrator safe steps run, required tools are checked and recorded. Missing, disabled, or approval-required tools block or pause the step. The system must never pretend an unavailable tool ran.
+
+Autonomous Run Mode also checks required tools before safe routines run. A routine that needs an approval-required or unavailable tool should be skipped, blocked, or converted into an approval gate with a clear finding instead of silently failing.
+
+### QA and Runtime Synchronization
+
+v1.4A focuses on reliability rather than feature expansion. Runtime synchronization rules:
+
+- `fallback_only` forces deterministic fallback across Model Router, Agent Executor, Command Center, and Run Mode.
+- `local_only` blocks OpenAI/cloud routing.
+- Balanced and high-intelligence modes may use configured providers only when health, model availability, role toggles, and permission settings allow them.
+- Route decisions must record actual selected provider/model, fallback use, execution mode, setting influence, and route reason.
+- Run cycles and mission steps must not remain permanently `running`.
+- Backend errors should return a consistent JSON shape with a message and recommended action.
+
+The development smoke test lives at `backend/scripts/smoke_test.py`, with curl examples in `docs/dev/SMOKE_TEST.md`.
 
 ### Feedback and Learning Loop
 

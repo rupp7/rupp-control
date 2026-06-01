@@ -971,6 +971,26 @@ export interface ExecutionStatus {
   healthSummary: string;
 }
 
+export interface AlfonzoStatus {
+  currentExecutionMode: ExecutionMode;
+  selectedProvider: string;
+  selectedModel: string;
+  providerHealth: ProviderStatus;
+  realModelEnabled: boolean;
+  fallbackActive: boolean;
+  fallbackReason?: string;
+  lastExecutionMode?: ExecutionMode;
+  lastExecutionDurationMs?: number;
+  lastError?: string;
+  cloudAllowed: boolean;
+  localAllowed: boolean;
+  currentMode: ExecutionModeSetting;
+  routeReason: string;
+  settingInfluence?: string;
+  recommendedAction: string;
+  updatedAt: string;
+}
+
 export interface SchemaMigrationRecord {
   id: string;
   name: string;

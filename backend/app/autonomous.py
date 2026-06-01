@@ -19,20 +19,38 @@ from .models import (
     FloridaBusinessScanRequest,
     MailAdminReviewRequest,
     MissionCreate,
+    ToolExecutionRequest,
 )
 from .openai_provider import ensure_openai_settings, openai_status
 from .storage import SQLiteStore
-from .tools import ensure_tool_defaults
+from .tools import ensure_tool_defaults, execute_tool
 from .utils import new_id, now_iso
 
 
 def ensure_autonomous_defaults(store: SQLiteStore) -> None:
     if store.get_autonomous_run_state() is None:
         store.save_autonomous_run_state(AutonomousRunState())
-    existing = {routine.id for routine in store.list_autonomous_routines()}
+    existing = {routine.id: routine for routine in store.list_autonomous_routines()}
     for routine in _default_routines():
-        if routine.id not in existing:
+        current = existing.get(routine.id)
+        if current is None:
             store.save_autonomous_routine(routine)
+        else:
+            store.save_autonomous_routine(
+                current.model_copy(
+                    update={
+                        "name": routine.name,
+                        "description": routine.description,
+                        "division": routine.division,
+                        "priority": routine.priority,
+                        "cadence": routine.cadence,
+                        "safeToAutoRun": routine.safeToAutoRun,
+                        "requiresApproval": routine.requiresApproval,
+                        "requiredTools": routine.requiredTools,
+                        "assignedAgents": routine.assignedAgents,
+                    }
+                )
+            )
     ensure_openai_settings(store)
 
 
@@ -98,6 +116,14 @@ def run_autonomous_cycle(store: SQLiteStore) -> AutonomousRunCycle:
                 approvals_created.append(gate.id)
                 findings.append(f"{routine.name} paused for approval: {gate.reason}")
                 continue
+            tool_check = _check_routine_tools(store, routine)
+            if tool_check["status"] == "approval_required":
+                approvals_created.extend(tool_check["approvalGateIds"])
+                findings.append(f"{routine.name} paused for tool approval: {tool_check['reason']}")
+                continue
+            if tool_check["status"] == "blocked":
+                findings.append(f"{routine.name} skipped because a required tool is unavailable: {tool_check['reason']}")
+                continue
             mission = store.create_mission(
                 MissionCreate(
                     title=f"Autonomous routine: {routine.name}",
@@ -138,7 +164,7 @@ def run_autonomous_cycle(store: SQLiteStore) -> AutonomousRunCycle:
         store.save_autonomous_cycle(cycle)
         store.save_autonomous_run_state(
             AutonomousRunState(
-                status="paused" if approvals_created else "running",
+                status="paused" if approvals_created else "idle",
                 mode="safe_autonomous",
                 startedAt=now,
                 lastCycleAt=completed,
@@ -196,6 +222,29 @@ def _preflight(store: SQLiteStore, findings: list[str]) -> None:
             f"Pending approvals: {len(pending)}.",
         ]
     )
+
+
+def _check_routine_tools(store: SQLiteStore, routine: AutonomousRoutine) -> dict:
+    approval_gate_ids: list[str] = []
+    for tool_id in routine.requiredTools:
+        execution = execute_tool(
+            store,
+            ToolExecutionRequest(
+                toolId=tool_id,
+                agentName=routine.assignedAgents[0] if routine.assignedAgents else "Alfonzo - Boss Agent",
+                division=routine.division,
+                requestedAction=f"autonomous_routine:{routine.id}",
+                riskLevel="low",
+                inputPreview=routine.description,
+            ),
+        )
+        if execution.approvalGateId:
+            approval_gate_ids.append(execution.approvalGateId)
+        if execution.status == "approval_required":
+            return {"status": "approval_required", "approvalGateIds": approval_gate_ids, "reason": execution.outputPreview}
+        if execution.status in {"blocked", "failed"}:
+            return {"status": "blocked", "approvalGateIds": approval_gate_ids, "reason": execution.error or execution.outputPreview}
+    return {"status": "allowed", "approvalGateIds": approval_gate_ids, "reason": "Routine tools are available."}
 
 
 def _run_routine(store: SQLiteStore, routine: AutonomousRoutine, cycle_number: int) -> str:
@@ -304,7 +353,7 @@ def _default_routines() -> list[AutonomousRoutine]:
         AutonomousRoutine(id="market-trend-scan", name="Market Trend Scan", description="Run safe market trend research and classify opportunity categories.", division="Market Intelligence", enabled=True, priority="high", cadence="each_run", safeToAutoRun=True, requiresApproval=False, requiredTools=["rss-news-fetch", "local-database"], assignedAgents=["Market Trends Agent"], lastRunAt=None, nextRunAt=None),
         AutonomousRoutine(id="florida-opportunity-scan", name="Florida Opportunity Scan", description="Create placeholder/research-only Florida business opportunities for Boss Agent review.", division="Local Business", enabled=True, priority="high", cadence="each_run", safeToAutoRun=True, requiresApproval=False, requiredTools=["local-database", "deterministic-local-reasoning"], assignedAgents=["Florida Local Business Scout"], lastRunAt=None, nextRunAt=None),
         AutonomousRoutine(id="pending-approval-review", name="Pending Approval Review", description="Summarize approvals waiting for user decision; do not execute them.", division="Command", enabled=True, priority="medium", cadence="each_run", safeToAutoRun=True, requiresApproval=False, requiredTools=["local-database"], assignedAgents=["Critic / Risk Agent"], lastRunAt=None, nextRunAt=None),
-        AutonomousRoutine(id="database-backup-reminder", name="Database Backup Reminder", description="Create a local reminder to export or back up data; do not reset or export automatically.", division="System", enabled=True, priority="low", cadence="each_run", safeToAutoRun=True, requiresApproval=False, requiredTools=["backup-export"], assignedAgents=["Alfonzo - Boss Agent"], lastRunAt=None, nextRunAt=None),
+        AutonomousRoutine(id="database-backup-reminder", name="Database Backup Reminder", description="Create a local reminder to export or back up data; do not reset or export automatically.", division="System", enabled=True, priority="low", cadence="each_run", safeToAutoRun=True, requiresApproval=False, requiredTools=["local-database"], assignedAgents=["Alfonzo - Boss Agent"], lastRunAt=None, nextRunAt=None),
         AutonomousRoutine(id="codebase-improvement-review", name="Codebase Improvement Review", description="Suggestion-only review for future code improvements. File edits require approval.", division="Builder / Coding", enabled=False, priority="medium", cadence="manual", safeToAutoRun=False, requiresApproval=True, requiredTools=["codex-cli"], assignedAgents=["Builder Agent"], lastRunAt=None, nextRunAt=None),
         AutonomousRoutine(id="email-draft-routine", name="Email Draft Routine", description="Future mail draft workflow. Sending remains disabled.", division="Automation", enabled=False, priority="medium", cadence="manual", safeToAutoRun=False, requiresApproval=True, requiredTools=["email-draft", "email-send"], assignedAgents=["Mail Agent"], lastRunAt=None, nextRunAt=None),
         AutonomousRoutine(id="mail-admin-review", name="Mail/Admin Review", description="Draft-first inbox/admin review. Sample/manual mode is safe; provider mode requires mail configuration. Sending remains approval-gated.", division="Mail / Admin", enabled=False, priority="medium", cadence="manual", safeToAutoRun=True, requiresApproval=False, requiredTools=["email-draft", "admin-task", "local-database"], assignedAgents=["Mail Triage Agent", "Email Draft Agent", "Admin Task Agent"], lastRunAt=None, nextRunAt=None),
