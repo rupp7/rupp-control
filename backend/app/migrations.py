@@ -170,4 +170,5 @@ MIGRATIONS = [
     Migration(version=7, name="create_model_cost_real_data_tables", apply=_create_tool_access_tables),
     Migration(version=8, name="create_live_operations_tables", apply=_create_tool_access_tables),
     Migration(version=9, name="create_agent_workspace_workflow_tables", apply=_create_tool_access_tables),
+    Migration(version=10, name="gmail_oauth_mail_metadata", apply=_create_tool_access_tables),
 ]

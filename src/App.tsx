@@ -38,7 +38,9 @@ import {
   createAdminTask,
   createEcommerceConcept,
   createEcommercePricingAnalysis,
+  createGmailDraft,
   createMailDraft,
+  disconnectGmail,
   draftEcommerceListing,
   executeAgent,
   executeTool,
@@ -66,6 +68,9 @@ import {
   fetchMailDrafts,
   fetchMailMessages,
   fetchMailProviderStatus,
+  fetchGmailAuthUrl,
+  fetchGmailMessages,
+  fetchGmailStatus,
   fetchOllamaHealth,
   fetchOllamaModels,
   fetchOpenAIProviderStatus,
@@ -155,6 +160,7 @@ import {
   startAutonomousRun,
   stopAutonomousRun,
   sendApprovedMailDraft,
+  sendApprovedGmailDraft,
   summarizeLearningLessons,
   submitAgentFeedback,
   submitLeadFeedback,
@@ -164,6 +170,7 @@ import {
   submitCommandCenterCommand,
   submitEcommerceFeedback,
   testOpenAIProvider,
+  testGmailProvider,
   storeOpenAIKeychainKey,
   exportSystemData,
 } from "./services/backendClient";
@@ -1818,6 +1825,64 @@ function App() {
     }
   }
 
+  async function connectGmailProvider() {
+    try {
+      const auth = await fetchGmailAuthUrl();
+      if (auth.authUrl) {
+        window.open(auth.authUrl, "_blank", "noopener,noreferrer");
+        setActivityLog((current) => [createLog("Opened Gmail OAuth flow. Complete it in the browser, then refresh Gmail status.", "info"), ...current]);
+      } else {
+        setActivityLog((current) => [createLog(auth.blocker ?? "Gmail OAuth credentials are not configured.", "warning"), ...current]);
+      }
+    } catch {
+      setActivityLog((current) => [createLog("Could not start Gmail OAuth flow because the backend is offline.", "warning"), ...current]);
+    }
+  }
+
+  async function refreshGmailProvider() {
+    try {
+      const status = await fetchGmailStatus();
+      setMailProviderStatus(status);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Gmail status: ${status.status.replace(/_/g, " ")}.`, status.status === "connected" ? "success" : "info"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Gmail status refresh failed.", "warning"), ...current]);
+    }
+  }
+
+  async function testGmailConnection() {
+    try {
+      const status = await testGmailProvider();
+      setMailProviderStatus(status);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Gmail test: ${status.status.replace(/_/g, " ")}. ${status.error ?? status.notes}`, status.status === "connected" ? "success" : "warning"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Gmail test failed or Gmail is not connected.", "warning"), ...current]);
+    }
+  }
+
+  async function disconnectGmailProvider() {
+    try {
+      const status = await disconnectGmail();
+      setMailProviderStatus(status);
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog("Disconnected Gmail and removed the local OAuth token.", "warning"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Gmail disconnect failed.", "warning"), ...current]);
+    }
+  }
+
+  async function fetchRecentGmail() {
+    try {
+      const messages = await fetchGmailMessages(10);
+      setMailMessages((current) => mergeById(messages, current));
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Fetched ${messages.length} recent Gmail message summary record(s).`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Gmail message fetch blocked. Connect Gmail first or use sample/manual mode.", "warning"), ...current]);
+    }
+  }
+
   async function importMailSamples() {
     try {
       const messages = await importSampleMailMessages();
@@ -1870,7 +1935,8 @@ function App() {
 
   async function runMailReview() {
     try {
-      const run = await runMailAdminReview({ mode: "sample", maxMessages: 5 });
+      const mode = mailProviderStatus?.status === "connected" ? "provider" : "sample";
+      const run = await runMailAdminReview({ mode, maxMessages: 5 });
       const [messages, drafts, tasks, gates] = await Promise.all([
         fetchMailMessages(),
         fetchMailDrafts(),
@@ -1901,13 +1967,24 @@ function App() {
     }
   }
 
+  async function createProviderMailDraft(draftId: string) {
+    try {
+      const draft = await createGmailDraft({ localDraftId: draftId });
+      setMailDrafts((current) => current.map((item) => item.id === draft.id ? draft : item));
+      await refreshRuntimeLayer();
+      setActivityLog((current) => [createLog(`Created Gmail draft "${draft.subject}". No email sent.`, "success"), ...current]);
+    } catch {
+      setActivityLog((current) => [createLog("Gmail draft creation blocked. Connect Gmail and make sure the draft has to, subject, and body.", "warning"), ...current]);
+    }
+  }
+
   async function sendApprovedDraft(draftId: string) {
     try {
-      const draft = await sendApprovedMailDraft(draftId);
+      const draft = mailProviderStatus?.status === "connected" ? await sendApprovedGmailDraft(draftId) : await sendApprovedMailDraft(draftId);
       setMailDrafts((current) => current.map((item) => item.id === draft.id ? draft : item));
       setActivityLog((current) => [createLog(`Mail draft sent: ${draft.subject}.`, "success"), ...current]);
     } catch {
-      setActivityLog((current) => [createLog("Send blocked. Approval and a configured mail provider are required; live sending is not implemented yet.", "warning"), ...current]);
+      setActivityLog((current) => [createLog("Send blocked. Gmail must be connected, a Gmail draft must exist, and the approval gate must be approved.", "warning"), ...current]);
     }
   }
 
@@ -2232,8 +2309,14 @@ function App() {
               tasks={adminTasks}
               approvalGates={approvalGates}
               latestRun={mailWorkflowRuns[0]}
+              onConnectGmail={connectGmailProvider}
+              onRefreshGmail={refreshGmailProvider}
+              onTestGmail={testGmailConnection}
+              onDisconnectGmail={disconnectGmailProvider}
+              onFetchGmail={fetchRecentGmail}
               onImportSamples={importMailSamples}
               onCreateDraft={createLocalMailDraft}
+              onCreateGmailDraft={createProviderMailDraft}
               onCreateTask={createLocalAdminTask}
               onRunReview={runMailReview}
               onRequestSendApproval={requestDraftSendApproval}

@@ -367,7 +367,15 @@ Blocked or approval-gated:
 - archiving, labeling, or deleting email
 - contacting leads or clients
 
-OAuth secrets, access tokens, refresh tokens, mailbox credentials, and API keys must not be stored in SQLite or exported. Future Gmail integration must use a secure credential path and still keep sending behind approval gates.
+OAuth secrets, access tokens, refresh tokens, mailbox credentials, and API keys must not be stored in SQLite or exported. Gmail OAuth tokens must live in macOS Keychain or a gitignored local token file such as `backend/data/secrets/gmail_token.json`.
+
+v1.8 Gmail rules:
+
+- Gmail read access may fetch limited recent messages only after OAuth connection.
+- Gmail message records should store summaries, metadata, snippets, and truncated previews, not full mailbox history.
+- Gmail drafts may be created when connected.
+- Gmail sending requires an approved approval gate and a separate user-triggered send-approved action.
+- Gmail delete, archive, label, forward, and automatic send actions remain disabled.
 
 ## E-Commerce Rule
 

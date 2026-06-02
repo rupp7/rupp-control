@@ -466,10 +466,11 @@ Agents:
 
 Current provider behavior:
 
-- Gmail provider status reports `not_configured` by default.
-- OAuth/token storage is not implemented.
-- No mailbox is read unless a future provider is explicitly configured.
-- Local/sample message summaries, local drafts, and local admin tasks work without Gmail.
+- Gmail provider status reports `not_configured` without `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- With credentials but no local OAuth token, Gmail status reports `needs_auth`.
+- After OAuth, Gmail status reports `connected` and enables limited recent message reads plus Gmail draft creation.
+- OAuth tokens are stored outside SQLite in a gitignored local token file by default.
+- Local/sample message summaries, local drafts, and local admin tasks still work without Gmail.
 
 Mail/Admin workflow:
 
@@ -481,7 +482,9 @@ Mail/Admin workflow:
 6. Mail Risk / Compliance Agent reviews risk.
 7. Alfonzo summarizes messages, drafts, tasks, and approvals.
 
-Sending remains blocked unless a draft has an approved approval gate and a provider is connected. In v1.2, live Gmail sending is still not implemented.
+Sending remains blocked unless a draft has a Gmail provider draft id, an approved approval gate, and a connected provider. Delete, archive, label, forward, and automatic sending are not implemented.
+
+v1.8 adds Mail/Admin Review Pipeline artifacts: inbox summary, action item list, admin task list, email draft batch, QA report, risk review, Alfonzo review, and learning summary. These artifacts feed Agent Hubs and Learning Memory.
 
 ## E-Commerce Division
 

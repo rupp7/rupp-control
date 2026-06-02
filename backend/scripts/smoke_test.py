@@ -122,6 +122,9 @@ def main() -> int:
         ("Autonomous stop", "POST", "/autonomous/stop", None, 10),
         ("E-Commerce ideas", "GET", "/ecommerce/ideas", None, 10),
         ("Mail provider status", "GET", "/mail/provider-status", None, 10),
+        ("Gmail status", "GET", "/mail/gmail/status", None, 10),
+        ("Gmail auth URL", "GET", "/mail/gmail/auth-url", None, 10),
+        ("Gmail test", "POST", "/mail/gmail/test", None, 10),
         ("Ollama health", "GET", "/providers/ollama/health", None, 10),
         (
             "Mail/Admin workflow",

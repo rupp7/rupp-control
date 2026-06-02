@@ -6,6 +6,7 @@ from .execution_intelligence import get_execution_status
 from .florida_intelligence import run_florida_business_scan
 from .learning import generate_learning_insights
 from .mail_admin import run_mail_admin_review
+from .mail_provider import get_mail_provider_status
 from .market_trends import run_market_trends_research
 from .models import (
     AdminTask,
@@ -255,7 +256,9 @@ def _run_routine(store: SQLiteStore, routine: AutonomousRoutine, cycle_number: i
         workflow = run_florida_business_scan(store, FloridaBusinessScanRequest(city="all", maxLeads=6, mode="placeholder"))
         return f"Florida Local Business Scout completed workflow {workflow.id} and created {len(workflow.createdLeadIds)} lead candidate(s)."
     if routine.id == "mail-admin-review":
-        run = run_mail_admin_review(store, MailAdminReviewRequest(mode="sample", maxMessages=5))
+        provider = get_mail_provider_status(store)
+        mode = "provider" if provider.status == "connected" else "sample"
+        run = run_mail_admin_review(store, MailAdminReviewRequest(mode=mode, maxMessages=5))
         return f"Mail/Admin Review completed workflow {run.id}: {run.summary}"
     if routine.id == "ecommerce-opportunity-scan":
         run = run_ecommerce_opportunity_scan(store, EcommerceOpportunityScanRequest(goal="Autonomous draft-only e-commerce opportunity scan", maxIdeas=4, mode="placeholder"))

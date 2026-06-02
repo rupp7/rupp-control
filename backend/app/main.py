@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agent_executor import execute_agent
@@ -69,6 +69,17 @@ from .mail_admin import (
     run_mail_admin_review,
     send_approved_draft,
     update_mail_draft,
+)
+from .gmail_provider import (
+    GmailProviderError,
+    build_auth_url,
+    create_gmail_draft,
+    disconnect_gmail,
+    get_message_detail as get_gmail_message_detail,
+    handle_oauth_callback,
+    list_recent_messages as list_recent_gmail_messages,
+    send_approved_gmail_draft,
+    test_gmail_connection,
 )
 from .mail_provider import get_mail_provider_status, test_mail_provider
 from .ollama_client import OllamaClient, OllamaError
@@ -192,6 +203,9 @@ from .models import (
     OperationsActivitySummary,
     PricingAnalysis,
     ProductConcept,
+    GmailAuthUrlResponse,
+    GmailDraftCreateRequest,
+    GmailMessageDetail,
     MailAdminReviewRequest,
     MailDraft,
     MailDraftCreate,
@@ -872,6 +886,90 @@ def mail_provider_status():
 @app.post("/mail/provider/test", response_model=MailProviderStatus)
 def mail_provider_test():
     return test_mail_provider(store)
+
+
+@app.get("/mail/gmail/status", response_model=MailProviderStatus)
+def gmail_provider_status():
+    return get_mail_provider_status(store)
+
+
+@app.get("/mail/gmail/auth-url", response_model=GmailAuthUrlResponse)
+def gmail_auth_url():
+    return build_auth_url()
+
+
+@app.get("/mail/gmail/oauth-callback", response_class=HTMLResponse)
+def gmail_oauth_callback(code: str | None = None, error: str | None = None):
+    if error:
+        return HTMLResponse(
+            f"<html><body><h2>Gmail connection failed</h2><p>{error}</p><p>You can close this window and return to Mission Control.</p></body></html>",
+            status_code=400,
+        )
+    if not code:
+        return HTMLResponse(
+            "<html><body><h2>Gmail connection failed</h2><p>Missing OAuth code.</p></body></html>",
+            status_code=400,
+        )
+    try:
+        status = handle_oauth_callback(store, code)
+    except GmailProviderError as provider_error:
+        return HTMLResponse(
+            f"<html><body><h2>Gmail connection failed</h2><p>{provider_error}</p><p>No tokens were stored in SQLite.</p></body></html>",
+            status_code=400,
+        )
+    return HTMLResponse(
+        f"<html><body><h2>Gmail connected</h2><p>Status: {status.status}</p><p>Account: {status.connectedEmail or 'connected'}</p><p>You can close this window and return to Mission Control.</p></body></html>"
+    )
+
+
+@app.post("/mail/gmail/disconnect", response_model=MailProviderStatus)
+def gmail_disconnect():
+    return disconnect_gmail(store)
+
+
+@app.post("/mail/gmail/test", response_model=MailProviderStatus)
+def gmail_test():
+    return test_gmail_connection(store)
+
+
+@app.get("/mail/gmail/messages", response_model=list[MailMessageSummary])
+def gmail_messages(limit: int = 10):
+    try:
+        return list_recent_gmail_messages(store, limit)
+    except GmailProviderError as provider_error:
+        raise HTTPException(status_code=409, detail=str(provider_error)) from provider_error
+
+
+@app.get("/mail/gmail/messages/{message_id}", response_model=GmailMessageDetail)
+def gmail_message_detail(message_id: str):
+    try:
+        return get_gmail_message_detail(store, message_id)
+    except GmailProviderError as provider_error:
+        raise HTTPException(status_code=409, detail=str(provider_error)) from provider_error
+
+
+@app.post("/mail/gmail/create-draft", response_model=MailDraft)
+def gmail_create_draft(payload: GmailDraftCreateRequest):
+    try:
+        return create_gmail_draft(store, payload)
+    except GmailProviderError as provider_error:
+        raise HTTPException(status_code=409, detail=str(provider_error)) from provider_error
+
+
+@app.post("/mail/gmail/drafts/{draft_id}/request-send-approval", response_model=MailDraft)
+def gmail_request_send_approval(draft_id: str):
+    try:
+        return request_send_approval(store, draft_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/mail/gmail/drafts/{draft_id}/send-approved", response_model=MailDraft)
+def gmail_send_approved(draft_id: str):
+    try:
+        return send_approved_gmail_draft(store, draft_id)
+    except GmailProviderError as provider_error:
+        raise HTTPException(status_code=403, detail=str(provider_error)) from provider_error
 
 
 @app.get("/mail/messages", response_model=list[MailMessageSummary])

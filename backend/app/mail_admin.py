@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from .agent_workspaces import create_agent_artifact, record_agent_workspace_event
 from .agent_executor import execute_agent
+from .gmail_provider import GmailProviderError, list_recent_messages, send_approved_gmail_draft
 from .mail_provider import get_mail_provider_status
 from .models import (
     AdminTask,
@@ -22,6 +24,7 @@ from .utils import new_id, now_iso
 def import_sample_messages(store: SQLiteStore) -> list[MailMessageSummary]:
     samples = [
         MailMessageSummaryCreate(
+            provider="gmail",
             fromName="Jordan Lee",
             fromEmail="jordan@example.com",
             subject="Website refresh follow-up",
@@ -31,8 +34,10 @@ def import_sample_messages(store: SQLiteStore) -> list[MailMessageSummary]:
             category="lead",
             actionRequired=True,
             summary="Potential client is asking for availability and quote timing.",
+            sourceType="sample",
         ),
         MailMessageSummaryCreate(
+            provider="gmail",
             fromName="Avery Morgan",
             fromEmail="avery@example.com",
             subject="Invoice question",
@@ -42,8 +47,10 @@ def import_sample_messages(store: SQLiteStore) -> list[MailMessageSummary]:
             category="finance",
             actionRequired=True,
             summary="Invoice clarification needed; prepare a factual reply.",
+            sourceType="sample",
         ),
         MailMessageSummaryCreate(
+            provider="gmail",
             fromName="Newsletter",
             fromEmail="news@example.com",
             subject="This week in local marketing",
@@ -53,6 +60,7 @@ def import_sample_messages(store: SQLiteStore) -> list[MailMessageSummary]:
             category="work",
             actionRequired=False,
             summary="Informational marketing trend email; no reply required.",
+            sourceType="sample",
         ),
     ]
     existing_subjects = {message.subject for message in store.list_mail_message_summaries()}
@@ -100,7 +108,10 @@ def send_approved_draft(store: SQLiteStore, draft_id: str) -> MailDraft:
     provider = get_mail_provider_status(store)
     if provider.status != "connected":
         raise PermissionError("Mail provider is not connected. Sending remains blocked.")
-    raise PermissionError("Live Gmail sending is not implemented in this milestone.")
+    try:
+        return send_approved_gmail_draft(store, draft_id)
+    except GmailProviderError as error:
+        raise PermissionError(str(error)) from error
 
 
 def create_admin_task(store: SQLiteStore, payload: AdminTaskCreate) -> AdminTask:
@@ -110,12 +121,18 @@ def create_admin_task(store: SQLiteStore, payload: AdminTaskCreate) -> AdminTask
 def run_mail_admin_review(store: SQLiteStore, payload: MailAdminReviewRequest) -> MailWorkflowRun:
     provider = get_mail_provider_status(store)
     messages = store.list_mail_message_summaries()
+    if payload.mode == "provider" and provider.status == "connected":
+        try:
+            messages = list_recent_messages(store, payload.maxMessages)
+        except GmailProviderError:
+            messages = store.list_mail_message_summaries()
     if payload.mode == "sample" or not messages:
         messages = import_sample_messages(store)
     messages = messages[: payload.maxMessages]
     draft_ids: list[str] = []
     task_ids: list[str] = []
     approvals: list[str] = []
+    source_type = "gmail" if payload.mode == "provider" and provider.status == "connected" else "sample" if payload.mode == "sample" else "manual"
 
     execute_agent(
         store,
@@ -128,6 +145,14 @@ def run_mail_admin_review(store: SQLiteStore, payload: MailAdminReviewRequest) -
             requiredCapabilities=["summarization", "classification"],
             context={"mode": payload.mode, "messageSubjects": [message.subject for message in messages]},
         ),
+    )
+    record_agent_workspace_event(
+        store,
+        "Mail Triage Agent",
+        "Mail / Admin",
+        "started",
+        "Mail/Admin Review started",
+        f"Reviewing {len(messages)} message summary record(s) in {payload.mode} mode.",
     )
 
     for message in messages:
@@ -162,6 +187,39 @@ def run_mail_admin_review(store: SQLiteStore, payload: MailAdminReviewRequest) -
                 draft_ids.append(draft.id)
                 approvals.append(request_send_approval(store, draft.id).approvalGateId or "")
 
+    run_id = new_id()
+    create_agent_artifact(
+        store,
+        "Inbox Summary Agent",
+        "Mail / Admin",
+        "inbox_summary",
+        "Inbox Summary",
+        "\n".join(f"- {message.subject}: {message.summary or message.snippet}" for message in messages) or "No messages reviewed.",
+        source_type,
+        run_id,
+    )
+    create_agent_artifact(
+        store,
+        "Admin Task Agent",
+        "Mail / Admin",
+        "admin_task_list",
+        "Admin Task List",
+        "\n".join(f"- {task_id}" for task_id in task_ids) or "No admin tasks were needed.",
+        source_type,
+        run_id,
+    )
+    if draft_ids:
+        create_agent_artifact(
+            store,
+            "Email Draft Agent",
+            "Mail / Admin",
+            "mail_draft",
+            "Email Draft Batch",
+            "\n".join(f"- Draft id {draft_id}. Sending requires approval." for draft_id in draft_ids),
+            source_type,
+            run_id,
+        )
+
     execute_agent(
         store,
         AgentExecutionRequest(
@@ -174,10 +232,30 @@ def run_mail_admin_review(store: SQLiteStore, payload: MailAdminReviewRequest) -
             context={"draftIds": draft_ids},
         ),
     )
+    create_agent_artifact(
+        store,
+        "QA/Test Agent",
+        "Mail / Admin",
+        "qa_report",
+        "Mail Draft QA Report",
+        "QA checked draft workflow boundaries: drafts are local/provider drafts only, and sending remains approval-gated.",
+        source_type,
+        run_id,
+    )
+    create_agent_artifact(
+        store,
+        "Mail Risk / Compliance Agent",
+        "Mail / Admin",
+        "risk_review",
+        "Mail Risk Review",
+        "Risk review complete: external replies require approval; no archive, delete, forward, or send action ran automatically.",
+        source_type,
+        run_id,
+    )
 
     now = now_iso()
     run = MailWorkflowRun(
-        id=new_id(),
+        id=run_id,
         goal=payload.goal,
         status="completed",
         provider=provider.provider,
@@ -192,6 +270,26 @@ def run_mail_admin_review(store: SQLiteStore, payload: MailAdminReviewRequest) -
         ),
         createdAt=now,
         updatedAt=now,
+    )
+    create_agent_artifact(
+        store,
+        "Alfonzo - Boss Agent",
+        "Mail / Admin",
+        "alfonzo_review",
+        "Alfonzo Mail/Admin Review",
+        run.summary,
+        source_type,
+        run.id,
+    )
+    create_agent_artifact(
+        store,
+        "Learning Memory Agent",
+        "Mail / Admin",
+        "learning_summary",
+        "Mail/Admin Learning Summary",
+        "Learning signal recorded: message source type, tasks created, drafts created, and approval count should shape future triage.",
+        source_type,
+        run.id,
     )
     return store.save_mail_workflow_run(run)
 

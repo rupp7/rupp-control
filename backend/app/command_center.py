@@ -4,6 +4,7 @@ from .boss_agent import assess_command_with_execution
 from .agent_workspaces import LOCAL_BUSINESS_PIPELINE_ID, start_workflow_template
 from .models import CommandCenterRequest, CommandCenterResponse, CommandClassification
 from .orchestrator import create_mission_plan
+from .mail_provider import get_mail_provider_status
 from .storage import SQLiteStore
 from .tools import check_tool_access, ensure_tool_defaults
 from .models import OrchestratorPlanRequest, ToolAccessCheckRequest, WorkflowStartRequest
@@ -15,6 +16,21 @@ def handle_command_center_request(store: SQLiteStore, payload: CommandCenterRequ
     command = " ".join(payload.command.strip().split())
     assessment = assess_command_with_execution(store, command)
     classification = classify_command(command, assessment.approvalRequired)
+    if classification.detectedIntent == "mail_admin_review":
+        provider = get_mail_provider_status(store)
+        tools = ["deterministic-local-reasoning", "local-database", "gmail-read", "gmail-draft", "admin-task"]
+        blockers = [blocker for blocker in classification.blockers if "mail provider is not connected" not in blocker.lower()]
+        if provider.status == "connected":
+            blockers.append("Gmail connected for limited reads and drafts. Sending remains approval-gated.")
+        else:
+            blockers.append("Gmail is not connected; sample/manual local draft workflow can run.")
+        classification = classification.model_copy(
+            update={
+                "requiredTools": tools,
+                "blockers": blockers,
+                "canRunNow": not classification.approvalRequired,
+            }
+        )
     timeline = [
         "Command received by Alfonzo.",
         f"Intent classified as {classification.detectedIntent}.",
@@ -173,7 +189,7 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
             "Email Draft Agent",
             "Mail Risk / Compliance Agent",
         ]
-        tools = ["deterministic-local-reasoning", "local-database", "email-read", "email-draft", "admin-task", "email-send"]
+        tools = ["deterministic-local-reasoning", "local-database", "gmail-read", "gmail-draft", "admin-task"]
         risk = "medium"
         blockers.append("Mail provider is not connected; sample/manual local draft workflow can run, but Gmail is not live.")
     elif any(term in text for term in ["market scan", "news", "rss", "trends", "research"]):
@@ -203,8 +219,10 @@ def classify_command(command: str, approval_required: bool) -> CommandClassifica
         risk = "critical"
         blockers.append("Trading execution is disabled.")
 
-    external_terms = ["send", "publish", "post", "buy", "purchase", "trade", "delete", "spend", "email", "dm"]
+    external_terms = ["send", "publish", "post", "buy", "purchase", "trade", "delete", "spend", "dm", "forward", "archive", "label"]
     requires_approval = approval_required or any(term in text for term in external_terms) or risk in {"high", "critical"}
+    if intent == "mail_admin_review" and not any(term in text for term in ["send", "forward", "delete", "archive", "label", "contact"]):
+        requires_approval = False
     if intent == "local_business_service_pipeline":
         requires_approval = False
     blocking_missing_setup = any("not configured" in blocker.lower() or "disabled" in blocker.lower() for blocker in blockers)
@@ -251,11 +269,11 @@ def _recommended_actions(classification: CommandClassification, has_plan: bool) 
 
 
 def _agent_for_tool(tool_id: str, agents: list[str]) -> str:
-    if tool_id == "email-read":
+    if tool_id in {"email-read", "gmail-read"}:
         return "Mail Triage Agent"
     if tool_id == "admin-task":
         return "Admin Task Agent"
-    if tool_id in {"email-draft", "email-send"}:
+    if tool_id in {"email-draft", "email-send", "gmail-draft", "gmail-send"}:
         return "Email Draft Agent"
     if tool_id == "rss-news-fetch":
         return "Market Trends Agent"
@@ -275,7 +293,7 @@ def _agent_for_tool(tool_id: str, agents: list[str]) -> str:
 
 
 def _division_for_tool(tool_id: str, detected_division: str) -> str:
-    if tool_id in {"email-read", "email-draft", "email-send", "admin-task"}:
+    if tool_id in {"email-read", "email-draft", "email-send", "gmail-read", "gmail-draft", "gmail-send", "admin-task"}:
         return "Mail / Admin"
     if tool_id == "rss-news-fetch":
         return "Market Intelligence"
@@ -291,9 +309,9 @@ def _risk_for_tool(tool_id: str, fallback: str) -> str:
         return "low"
     if tool_id == "website-homepage-fetch":
         return "medium"
-    if tool_id in {"email-read", "email-draft", "admin-task"}:
+    if tool_id in {"email-read", "email-draft", "gmail-read", "gmail-draft", "admin-task"}:
         return "medium"
-    if tool_id == "email-send":
+    if tool_id in {"email-send", "gmail-send"}:
         return "critical"
     if tool_id in {"ecommerce-research", "product-idea-generator", "seo-tags", "pricing-estimate"}:
         return "low"

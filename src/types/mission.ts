@@ -625,7 +625,7 @@ export interface OpenAIProviderStatus {
   errorCategory?: string;
 }
 
-export type MailProviderConnectionStatus = "not_configured" | "configured" | "connected" | "error" | "disabled";
+export type MailProviderConnectionStatus = "not_configured" | "needs_auth" | "configured" | "connected" | "error" | "disabled";
 export type MailImportance = "low" | "medium" | "high" | "unknown";
 export type MailCategory = "work" | "lead" | "support" | "personal" | "finance" | "school" | "spam" | "other" | "unknown";
 export type MailDraftStatus = "local_draft" | "provider_draft_created" | "needs_review" | "approved_to_send" | "sent" | "rejected" | "archived";
@@ -645,6 +645,7 @@ export interface MailProviderStatus {
 
 export interface MailMessageSummary {
   id: string;
+  provider: "gmail" | "smtp" | "other";
   providerMessageId?: string;
   threadId?: string;
   fromName?: string;
@@ -657,8 +658,24 @@ export interface MailMessageSummary {
   category: MailCategory;
   actionRequired: boolean;
   summary: string;
+  sourceType: "gmail" | "manual" | "sample" | "imported";
   createdAt: string;
   updatedAt: string;
+}
+
+export interface GmailAuthUrlResponse {
+  status: MailProviderConnectionStatus;
+  authUrl?: string;
+  blocker?: string;
+  redirectUri: string;
+  scopes: string[];
+}
+
+export interface GmailMessageDetail {
+  id: string;
+  summary: MailMessageSummary;
+  bodyPreview: string;
+  headers: Record<string, string>;
 }
 
 export interface MailDraft {

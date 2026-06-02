@@ -36,7 +36,12 @@ curl -s -X POST http://127.0.0.1:8765/command-center/submit -H "Content-Type: ap
 curl -s -X POST http://127.0.0.1:8765/autonomous/run -H "Content-Type: application/json" -d '{"triggerType":"manual_run"}'
 curl -s -X POST http://127.0.0.1:8765/autonomous/stop
 curl -s http://127.0.0.1:8765/mail/provider-status
+curl -s http://127.0.0.1:8765/mail/gmail/status
+curl -s http://127.0.0.1:8765/mail/gmail/auth-url
+curl -s -X POST http://127.0.0.1:8765/mail/gmail/test
 curl -s http://127.0.0.1:8765/providers/ollama/health
 ```
 
 The smoke test intentionally exercises safe workflows only. It does not send email, publish listings, post externally, trade, spend money, or delete data.
+
+Without Gmail credentials, Gmail status should return `not_configured` and auth-url should return a setup blocker. That is a passing state for local development.

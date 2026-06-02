@@ -212,6 +212,72 @@ def reject_artifact(store: SQLiteStore, artifact_id: str) -> AgentArtifact | Non
     return artifact
 
 
+def record_agent_workspace_event(
+    store: SQLiteStore,
+    agent_name: str,
+    division: str,
+    event_type: str,
+    title: str,
+    description: str,
+    related_run_id: str | None = None,
+    related_step_id: str | None = None,
+    related_approval_gate_id: str | None = None,
+) -> AgentWorkspaceEvent:
+    workspace = _touch_workspace(store, agent_name, division, "completed", related_run_id, title)
+    _complete_workspace_step(store, workspace, "completed")
+    return _event(
+        store,
+        workspace,
+        event_type,
+        title,
+        description,
+        related_run_id,
+        related_step_id,
+        related_approval_gate_id=related_approval_gate_id,
+    )
+
+
+def create_agent_artifact(
+    store: SQLiteStore,
+    agent_name: str,
+    division: str,
+    artifact_type: str,
+    title: str,
+    content: str,
+    source_type: str,
+    related_run_id: str | None = None,
+    related_step_id: str | None = None,
+) -> AgentArtifact:
+    now = now_iso()
+    artifact = store.save_agent_artifact(
+        AgentArtifact(
+            id=new_id(),
+            agentName=agent_name,
+            division=division,
+            artifactType=artifact_type,
+            title=title,
+            content=content,
+            sourceType=source_type,
+            status="draft",
+            relatedMissionPlanId=related_run_id,
+            relatedMissionStepId=related_step_id,
+            createdAt=now,
+            updatedAt=now,
+        )
+    )
+    record_agent_workspace_event(
+        store,
+        agent_name,
+        division,
+        "drafted" if artifact_type in {"mail_draft", "admin_task_list", "inbox_summary"} else "completed",
+        title,
+        f"Created {artifact_type.replace('_', ' ')} artifact.",
+        related_run_id,
+        related_step_id,
+    )
+    return artifact
+
+
 def _create_step_artifact(store: SQLiteStore, step: WorkflowTemplateStep, run: EndToEndWorkflowRun, request: WorkflowStartRequest, lead) -> AgentArtifact:
     now = now_iso()
     content = _artifact_content(step, request, lead)

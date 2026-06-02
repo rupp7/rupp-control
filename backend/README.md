@@ -640,9 +640,9 @@ curl -X POST http://127.0.0.1:8765/providers/openai/keychain \
   -d '{"apiKey":"sk-..."}'
 ```
 
-## Mail / Admin Draft Integration
+## Mail / Admin Draft and Gmail Integration
 
-v1.2 adds a draft-first Mail / Admin foundation. Gmail is not live by default.
+v1.8 adds Gmail OAuth read/draft integration on top of the v1.2 draft-first Mail / Admin foundation. Gmail is not live by default. The backend works without Gmail credentials and continues to support sample/manual local draft workflows.
 
 Endpoints:
 
@@ -655,19 +655,61 @@ Endpoints:
 - `PATCH /mail/drafts/{draftId}`
 - `POST /mail/drafts/{draftId}/request-send-approval`
 - `POST /mail/drafts/{draftId}/send-approved`
+- `GET /mail/gmail/status`
+- `GET /mail/gmail/auth-url`
+- `GET /mail/gmail/oauth-callback`
+- `POST /mail/gmail/disconnect`
+- `POST /mail/gmail/test`
+- `GET /mail/gmail/messages?limit=10`
+- `GET /mail/gmail/messages/{messageId}`
+- `POST /mail/gmail/create-draft`
+- `POST /mail/gmail/drafts/{draftId}/request-send-approval`
+- `POST /mail/gmail/drafts/{draftId}/send-approved`
 - `GET /admin/tasks`
 - `POST /admin/tasks`
 - `PATCH /admin/tasks/{taskId}`
 - `POST /workflows/mail-admin-review`
 
+Gmail setup:
+
+1. Enable Gmail API in Google Cloud.
+2. Configure the OAuth consent screen for local testing.
+3. Create an OAuth client with redirect URI `http://127.0.0.1:8765/mail/gmail/oauth-callback`.
+4. Start the backend with:
+
+```bash
+export GOOGLE_CLIENT_ID="..."
+export GOOGLE_CLIENT_SECRET="..."
+export GOOGLE_REDIRECT_URI="http://127.0.0.1:8765/mail/gmail/oauth-callback"
+python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8765
+```
+
+Scopes:
+
+- `https://www.googleapis.com/auth/gmail.readonly`: limited recent message reads.
+- `https://www.googleapis.com/auth/gmail.compose`: Gmail draft creation.
+- `https://www.googleapis.com/auth/gmail.send`: sending an already approved Gmail draft only.
+
+Token storage:
+
+- Gmail OAuth tokens are not stored in SQLite.
+- Default token path: `backend/data/secrets/gmail_token.json`.
+- The token path is gitignored and chmodded owner-only where possible.
+- Optional override: `MISSION_CONTROL_GMAIL_TOKEN_PATH`.
+- Disconnecting Gmail removes the local token file.
+- Revoke access fully from the connected Google account security settings.
+
 Current behavior:
 
-- Provider status returns `not_configured` unless future Gmail configuration is added.
+- Provider status returns `not_configured` without Google credentials, `needs_auth` with credentials but no token, and `connected` after OAuth.
 - Sample messages can be imported for local workflow testing.
 - Local drafts can be created without Gmail.
 - Local admin tasks can be created without Gmail.
-- Mail/Admin Review can process sample/manual data and create local drafts, admin tasks, and approval gates.
-- Sending remains blocked unless the approval gate is approved and a provider is connected. Live Gmail sending is not implemented in v1.2.
+- Mail/Admin Review can process sample/manual data or connected Gmail summaries.
+- Gmail message reads are limited and store summaries/metadata, not raw mailbox history.
+- Gmail draft creation works only after OAuth connection.
+- Sending requires a Gmail provider draft id and an approved approval gate.
+- Delete, archive, label, forward, and automatic send behavior are not implemented.
 
 Secrets rule: do not store OAuth secrets, access tokens, refresh tokens, mailbox credentials, or API keys in SQLite or exports.
 

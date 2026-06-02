@@ -39,8 +39,12 @@ backend/data/*.db
 backend/data/*.sqlite
 backend/data/*.db-*
 backend/data/backups/*
+backend/data/secrets/*
+backend/data/gmail_token.json
+backend/data/*token*.json
 !backend/data/.gitkeep
 !backend/data/backups/.gitkeep
+!backend/data/secrets/.gitkeep
 
 # Local env/secrets
 .env

@@ -51,6 +51,8 @@ import type {
   CostSummary,
   MailDraft,
   MailDraftCreate,
+  GmailAuthUrlResponse,
+  GmailMessageDetail,
   MailMessageSummary,
   MailProviderStatus,
   MailWorkflowRun,
@@ -407,6 +409,57 @@ export async function fetchMailProviderStatus(): Promise<MailProviderStatus> {
 
 export async function testMailProvider(): Promise<MailProviderStatus> {
   return request<MailProviderStatus>("/mail/provider/test", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function fetchGmailStatus(): Promise<MailProviderStatus> {
+  return request<MailProviderStatus>("/mail/gmail/status");
+}
+
+export async function fetchGmailAuthUrl(): Promise<GmailAuthUrlResponse> {
+  return request<GmailAuthUrlResponse>("/mail/gmail/auth-url");
+}
+
+export async function disconnectGmail(): Promise<MailProviderStatus> {
+  return request<MailProviderStatus>("/mail/gmail/disconnect", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function testGmailProvider(): Promise<MailProviderStatus> {
+  return request<MailProviderStatus>("/mail/gmail/test", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function fetchGmailMessages(limit = 10): Promise<MailMessageSummary[]> {
+  return request<MailMessageSummary[]>(`/mail/gmail/messages?limit=${limit}`);
+}
+
+export async function fetchGmailMessageDetail(messageId: string): Promise<GmailMessageDetail> {
+  return request<GmailMessageDetail>(`/mail/gmail/messages/${messageId}`);
+}
+
+export async function createGmailDraft(input: { localDraftId?: string; relatedMessageId?: string; to?: string; subject?: string; body?: string; purpose?: string; tone?: string }): Promise<MailDraft> {
+  return request<MailDraft>("/mail/gmail/create-draft", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function requestGmailSendApproval(draftId: string): Promise<MailDraft> {
+  return request<MailDraft>(`/mail/gmail/drafts/${draftId}/request-send-approval`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function sendApprovedGmailDraft(draftId: string): Promise<MailDraft> {
+  return request<MailDraft>(`/mail/gmail/drafts/${draftId}/send-approved`, {
     method: "POST",
     body: JSON.stringify({}),
   });

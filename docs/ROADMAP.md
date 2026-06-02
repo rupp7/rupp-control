@@ -178,7 +178,7 @@
 
 ## v1.6A - Cost-Optimized OpenAI Live Pilot
 
-- Current milestone.
+- Completed.
 - Add `live_pilot` mode so Alfonzo can use OpenAI for executive tasks while sub-agents stay deterministic/local unless explicitly allowlisted.
 - Default low-cost budgets: daily `$1.00`, monthly `$20.00`, per-run `$0.05`, per-cycle `$0.15`, warning at 50%, hard stop at 90%.
 - Cap cloud calls at 3 per run and 5 per cycle.
@@ -189,7 +189,7 @@
 
 ## v1.7 - Agent Workspaces + End-to-End Workflow Engine
 
-- Current milestone.
+- Completed.
 - Add Agent Hubs so each agent has a visible workspace, status, events, artifacts, XP/level, reliability/usefulness scores, and approval history.
 - Add reusable workflow templates and workflow runs.
 - Add the Local Business Service Pipeline: lead selection, digital presence review, offer strategy, local service asset drafts, QA/test report, risk review, outreach draft, Alfonzo review, approval gate, and learning note.
@@ -199,7 +199,12 @@
 
 ## v1.8 - Real Gmail OAuth + Draft/Read Integration
 
-- Add safe Gmail OAuth, inbox read, and provider draft support. Sending remains approval-gated.
+- Current milestone.
+- Add safe Gmail OAuth with `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and local redirect URI.
+- Store Gmail OAuth tokens outside SQLite in a gitignored local token file. Do not expose tokens in the UI or logs.
+- Add limited recent Gmail reads, sanitized message detail previews, local/admin task generation, and Gmail draft creation.
+- Add Mail/Admin Review Pipeline artifacts for inbox summary, tasks, drafts, QA, risk review, Alfonzo review, and learning summary.
+- Keep email sending approval-gated. No delete, archive, label, forward, or automatic send behavior.
 
 ## v1.9 - Scheduler / Recurring Autonomous Operations
 

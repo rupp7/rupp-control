@@ -101,6 +101,11 @@ AgentArtifactType = Literal[
     "outreach_draft",
     "qa_report",
     "risk_review",
+    "inbox_summary",
+    "action_item_list",
+    "admin_task_list",
+    "alfonzo_review",
+    "learning_summary",
     "ecommerce_listing_draft",
     "mail_draft",
     "codebase_improvement_plan",
@@ -129,7 +134,7 @@ AutonomousTriggerType = Literal["manual_run", "scheduled", "resumed"]
 AutonomousCadence = Literal["manual", "each_run", "hourly", "daily", "weekly"]
 MailDraftStatus = Literal["draft", "needs_review", "approved_to_send", "sent", "rejected"]
 MailProviderKind = Literal["gmail", "smtp", "other"]
-MailProviderConnectionStatus = Literal["not_configured", "configured", "connected", "error", "disabled"]
+MailProviderConnectionStatus = Literal["not_configured", "needs_auth", "configured", "connected", "error", "disabled"]
 MailImportance = Literal["low", "medium", "high", "unknown"]
 MailCategory = Literal["work", "lead", "support", "personal", "finance", "school", "spam", "other", "unknown"]
 MailDraftStatusV2 = Literal["local_draft", "provider_draft_created", "needs_review", "approved_to_send", "sent", "rejected", "archived"]
@@ -1338,6 +1343,7 @@ class MailProviderStatus(BaseModel):
 
 class MailMessageSummary(BaseModel):
     id: str
+    provider: MailProviderKind = "gmail"
     providerMessageId: Optional[str] = None
     threadId: Optional[str] = None
     fromName: Optional[str] = None
@@ -1350,11 +1356,13 @@ class MailMessageSummary(BaseModel):
     category: MailCategory = "unknown"
     actionRequired: bool = False
     summary: str = ""
+    sourceType: Literal["gmail", "manual", "sample", "imported"] = "manual"
     createdAt: str
     updatedAt: str
 
 
 class MailMessageSummaryCreate(BaseModel):
+    provider: MailProviderKind = "gmail"
     providerMessageId: Optional[str] = None
     threadId: Optional[str] = None
     fromName: Optional[str] = None
@@ -1367,6 +1375,7 @@ class MailMessageSummaryCreate(BaseModel):
     category: MailCategory = "unknown"
     actionRequired: bool = False
     summary: str = ""
+    sourceType: Literal["gmail", "manual", "sample", "imported"] = "manual"
 
 
 class MailDraftCreate(BaseModel):
@@ -1406,11 +1415,37 @@ class MailDraftPatch(BaseModel):
     to: Optional[str] = None
     cc: Optional[str] = None
     bcc: Optional[str] = None
+    providerDraftId: Optional[str] = None
     subject: Optional[str] = None
     body: Optional[str] = None
     tone: Optional[str] = None
     status: Optional[MailDraftStatusV2] = None
     approvalGateId: Optional[str] = None
+
+
+class GmailAuthUrlResponse(BaseModel):
+    status: MailProviderConnectionStatus
+    authUrl: Optional[str] = None
+    blocker: Optional[str] = None
+    redirectUri: str
+    scopes: List[str] = Field(default_factory=list)
+
+
+class GmailMessageDetail(BaseModel):
+    id: str
+    summary: MailMessageSummary
+    bodyPreview: str
+    headers: Dict[str, str] = Field(default_factory=dict)
+
+
+class GmailDraftCreateRequest(BaseModel):
+    localDraftId: Optional[str] = None
+    relatedMessageId: Optional[str] = None
+    purpose: str = "reply"
+    to: str = ""
+    subject: str = ""
+    body: str = ""
+    tone: str = "professional"
 
 
 class AdminTaskCreate(BaseModel):

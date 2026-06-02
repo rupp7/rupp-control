@@ -10,8 +10,14 @@ interface MailAdminPanelProps {
   tasks: AdminTask[];
   approvalGates: ApprovalGate[];
   latestRun?: MailWorkflowRun;
+  onConnectGmail: () => void;
+  onRefreshGmail: () => void;
+  onTestGmail: () => void;
+  onDisconnectGmail: () => void;
+  onFetchGmail: () => void;
   onImportSamples: () => void;
   onCreateDraft: (input: { to: string; subject: string; body: string }) => void;
+  onCreateGmailDraft: (draftId: string) => void;
   onCreateTask: (input: { title: string; description: string }) => void;
   onRunReview: () => void;
   onRequestSendApproval: (draftId: string) => void;
@@ -25,8 +31,14 @@ export function MailAdminPanel({
   tasks,
   approvalGates,
   latestRun,
+  onConnectGmail,
+  onRefreshGmail,
+  onTestGmail,
+  onDisconnectGmail,
+  onFetchGmail,
   onImportSamples,
   onCreateDraft,
+  onCreateGmailDraft,
   onCreateTask,
   onRunReview,
   onRequestSendApproval,
@@ -68,7 +80,7 @@ export function MailAdminPanel({
         </span>
       </div>
       <p className="section-purpose">
-        Draft-first admin workflow. Mission Control can import sample mail summaries, create local drafts and admin tasks, and request approval before any send. Gmail is not live unless a provider is configured.
+        Draft-first admin workflow. Gmail can be connected for limited recent message reads and draft creation. Sending, forwarding, archiving, labeling, and deletion are blocked unless explicitly approval-gated and implemented.
       </p>
 
       <div className="command-summary-grid">
@@ -81,6 +93,12 @@ export function MailAdminPanel({
             <span>Checked: {providerStatus?.lastCheckedAt ? formatDateTime(providerStatus.lastCheckedAt) : "never"}</span>
           </div>
           <p className="warning-line"><ShieldAlert size={13} />{providerStatus?.notes ?? "Mail provider is not configured."}</p>
+          <div className="button-row">
+            <button onClick={onConnectGmail} type="button">Connect Gmail</button>
+            <button onClick={onRefreshGmail} type="button">Refresh</button>
+            <button onClick={onTestGmail} type="button">Test</button>
+            <button onClick={onDisconnectGmail} type="button">Disconnect</button>
+          </div>
         </article>
 
         <article className="mini-panel">
@@ -88,6 +106,7 @@ export function MailAdminPanel({
           <p>{latestRun?.summary ?? "Run Mail/Admin Review to create local tasks and draft-only replies from sample/manual mail summaries."}</p>
           <div className="button-row">
             <button className="primary-button" onClick={onRunReview} type="button">Run Mail/Admin Review</button>
+            <button onClick={onFetchGmail} type="button">Fetch Recent Gmail</button>
             <button onClick={onImportSamples} type="button">Import Sample Messages</button>
           </div>
         </article>
@@ -101,9 +120,11 @@ export function MailAdminPanel({
               <strong>{message.subject}</strong>
               <p>{message.summary || message.snippet}</p>
               <div className="tag-cloud">
+                <span>{message.sourceType ?? "manual"}</span>
                 <span>{message.importance}</span>
                 <span>{message.category}</span>
                 <span>{message.actionRequired ? "action required" : "no action"}</span>
+                {message.providerMessageId ? <span>gmail id</span> : null}
               </div>
             </article>
           ))}
@@ -130,6 +151,7 @@ export function MailAdminPanel({
                   <span>{draft.providerDraftId ?? "local only"}</span>
                 </div>
                 <div className="button-row">
+                  <button onClick={() => onCreateGmailDraft(draft.id)} type="button">Create Gmail Draft</button>
                   <button onClick={() => onRequestSendApproval(draft.id)} type="button">Request Send Approval</button>
                   <button onClick={() => onSendApproved(draft.id)} type="button">Send Approved</button>
                 </div>

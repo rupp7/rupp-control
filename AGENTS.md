@@ -316,12 +316,15 @@ Codebase improvement is suggestion-only in v1.1. Do not let Alfonzo modify files
 
 v1.2 adds the Mail / Admin division. Preserve these rules:
 
-- Gmail/mail provider status is `not_configured` by default.
+- Gmail/mail provider status is `not_configured` by default, `needs_auth` when credentials exist but OAuth is incomplete, and `connected` only after local OAuth succeeds.
 - Local/sample message summaries, local drafts, and local admin tasks can work without Gmail.
-- Do not read a real mailbox unless a future provider is explicitly configured.
+- Do not read a real mailbox unless Gmail OAuth is explicitly configured and connected.
 - Do not send, forward, archive, label, delete, or reply externally without approval.
 - Do not store OAuth secrets, access tokens, refresh tokens, mailbox credentials, or API keys in SQLite or frontend local storage.
-- Sending remains blocked in this milestone even if a draft has approval, because live Gmail sending is not implemented yet.
+- Gmail OAuth tokens must live in macOS Keychain or a gitignored local token file such as `backend/data/secrets/gmail_token.json`.
+- Gmail read access must stay limited to recent message summaries/details. Do not fetch huge mailbox history.
+- Gmail draft creation is allowed after OAuth. Sending requires a Gmail provider draft id, an approved approval gate, and a separate user-triggered send-approved action.
+- Gmail delete, archive, label, forward, and automatic send behavior are disabled.
 
 Mail/Admin agents include Mail Triage Agent, Email Draft Agent, Follow-Up Agent, Admin Task Agent, Inbox Summary Agent, Outreach Review Agent, and Mail Risk / Compliance Agent. Keep their work draft-first and local unless a future secure provider layer is added.
 

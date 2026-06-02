@@ -12,6 +12,7 @@ from .models import (
     ToolExecutionRequest,
     ToolPermission,
 )
+from .gmail_provider import gmail_status
 from .ollama_client import OllamaClient
 from .storage import SQLiteStore
 from .utils import new_id, now_iso
@@ -24,13 +25,17 @@ def ensure_tool_defaults(store: SQLiteStore) -> None:
     now = now_iso()
     existing = {tool.id: tool for tool in store.list_tool_definitions()}
     for tool in _default_tools(now):
+        dynamic_status = _health_status(store, tool.id, tool.status)
+        dynamic_configured = _dynamic_configured(store, tool.id, tool.configured)
+        dynamic_notes = _dynamic_notes(store, tool.id, tool.notes)
+        tool = tool.model_copy(update={"status": dynamic_status, "configured": dynamic_configured, "notes": dynamic_notes})
         current = existing.get(tool.id)
         if current is None:
             store.save_tool_definition(tool)
         else:
             update = {
                 "lastHealthCheckAt": now,
-                "status": _health_status(tool.id, tool.status),
+                "status": dynamic_status,
                 "riskLevel": tool.riskLevel,
                 "autonomyLevel": tool.autonomyLevel,
                 "allowedAgents": tool.allowedAgents,
@@ -45,8 +50,8 @@ def ensure_tool_defaults(store: SQLiteStore) -> None:
                 "externalFacing": tool.externalFacing,
                 "paidAction": tool.paidAction,
                 "credentialRequired": tool.credentialRequired,
-                "configured": tool.configured,
-                "notes": tool.notes,
+                "configured": dynamic_configured,
+                "notes": dynamic_notes,
                 "updatedAt": now,
             }
             store.save_tool_definition(current.model_copy(update=update))
@@ -190,7 +195,7 @@ def _default_tools(now: str) -> List[ToolDefinition]:
             name="Ollama Local Model Tool",
             description="Local model reasoning and drafting through Ollama when the daemon and model are available.",
             category="model_provider",
-            status=_health_status("ollama-local-model", "disconnected"),
+            status=_health_status(None, "ollama-local-model", "disconnected"),
             riskLevel="medium",
             autonomyLevel="autonomous_safe",
             allowedAgents=["Alfonzo - Boss Agent", "Critic / Risk Agent", "Market Trends Agent", "Offer Strategy Agent", "Outreach Draft Agent", "Memory Learning Agent"],
@@ -476,7 +481,120 @@ def _default_tools(now: str) -> List[ToolDefinition]:
             createdAt=now,
             updatedAt=now,
         ),
+        *_gmail_tools(now),
         *_draft_or_disabled_tools(now),
+    ]
+
+
+def _gmail_tools(now: str) -> List[ToolDefinition]:
+    return [
+        ToolDefinition(
+            id="gmail-read",
+            name="Gmail Read Tool",
+            description="Reads limited recent Gmail messages only after OAuth is connected. No archive, delete, label, or forward action.",
+            category="email",
+            status="not_configured",
+            riskLevel="medium",
+            autonomyLevel="manual_only",
+            allowedAgents=["Mail Triage Agent", "Inbox Summary Agent", "Alfonzo - Boss Agent"],
+            allowedDivisions=["Mail / Admin", "Command"],
+            requiredCapabilities=["gmail_read", "summarization"],
+            requiresApprovalForUse=False,
+            readOnly=True,
+            credentialRequired=True,
+            configured=False,
+            notes="OAuth required. Limited recent message read only.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="gmail-draft",
+            name="Gmail Draft Tool",
+            description="Creates Gmail drafts when OAuth is connected. No sending occurs.",
+            category="email",
+            status="not_configured",
+            riskLevel="medium",
+            autonomyLevel="autonomous_safe",
+            allowedAgents=["Email Draft Agent", "Follow-Up Agent", "Alfonzo - Boss Agent"],
+            allowedDivisions=["Mail / Admin", "Command"],
+            requiredCapabilities=["gmail_draft"],
+            requiresApprovalForUse=False,
+            readOnly=False,
+            draftOnly=True,
+            writeEnabled=True,
+            credentialRequired=True,
+            configured=False,
+            notes="Draft creation only. Sending requires a separate approved gate.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="gmail-send",
+            name="Gmail Send Tool",
+            description="Sends an approved Gmail draft only after explicit approval. Never runs automatically.",
+            category="email",
+            status="disabled",
+            riskLevel="critical",
+            autonomyLevel="approval_required",
+            allowedAgents=["Email Draft Agent", "Follow-Up Agent", "Alfonzo - Boss Agent"],
+            allowedDivisions=["Mail / Admin", "Command"],
+            requiredCapabilities=["gmail_send"],
+            requiresApprovalForUse=True,
+            requiresApprovalForExternalAction=True,
+            readOnly=False,
+            draftOnly=False,
+            writeEnabled=True,
+            externalFacing=True,
+            credentialRequired=True,
+            configured=False,
+            notes="Blocked unless Gmail is connected and a send approval gate is approved.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="gmail-delete",
+            name="Gmail Delete Tool",
+            description="Disabled. Mission Control does not delete Gmail messages.",
+            category="email",
+            status="disabled",
+            riskLevel="critical",
+            autonomyLevel="disabled",
+            allowedAgents=["Alfonzo - Boss Agent"],
+            allowedDivisions=["Mail / Admin", "Command"],
+            requiredCapabilities=["gmail_delete"],
+            requiresApprovalForUse=True,
+            requiresApprovalForExternalAction=True,
+            readOnly=False,
+            destructive=True,
+            externalFacing=True,
+            credentialRequired=True,
+            configured=False,
+            notes="Not implemented. Email deletion remains blocked.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="gmail-archive-label",
+            name="Gmail Archive / Label Tool",
+            description="Disabled for this milestone. No automatic archive or label changes.",
+            category="email",
+            status="disabled",
+            riskLevel="high",
+            autonomyLevel="approval_required",
+            allowedAgents=["Mail Triage Agent", "Admin Task Agent", "Alfonzo - Boss Agent"],
+            allowedDivisions=["Mail / Admin", "Command"],
+            requiredCapabilities=["gmail_organize"],
+            requiresApprovalForUse=True,
+            requiresApprovalForExternalAction=True,
+            readOnly=False,
+            writeEnabled=False,
+            externalFacing=True,
+            credentialRequired=True,
+            configured=False,
+            notes="Not implemented. Archive/label changes remain blocked.",
+            createdAt=now,
+            updatedAt=now,
+        ),
     ]
 
 
@@ -536,6 +654,10 @@ def _default_permissions(now: str) -> Iterable[ToolPermission]:
         ToolPermission(id="perm-mail-read", toolId="email-read", agentName="Mail Triage Agent", division="Mail / Admin", canUse=True, canRead=True, requiresApproval=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
         ToolPermission(id="perm-inbox-summary-read", toolId="email-read", agentName="Inbox Summary Agent", division="Mail / Admin", canUse=True, canRead=True, requiresApproval=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
         ToolPermission(id="perm-email-draft", toolId="email-draft", agentName="Email Draft Agent", division="Mail / Admin", canUse=True, canRead=True, canDraft=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-gmail-read-triage", toolId="gmail-read", agentName="Mail Triage Agent", division="Mail / Admin", canUse=True, canRead=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-gmail-read-summary", toolId="gmail-read", agentName="Inbox Summary Agent", division="Mail / Admin", canUse=True, canRead=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-gmail-draft", toolId="gmail-draft", agentName="Email Draft Agent", division="Mail / Admin", canUse=True, canRead=True, canDraft=True, canWrite=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-gmail-send", toolId="gmail-send", agentName="Email Draft Agent", division="Mail / Admin", canUse=True, canRead=True, canExecute=True, requiresApproval=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
         ToolPermission(id="perm-admin-task", toolId="admin-task", agentName="Admin Task Agent", division="Mail / Admin", canUse=True, canRead=True, canWrite=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
         ToolPermission(id="perm-ecommerce-research", toolId="ecommerce-research", agentName="E-Commerce Product Trend Scout", division="E-Commerce", canUse=True, canRead=True, canDraft=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
         ToolPermission(id="perm-niche-validation", toolId="ecommerce-research", agentName="Niche Validation Agent", division="E-Commerce", canUse=True, canRead=True, canDraft=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
@@ -654,9 +776,35 @@ def _safe_output(tool_id: str, action: str) -> str:
     return f"{tool_id} accepted safe local action: {action}. No external side effect performed."
 
 
-def _health_status(tool_id: str, fallback: str) -> str:
+def _health_status(store: SQLiteStore | None, tool_id: str, fallback: str) -> str:
     if tool_id == "ollama-local-model":
         return "connected" if _ollama_available() else "disconnected"
+    if tool_id in {"gmail-read", "gmail-draft", "gmail-send"} and store is not None:
+        status = gmail_status(store).status
+        if status == "connected":
+            return "connected"
+        if status == "needs_auth":
+            return "not_configured"
+        if status == "error":
+            return "error"
+        return "not_configured"
+    return fallback
+
+
+def _dynamic_configured(store: SQLiteStore, tool_id: str, fallback: bool) -> bool:
+    if tool_id in {"gmail-read", "gmail-draft", "gmail-send"}:
+        return gmail_status(store).status == "connected"
+    return fallback
+
+
+def _dynamic_notes(store: SQLiteStore, tool_id: str, fallback: str) -> str:
+    if tool_id in {"gmail-read", "gmail-draft", "gmail-send"}:
+        status = gmail_status(store)
+        if status.status == "connected":
+            return "Gmail OAuth connected. Reads and drafts are available; sending requires an approved gate."
+        if status.status == "needs_auth":
+            return "Gmail credentials are configured. Complete OAuth before live reads or drafts."
+        return "Gmail OAuth is not configured. Sample/manual Mail/Admin mode remains available."
     return fallback
 
 
