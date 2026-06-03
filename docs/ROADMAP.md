@@ -208,13 +208,22 @@
 
 ## v1.9 - Spatial Agent Command Floor UI
 
-- Current milestone.
+- Completed.
 - Add Command Floor as the default landing view.
 - Add left explorer navigation, top command bar, right system overview rail, bottom terminal/event log, and visual approval gate.
 - Show agents as worker nodes grouped into operational rooms: Alfonzo Command, Local Business Lab, Mail/Admin Desk, E-Commerce Studio, Tool Vault, Learning Core, Builder/Code Bay, Approval Gate, and System/Data Core.
 - Show workflow runs in a lightweight board grouped by status.
 - Add agent detail drawer using real workspace events, artifacts, route decisions, tools, and approvals.
 - Preserve all existing panels under Command Center, Operations, Agent Hubs, Divisions, Tools & Access, Live Ops, Learning, and System.
+
+## v1.9A - Command Floor Visual Refinement + Agent Communications Center
+
+- Current milestone.
+- Refine Command Floor into a brighter spatial operations room with CSS-only workstation zones, floor grid, soft shadows, status lights, and worker avatars.
+- Add Agent Communications Center as an internal operations stream derived from workspace events, workflow runs, artifacts, tool executions, and approval gates.
+- Allow user messages to Alfonzo or individual agents from the floor. Messages do not bypass Tool Access or approval gates.
+- Show approval requests as communication cards with approve/reject controls that call the existing Approval Console behavior.
+- Keep the communications layer internal. There is no Slack, email, social, publishing, or external action integration in this milestone.
 
 ## v2.0 - Gmail Live QA + Approval Flow Hardening
 

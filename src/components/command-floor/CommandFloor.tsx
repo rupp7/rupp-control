@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type {
   AgentArtifact,
   AgentWorkspace,
@@ -37,6 +38,7 @@ import type {
 } from "../../types/mission";
 import type { ServiceHealth } from "../../services";
 import { formatDateTime } from "../../utils/time";
+import { AgentCommunicationsCenter } from "../communications/AgentCommunicationsCenter";
 
 type TerminalTab = "terminal" | "events" | "problems" | "approvals";
 
@@ -64,6 +66,7 @@ interface CommandFloorProps {
   onRefresh: () => void;
   onApproveGate: (gateId: string) => void;
   onRejectGate: (gateId: string) => void;
+  onSendCommand?: (command: string) => void | Promise<void>;
   onOpenSection: (section: "command" | "operations" | "agents" | "divisions" | "tools" | "live" | "learning" | "system") => void;
 }
 
@@ -103,6 +106,7 @@ export function CommandFloor({
   onRefresh,
   onApproveGate,
   onRejectGate,
+  onSendCommand,
   onOpenSection,
 }: CommandFloorProps) {
   const [selectedAgent, setSelectedAgent] = useState<AgentWorkspace | null>(null);
@@ -115,6 +119,8 @@ export function CommandFloor({
   const routeByAgent = useMemo(() => latestBy(routeDecisions, (decision) => decision.agentName, (decision) => decision.createdAt), [routeDecisions]);
   const eventsByAgent = useMemo(() => groupBy(events, (event) => event.agentName), [events]);
   const artifactsByAgent = useMemo(() => groupBy(artifacts, (artifact) => artifact.agentName), [artifacts]);
+  const latestAlfonzoEvent = events.find((event) => event.agentName.toLowerCase().includes("alfonzo"));
+  const importantCommsCount = pendingApprovals.length + events.filter((event) => ["blocked", "failed", "approval_requested"].includes(event.eventType)).length;
 
   const floorZones = zones.map((zone) => {
     const zoneAgents = agentsForZone(zone.division, workspaces);
@@ -157,6 +163,11 @@ export function CommandFloor({
             <p>
               Alfonzo coordinates safe local work, agent artifacts, workflow runs, tool access, and approval gates from this floor.
             </p>
+            <div className="floor-comms-pulse">
+              <span>Latest Alfonzo signal</span>
+              <strong>{latestAlfonzoEvent ? latestAlfonzoEvent.title : "No Alfonzo workspace event yet."}</strong>
+              <small>{importantCommsCount} important comms</small>
+            </div>
           </div>
           <div className="floor-hero-actions">
             <button className="secondary-button" onClick={onRefresh} type="button"><RefreshCw size={15} /> Refresh floor</button>
@@ -170,13 +181,17 @@ export function CommandFloor({
           {floorZones.map((zone, index) => {
             const Icon = zone.icon;
             return (
-              <article className={`floor-zone floor-zone-${zone.id}`} key={zone.id} style={{ "--zone-index": index } as React.CSSProperties}>
+              <article className={`floor-zone floor-zone-${zone.id}`} key={zone.id} style={{ "--zone-index": index } as CSSProperties}>
                 <div className="zone-header">
                   <div className="zone-icon"><Icon size={17} /></div>
                   <div>
                     <h3>{zone.name}</h3>
                     <span>{zone.status}</span>
                   </div>
+                </div>
+                <div className="station-object" aria-hidden="true">
+                  <span className="station-screen" />
+                  <span className="station-base" />
                 </div>
                 <div className="zone-metrics">
                   <span><strong>{zone.activeAgents.length}</strong> active</span>
@@ -187,8 +202,17 @@ export function CommandFloor({
                 </div>
                 <div className="zone-agent-stack">
                   {zone.agents.slice(0, 4).map((agent) => (
-                    <button className={`agent-worker state-${agent.status.replace(/_/g, "-")}`} key={agent.id} onClick={() => setSelectedAgent(agent)} type="button">
-                      <span className="agent-orb">{agent.agentName.slice(0, 2).toUpperCase()}</span>
+                    <button
+                      className={`agent-worker state-${agent.status.replace(/_/g, "-")}`}
+                      key={agent.id}
+                      onClick={() => setSelectedAgent(agent)}
+                      title={agentTooltip(agent, routeByAgent[agent.agentName])}
+                      type="button"
+                    >
+                      <span className={`agent-avatar ${divisionClass(agent.division)}`} aria-hidden="true">
+                        <span className="agent-face" />
+                        <span className="agent-initials">{initials(agent.agentName)}</span>
+                      </span>
                       <span>
                         <strong>{shortAgentName(agent.agentName)}</strong>
                         <small>{agent.currentTaskSummary || agent.status.replace(/_/g, " ")}</small>
@@ -265,6 +289,21 @@ export function CommandFloor({
           approvals={pendingApprovals}
           onApprove={onApproveGate}
           onReject={onRejectGate}
+          onOpenApprovals={() => onOpenSection("live")}
+        />
+        <AgentCommunicationsCenter
+          compact
+          workspaces={workspaces}
+          events={events}
+          artifacts={artifacts}
+          workflowRuns={workflowRuns}
+          approvalGates={approvalGates}
+          toolExecutions={toolExecutions}
+          selectedAgentName={selectedAgent?.agentName}
+          onApproveGate={onApproveGate}
+          onRejectGate={onRejectGate}
+          onSendToAlfonzo={onSendCommand}
+          onSelectAgent={setSelectedAgent}
           onOpenApprovals={() => onOpenSection("live")}
         />
       </aside>
@@ -459,7 +498,7 @@ function AgentDrawer({ workspace, route, events, artifacts, tools, approvals, on
   );
 }
 
-function DrawerSection({ title, children }: { title: string; children: React.ReactNode }) {
+function DrawerSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="drawer-section">
       <strong>{title}</strong>
@@ -537,6 +576,37 @@ function workflowProgress(run: EndToEndWorkflowRun) {
 
 function shortAgentName(name: string) {
   return name.replace("Alfonzo - ", "").replace(" Agent", "");
+}
+
+function initials(name: string) {
+  return shortAgentName(name)
+    .split(/\s|\/|-/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("") || "A";
+}
+
+function divisionClass(division: string) {
+  const normalized = division.toLowerCase();
+  if (normalized.includes("local")) return "agent-avatar-local";
+  if (normalized.includes("mail")) return "agent-avatar-mail";
+  if (normalized.includes("commerce")) return "agent-avatar-commerce";
+  if (normalized.includes("memory") || normalized.includes("learning")) return "agent-avatar-learning";
+  if (normalized.includes("builder") || normalized.includes("coding")) return "agent-avatar-builder";
+  if (normalized.includes("command")) return "agent-avatar-command";
+  return "agent-avatar-system";
+}
+
+function agentTooltip(agent: AgentWorkspace, route?: ModelRouteDecision) {
+  return [
+    agent.agentName,
+    agent.role,
+    `Status: ${agent.status.replace(/_/g, " ")}`,
+    `Task: ${agent.currentTaskSummary || "No active task"}`,
+    route ? `Model: ${route.selectedProvider}/${route.selectedModel}` : "Model: no recent route",
+    `Last activity: ${agent.lastActivityAt ? formatDateTime(agent.lastActivityAt) : "unknown"}`,
+  ].join("\n");
 }
 
 function shortTime(value?: string) {

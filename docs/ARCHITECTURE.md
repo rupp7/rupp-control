@@ -252,6 +252,18 @@ v1.9 adds the Command Floor as the default frontend landing view. It is a visual
 
 The Command Floor reads Alfonzo status, agent workspaces, workspace events, agent artifacts, workflow runs, approval gates, tool definitions, tool executions, tool access decisions, model route decisions, live/source readiness, cost, and system status. It renders rooms for Alfonzo Command, Local Business Lab, Mail/Admin Desk, E-Commerce Studio, Tool Vault, Learning Core, Builder/Code Bay, Approval Gate, and System/Data Core.
 
+v1.9A refines the floor with CSS-only spatial room styling, worker avatars, status lights, and a brighter operations-room visual language. It does not add a rendering engine or generated image assets.
+
+The Agent Communications Center is an internal frontend layer. It derives messages from existing records:
+
+- agent workspace events
+- workflow runs
+- agent artifacts
+- approval gates
+- tool execution records
+
+User messages can be added locally in the communications stream. If the user sends an instruction to Alfonzo, the existing Command Center command path can process it. Communications never bypass Tool Access, approval gates, cost governance, or provider routing. Approval cards in the stream call the same approval endpoints used by the Approval Console.
+
 Agent avatars, workflow boards, approval widgets, and terminal logs must reflect actual records. Empty or idle states should be shown honestly. Existing Command Center, Operations, Agent Hubs, Divisions, Tools & Access, Live Ops, Learning, and System panels remain available and functional.
 
 ### Feedback and Learning Loop

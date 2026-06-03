@@ -305,6 +305,9 @@ v1.9 makes Command Floor the default landing view. Preserve it as a visual cockp
 - If no data exists, show idle/empty states honestly.
 - Keep Command Center, Operations, Agent Hubs, Divisions, Tools & Access, Live Ops, Learning, and System available.
 - Use CSS/React for the spatial floor; do not add image generation, copied assets, or heavy 3D dependencies for this UI layer.
+- v1.9A adds Agent Communications Center. Messages are internal app communication records derived from workspace events, artifacts, workflow runs, tool executions, and approvals unless a backend message model is explicitly added later.
+- A user message to Alfonzo may be routed through the normal Command Center path. A user message to an agent must not bypass Tool Access, cost checks, provider routing, or approval gates.
+- Approval cards in communications must use the same approval endpoints and rules as the Approval Console.
 
 ## Autonomous Run Mode and Provider Upgrade
 

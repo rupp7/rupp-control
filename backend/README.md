@@ -794,6 +794,10 @@ v1.9 adds a frontend Command Floor as the default landing view. It does not add 
 
 The Command Floor shows rooms/zones, agent avatars, workflow board, system overview, approval gate widget, and terminal/event log. Empty/idle states are expected when no work has run yet.
 
+v1.9A refines the frontend visual layer and adds Agent Communications Center. The communications center is currently derived from existing records: workspace events, workflow runs, artifacts, approval gates, and tool executions. Local user messages can be shown in the UI, and Alfonzo-directed messages can use the existing Command Center submission flow. There is no Slack, email-send, social, marketplace, or external messaging integration in this layer.
+
+Approval cards shown in communications use the same approval endpoints as the Approval Console. Communications do not grant permission to bypass guardrails.
+
 ## QA and Repair Checklist
 
 Before handing off runtime repair work:

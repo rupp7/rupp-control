@@ -2231,6 +2231,7 @@ function App() {
             onRefresh={refreshRuntimeLayer}
             onApproveGate={(gateId) => decideGate(gateId, true)}
             onRejectGate={(gateId) => decideGate(gateId, false)}
+            onSendCommand={submitUnifiedCommand}
             onOpenSection={(section) => setActiveSection(section)}
           />
         )}
