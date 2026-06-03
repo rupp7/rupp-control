@@ -199,33 +199,51 @@
 
 ## v1.8 - Real Gmail OAuth + Draft/Read Integration
 
-- Current milestone.
+- Completed.
 - Add safe Gmail OAuth with `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and local redirect URI.
 - Store Gmail OAuth tokens outside SQLite in a gitignored local token file. Do not expose tokens in the UI or logs.
 - Add limited recent Gmail reads, sanitized message detail previews, local/admin task generation, and Gmail draft creation.
 - Add Mail/Admin Review Pipeline artifacts for inbox summary, tasks, drafts, QA, risk review, Alfonzo review, and learning summary.
 - Keep email sending approval-gated. No delete, archive, label, forward, or automatic send behavior.
 
-## v1.9 - Scheduler / Recurring Autonomous Operations
+## v1.9 - Spatial Agent Command Floor UI
+
+- Current milestone.
+- Add Command Floor as the default landing view.
+- Add left explorer navigation, top command bar, right system overview rail, bottom terminal/event log, and visual approval gate.
+- Show agents as worker nodes grouped into operational rooms: Alfonzo Command, Local Business Lab, Mail/Admin Desk, E-Commerce Studio, Tool Vault, Learning Core, Builder/Code Bay, Approval Gate, and System/Data Core.
+- Show workflow runs in a lightweight board grouped by status.
+- Add agent detail drawer using real workspace events, artifacts, route decisions, tools, and approvals.
+- Preserve all existing panels under Command Center, Operations, Agent Hubs, Divisions, Tools & Access, Live Ops, Learning, and System.
+
+## v2.0 - Gmail Live QA + Approval Flow Hardening
+
+- Harden Gmail OAuth edge cases, approval-to-send flow, send audit records, and mailbox privacy controls.
+
+## v2.1 - Scheduler / Recurring Autonomous Operations
 
 - Add recurring autonomous scans and review queues.
 
-## v2.0 - Codex Builder Agent Integration
+## v2.2 - Codex Builder Agent Integration
 
 - Add supervised Codex Builder Agent integration with reviewable diffs and approval before file changes.
 
-## v2.1 - E-Commerce Real Draft Integrations
+## v2.3 - E-Commerce Real Draft Integrations
 
 - Add sandbox/draft-only Etsy, Shopify, and Printify provider readiness where safe.
 
-## v2.2 - Content Creation Division
+## v2.4 - Content Creation Division
 
 - Add content strategy, draft workflows, repurposing, and publishing approval gates.
 
-## v2.3 - Advanced Agent Hubs / Gamified UI
+## v2.5 - Advanced Gamification + Welcome Screen
 
 - Add individual agent hubs, progression, agent unlock/progression, and command center state.
 
-## Later - Welcome, Autostart, Remote Control, and Supervised Self-Improvement
+## v2.6 - Open at Login / Autostart
 
-- Add welcome screen, optional open-at-login/autostart, OpenClaw remote control, and supervised codebase self-improvement after runtime stability is solid.
+- Add optional user-controlled Tauri autostart/open-at-login support.
+
+## v2.7 - Supervised Self-Improving Codebase
+
+- Add supervised codebase self-improvement after runtime stability is solid.

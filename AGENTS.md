@@ -296,6 +296,16 @@ The Tool Access Framework is the backend authority for what agents can actually 
 
 Agents may use deterministic local reasoning, SQLite, safe RSS reads, homepage-only website fetches, and local Ollama when configured. Agents may draft outreach, content, and commerce assets only as local drafts. Email sending, social posting, marketplace publishing, trading execution, paid API use, purchases, destructive actions, and production changes remain blocked or approval-gated.
 
+## Spatial Command Floor UI
+
+v1.9 makes Command Floor the default landing view. Preserve it as a visual cockpit over real records:
+
+- Use existing backend records: agent workspaces, workspace events, artifacts, workflow runs, approvals, tool access decisions, tool executions, route decisions, live/source readiness, and system status.
+- Do not fabricate agent activity, XP, workflows, tool connections, or approvals for visual effect.
+- If no data exists, show idle/empty states honestly.
+- Keep Command Center, Operations, Agent Hubs, Divisions, Tools & Access, Live Ops, Learning, and System available.
+- Use CSS/React for the spatial floor; do not add image generation, copied assets, or heavy 3D dependencies for this UI layer.
+
 ## Autonomous Run Mode and Provider Upgrade
 
 v1.1 adds a manual autonomous operating loop. Preserve these records and endpoints when changing the backend:

@@ -777,6 +777,23 @@ The Local Business Service Pipeline creates local artifacts only: research summa
 
 Agent workspaces are durable SQLite-backed records. They show current agent status, recent events, artifacts produced, approvals requested, XP/level, and reliability/usefulness scores. These are operational visibility records, not claims of consciousness.
 
+## Spatial Command Floor UI
+
+v1.9 adds a frontend Command Floor as the default landing view. It does not add new backend autonomy. It visualizes existing records from:
+
+- `/alfonzo/status`
+- `/agent-workspaces`
+- `/agent-workspace-events`
+- `/agent-artifacts`
+- `/workflow-runs`
+- `/approval-gates` and `/approvals/pending`
+- `/tools`, `/tools/executions`, `/tools/access-decisions`
+- `/model-router/decisions`
+- `/live-operations/source-readiness`
+- system, database, execution, provider, and cost endpoints
+
+The Command Floor shows rooms/zones, agent avatars, workflow board, system overview, approval gate widget, and terminal/event log. Empty/idle states are expected when no work has run yet.
+
 ## QA and Repair Checklist
 
 Before handing off runtime repair work:

@@ -246,6 +246,14 @@ The first template is `Local Business Service Pipeline`. It finds or organizes a
 
 The Real Source Readiness dashboard reports each division's connected tools, missing tools, real record count, placeholder/sample count, next connector, and approval rules. The Approval Console centralizes approval gates and shows requested action, requesting agent, division, risk, payload preview, expected result, and rollback notes.
 
+## Spatial Command Floor UI
+
+v1.9 adds the Command Floor as the default frontend landing view. It is a visual cockpit over existing backend records, not a separate autonomy engine.
+
+The Command Floor reads Alfonzo status, agent workspaces, workspace events, agent artifacts, workflow runs, approval gates, tool definitions, tool executions, tool access decisions, model route decisions, live/source readiness, cost, and system status. It renders rooms for Alfonzo Command, Local Business Lab, Mail/Admin Desk, E-Commerce Studio, Tool Vault, Learning Core, Builder/Code Bay, Approval Gate, and System/Data Core.
+
+Agent avatars, workflow boards, approval widgets, and terminal logs must reflect actual records. Empty or idle states should be shown honestly. Existing Command Center, Operations, Agent Hubs, Divisions, Tools & Access, Live Ops, Learning, and System panels remain available and functional.
+
 ### Feedback and Learning Loop
 
 v0.6 adds a practical feedback loop across the operating system. It is not a vague "AI is learning" claim. The backend stores explicit feedback and turns it into concrete operational records.

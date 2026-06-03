@@ -1271,7 +1271,7 @@ export interface SourceReadinessItem {
 export type AgentWorkspaceStatus = "idle" | "queued" | "working" | "waiting_on_tool" | "waiting_on_agent" | "blocked" | "needs_approval" | "completed" | "failed";
 export type AgentWorkspaceEventType = "assigned" | "started" | "tool_used" | "model_called" | "drafted" | "tested" | "reviewed" | "blocked" | "approval_requested" | "completed" | "failed" | "learned";
 export type AgentArtifactStatus = "draft" | "reviewed" | "approved" | "rejected" | "archived";
-export type AgentArtifactType = "research_summary" | "lead_list" | "website_audit" | "website_brief" | "landing_page_draft" | "social_media_plan" | "offer_strategy" | "outreach_draft" | "qa_report" | "risk_review" | "ecommerce_listing_draft" | "mail_draft" | "codebase_improvement_plan" | "other";
+export type AgentArtifactType = "research_summary" | "lead_list" | "website_audit" | "website_brief" | "landing_page_draft" | "social_media_plan" | "offer_strategy" | "outreach_draft" | "qa_report" | "risk_review" | "inbox_summary" | "action_item_list" | "admin_task_list" | "alfonzo_review" | "learning_summary" | "ecommerce_listing_draft" | "mail_draft" | "codebase_improvement_plan" | "other";
 
 export interface AgentWorkspace {
   id: string;

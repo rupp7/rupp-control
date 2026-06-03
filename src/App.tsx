@@ -4,13 +4,13 @@ import { AgentHubsPanel } from "./components/agents/AgentHubsPanel";
 import { ApprovalConsole } from "./components/approvals/ApprovalConsole";
 import { ApprovalPanel } from "./components/approvals/ApprovalPanel";
 import { BusinessOpportunitiesPanel } from "./components/business/BusinessOpportunitiesPanel";
+import { CommandFloor } from "./components/command-floor/CommandFloor";
 import { AlfonzoCommandCenter } from "./components/command/AlfonzoCommandCenter";
 import { DoctrinePanel } from "./components/doctrine/DoctrinePanel";
 import { ExecutionControlCenter } from "./components/execution/ExecutionControlCenter";
 import { ModelCostControlCenter } from "./components/execution/ModelCostControlCenter";
 import { DashboardGrid } from "./components/layout/DashboardGrid";
 import { LiveOperationsPanel } from "./components/live/LiveOperationsPanel";
-import { TopStatusBar } from "./components/layout/TopStatusBar";
 import { ActivityLog } from "./components/logs/ActivityLog";
 import { MemoryPanel } from "./components/memory/MemoryPanel";
 import { LearningCenterPanel } from "./components/learning/LearningCenterPanel";
@@ -287,7 +287,7 @@ import { timestamp } from "./utils/time";
 import "./styles/globals.css";
 
 type MissionInput = Omit<Mission, "id" | "createdAt" | "updatedAt" | "status">;
-type AppSection = "command" | "live" | "agents" | "operations" | "divisions" | "tools" | "learning" | "system";
+type AppSection = "floor" | "command" | "live" | "agents" | "operations" | "divisions" | "tools" | "learning" | "system";
 
 const terminalStatuses: MissionStatus[] = ["completed", "failed", "rejected"];
 
@@ -418,7 +418,8 @@ function App() {
   });
   const [selectedMissionId, setSelectedMissionId] = useState<string>();
   const [currentTime, setCurrentTime] = useState(new Date());
-  const [activeSection, setActiveSection] = useState<AppSection>("command");
+  const [activeSection, setActiveSection] = useState<AppSection>("floor");
+  const [globalCommand, setGlobalCommand] = useState("");
   const runtimeRefreshRef = useRef<Promise<void> | null>(null);
 
   const latestAssessment = operatorAssessments[0];
@@ -644,6 +645,15 @@ function App() {
         ...current,
       ]);
     }
+  }
+
+  async function submitGlobalCommand(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const command = globalCommand.trim();
+    if (!command) return;
+    await submitUnifiedCommand(command);
+    setGlobalCommand("");
+    setActiveSection("command");
   }
 
   async function testAlfonzo() {
@@ -2114,6 +2124,7 @@ function App() {
   }
 
   const sectionPurpose: Record<AppSection, string> = {
+    floor: "Watch Alfonzo, agents, workflows, tools, approvals, and logs from the spatial operations floor.",
     command: "Tell Alfonzo what outcome you want. He routes divisions, tools, agents, plans, and approvals.",
     live: "Move from development mode into live-safe operation: OpenAI setup, real source readiness, approvals, and work logs.",
     agents: "Watch agent workspaces, produced artifacts, workflow templates, QA/review status, XP, and approval blockers.",
@@ -2125,38 +2136,107 @@ function App() {
   };
 
   const sections: { id: AppSection; label: string }[] = [
+    { id: "floor", label: "Command Floor" },
     { id: "command", label: "Command Center" },
-    { id: "live", label: "Live Ops" },
-    { id: "agents", label: "Agent Hubs" },
     { id: "operations", label: "Operations" },
+    { id: "agents", label: "Agent Hubs" },
     { id: "divisions", label: "Divisions" },
     { id: "tools", label: "Tools & Access" },
+    { id: "live", label: "Live Ops" },
     { id: "learning", label: "Learning" },
     { id: "system", label: "System" },
   ];
 
   return (
-    <div className="app-shell">
-      <TopStatusBar
-        activeCount={activeMissions}
-        approvalCount={approvalCount}
-        runningCount={runningCount}
-        currentTime={currentTime}
-      />
-      <nav className="mission-nav" aria-label="Mission Control sections">
-        {sections.map((section) => (
-          <button
-            className={activeSection === section.id ? "active" : ""}
-            key={section.id}
-            onClick={() => setActiveSection(section.id)}
-            type="button"
-          >
-            {section.label}
-          </button>
-        ))}
-      </nav>
-      <div className="section-purpose active-section-purpose">{sectionPurpose[activeSection]}</div>
-      <DashboardGrid>
+    <div className="app-shell spatial-shell">
+      <aside className="app-sidebar">
+        <div className="sidebar-brand">
+          <span className="brand-mark">MC</span>
+          <div>
+            <strong>Mission Control</strong>
+            <small>Alfonzo operations</small>
+          </div>
+        </div>
+        <nav className="sidebar-nav" aria-label="Mission Control sections">
+          {sections.map((section) => (
+            <button
+              className={activeSection === section.id ? "active" : ""}
+              key={section.id}
+              onClick={() => setActiveSection(section.id)}
+              type="button"
+            >
+              {section.label}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-status">
+          <span><strong>Alfonzo</strong>{alfonzoStatus?.fallbackActive ? "fallback" : alfonzoStatus?.selectedProvider ?? "unknown"}</span>
+          <span><strong>Backend</strong>{backendHealth.status}</span>
+          <span><strong>OpenAI</strong>{openAIStatus?.status ?? "unknown"}</span>
+          <span><strong>Ollama</strong>{ollamaHealth?.available ? "connected" : "offline"}</span>
+          <span><strong>Gmail</strong>{mailProviderStatus?.status ?? "unknown"}</span>
+        </div>
+      </aside>
+
+      <main className="app-main">
+        <header className="top-command-bar">
+          <form className="global-command-form" onSubmit={submitGlobalCommand}>
+            <input
+              value={globalCommand}
+              onChange={(event) => setGlobalCommand(event.target.value)}
+              placeholder="Ask Alfonzo or search operations..."
+            />
+            <button className="primary-button" type="submit">Send</button>
+          </form>
+          <div className="quick-actions">
+            <button onClick={runAutonomousMode} type="button">Run</button>
+            <button onClick={() => setAutonomousModeStatus("pause")} type="button">Pause</button>
+            <button onClick={() => setActiveSection("live")} type="button">Approvals</button>
+            <button onClick={refreshRuntimeLayer} type="button">Refresh</button>
+            <button onClick={() => setActiveSection("system")} type="button">System Readiness</button>
+          </div>
+          <div className="runtime-chip-stack">
+            <span>{executionSettings?.mode ?? executionStatus?.currentMode ?? "mode unknown"}</span>
+            <span>{alfonzoStatus?.selectedProvider ?? "provider"} / {alfonzoStatus?.selectedModel ?? "model"}</span>
+            <span>{runningCount} running</span>
+            <span>${(costSummary?.dailyEstimatedUsd ?? 0).toFixed(4)} today</span>
+            <span>{currentTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          </div>
+        </header>
+
+        <div className="section-purpose active-section-purpose">{sectionPurpose[activeSection]}</div>
+
+        {activeSection === "floor" && (
+          <CommandFloor
+            workspaces={agentWorkspaces}
+            events={agentWorkspaceEvents}
+            artifacts={agentArtifacts}
+            workflowRuns={workflowRuns}
+            approvalGates={approvalGates}
+            tools={toolDefinitions}
+            toolExecutions={toolExecutions}
+            toolAccessDecisions={toolAccessDecisions}
+            routeDecisions={routeDecisions}
+            alfonzoStatus={alfonzoStatus}
+            executionSettings={executionSettings}
+            executionStatus={executionStatus}
+            autonomousRunState={autonomousRunState}
+            databaseStatus={databaseStatus}
+            openAIStatus={openAIStatus}
+            ollamaHealth={ollamaHealth}
+            mailProviderStatus={mailProviderStatus}
+            costSummary={costSummary}
+            sourceReadiness={sourceReadiness}
+            backendHealth={backendHealth}
+            onRefresh={refreshRuntimeLayer}
+            onApproveGate={(gateId) => decideGate(gateId, true)}
+            onRejectGate={(gateId) => decideGate(gateId, false)}
+            onOpenSection={(section) => setActiveSection(section)}
+          />
+        )}
+
+        {activeSection !== "floor" && (
+          <DashboardGrid>
         {activeSection === "command" && (
           <AlfonzoCommandCenter
             latestResponse={latestCommandResponse}
@@ -2437,7 +2517,9 @@ function App() {
             <DoctrinePanel />
           </>
         )}
-      </DashboardGrid>
+          </DashboardGrid>
+        )}
+      </main>
     </div>
   );
 }
