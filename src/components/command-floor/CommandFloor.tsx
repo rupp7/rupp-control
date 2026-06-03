@@ -42,7 +42,7 @@ import { AgentCommunicationsCenter } from "../communications/AgentCommunications
 
 type TerminalTab = "terminal" | "events" | "problems" | "approvals";
 
-interface CommandFloorProps {
+export interface CommandFloorProps {
   workspaces: AgentWorkspace[];
   events: AgentWorkspaceEvent[];
   artifacts: AgentArtifact[];

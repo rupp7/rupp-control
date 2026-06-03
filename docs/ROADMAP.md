@@ -218,12 +218,22 @@
 
 ## v1.9A - Command Floor Visual Refinement + Agent Communications Center
 
-- Current milestone.
+- Completed.
 - Refine Command Floor into a brighter spatial operations room with CSS-only workstation zones, floor grid, soft shadows, status lights, and worker avatars.
 - Add Agent Communications Center as an internal operations stream derived from workspace events, workflow runs, artifacts, tool executions, and approval gates.
 - Allow user messages to Alfonzo or individual agents from the floor. Messages do not bypass Tool Access or approval gates.
 - Show approval requests as communication cards with approve/reject controls that call the existing Approval Console behavior.
 - Keep the communications layer internal. There is no Slack, email, social, publishing, or external action integration in this milestone.
+
+## v1.9B - Sims IDE Explorer Command Floor Redesign
+
+- Current milestone.
+- Add `CommandFloorV2` as the default Command Floor while preserving the classic Command Floor as a fallback toggle.
+- Build a bright IDE-style layout with icon rail, Mission Control explorer tree, centered command/search pill, central CSS isometric room, right system overview rail, and bottom terminal panel.
+- Render station-like room objects for Alfonzo Command, Local Business Lab, Mail/Admin Desk, E-Commerce Studio, Tool Vault, Learning Core, Builder/Code Bay, Approval Gate, and System/Data Core.
+- Render CSS-only agent workers from real `AgentWorkspace` data with muted/offline states when a matching workspace is absent.
+- Integrate Agent Communications into the bottom panel as an `Agent Comms` tab.
+- Keep all existing Command Center, Operations, Agent Hubs, Divisions, Tools & Access, Live Ops, Learning, System, Mail/Admin, E-Commerce, Florida, and Approval Console routes available.
 
 ## v2.0 - Gmail Live QA + Approval Flow Hardening
 

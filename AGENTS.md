@@ -308,6 +308,8 @@ v1.9 makes Command Floor the default landing view. Preserve it as a visual cockp
 - v1.9A adds Agent Communications Center. Messages are internal app communication records derived from workspace events, artifacts, workflow runs, tool executions, and approvals unless a backend message model is explicitly added later.
 - A user message to Alfonzo may be routed through the normal Command Center path. A user message to an agent must not bypass Tool Access, cost checks, provider routing, or approval gates.
 - Approval cards in communications must use the same approval endpoints and rules as the Approval Console.
+- v1.9B adds `CommandFloorV2` as the default floor and keeps the classic floor as fallback. V2 is React/CSS only: no image generation, external image assets, WebGL, or heavy 3D dependency.
+- V2 uses a Sims IDE Explorer layout: icon rail, explorer tree, central CSS room, right overview rail, and bottom terminal. Keep it fed by real app data and show muted/offline states when data is absent.
 
 ## Autonomous Run Mode and Provider Upgrade
 
@@ -363,3 +365,47 @@ Preserve these agent/tool boundaries:
 - IP/trademark review is not legal advice.
 - Publishing, live product creation, store changes, supplier contact, ads, orders, samples, paid APIs, purchases, and spending money require approval before any future integration can act.
 - E-Commerce records must persist in SQLite and must not be reduced to localStorage or in-memory-only state.
+
+<!-- gitnexus:start -->
+# GitNexus — Code Intelligence
+
+This project is indexed by GitNexus as **mission-control** (5601 symbols, 22625 relationships, 175 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+
+> If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
+
+## Always Do
+
+- **MUST run impact analysis before editing any symbol.** Before modifying a function, class, or method, run `gitnexus_impact({target: "symbolName", direction: "upstream"})` and report the blast radius (direct callers, affected processes, risk level) to the user.
+- **MUST run `gitnexus_detect_changes()` before committing** to verify your changes only affect expected symbols and execution flows.
+- **MUST warn the user** if impact analysis returns HIGH or CRITICAL risk before proceeding with edits.
+- When exploring unfamiliar code, use `gitnexus_query({query: "concept"})` to find execution flows instead of grepping. It returns process-grouped results ranked by relevance.
+- When you need full context on a specific symbol — callers, callees, which execution flows it participates in — use `gitnexus_context({name: "symbolName"})`.
+
+## Never Do
+
+- NEVER edit a function, class, or method without first running `gitnexus_impact` on it.
+- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis.
+- NEVER rename symbols with find-and-replace — use `gitnexus_rename` which understands the call graph.
+- NEVER commit changes without running `gitnexus_detect_changes()` to check affected scope.
+
+## Resources
+
+| Resource | Use for |
+|----------|---------|
+| `gitnexus://repo/mission-control/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/mission-control/clusters` | All functional areas |
+| `gitnexus://repo/mission-control/processes` | All execution flows |
+| `gitnexus://repo/mission-control/process/{name}` | Step-by-step execution trace |
+
+## CLI
+
+| Task | Read this skill file |
+|------|---------------------|
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
+
+<!-- gitnexus:end -->

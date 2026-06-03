@@ -798,6 +798,10 @@ v1.9A refines the frontend visual layer and adds Agent Communications Center. Th
 
 Approval cards shown in communications use the same approval endpoints as the Approval Console. Communications do not grant permission to bypass guardrails.
 
+v1.9B adds `CommandFloorV2` as the default frontend floor. It is still a frontend-only cockpit over existing backend records. The classic Command Floor remains available as a fallback toggle. V2 uses an IDE explorer layout, CSS-only isometric room, real workspace-driven agent avatars, right system overview rail, and bottom terminal with Agent Comms.
+
+Design notes live in `docs/design/COMMAND_FLOOR_V2.md`.
+
 ## QA and Repair Checklist
 
 Before handing off runtime repair work:

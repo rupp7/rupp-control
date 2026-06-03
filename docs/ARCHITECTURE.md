@@ -264,6 +264,18 @@ The Agent Communications Center is an internal frontend layer. It derives messag
 
 User messages can be added locally in the communications stream. If the user sends an instruction to Alfonzo, the existing Command Center command path can process it. Communications never bypass Tool Access, approval gates, cost governance, or provider routing. Approval cards in the stream call the same approval endpoints used by the Approval Console.
 
+v1.9B adds `CommandFloorV2` as the default floor surface while preserving the classic `CommandFloor` component. V2 is a frontend-only redesign with:
+
+- far-left IDE icon rail
+- Mission Control explorer tree
+- top command/search pill
+- central CSS isometric room canvas
+- CSS-only station objects and agent workers
+- right minimap/system overview rail
+- bottom Terminal / Agent Comms / Event Log / Problems / Approvals panel
+
+V2 still consumes the same data loaded by `App.tsx`. It does not add a backend model, external integration, message bus, or autonomous permission path. Missing agent data renders as muted/offline rather than fabricated activity.
+
 Agent avatars, workflow boards, approval widgets, and terminal logs must reflect actual records. Empty or idle states should be shown honestly. Existing Command Center, Operations, Agent Hubs, Divisions, Tools & Access, Live Ops, Learning, and System panels remain available and functional.
 
 ### Feedback and Learning Loop
