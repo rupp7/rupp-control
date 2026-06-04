@@ -5474,3 +5474,601 @@ textarea:focus {
     transform: translate(-50%, -50%);
   }
 }
+
+/* v1.9E Unified SAMS design system pass */
+:root {
+  --sams-bg-soft: #eef4fa;
+  --sams-shadow-panel: 0 14px 34px rgba(37, 54, 74, 0.09);
+  --sams-radius-xs: 6px;
+  --sams-font-ui: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sams-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+body {
+  color: var(--sams-text);
+  background: var(--sams-bg);
+  font-family: var(--sams-font-ui);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) {
+  min-height: 100vh;
+  padding: 12px;
+  color: var(--sams-text);
+  background:
+    radial-gradient(circle at 16% 12%, rgba(47, 128, 237, 0.08), transparent 28%),
+    radial-gradient(circle at 82% 10%, rgba(20, 184, 166, 0.07), transparent 24%),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    var(--sams-bg);
+  background-size: auto, auto, 32px 32px, 32px 32px, auto;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode)::before {
+  display: none;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode).spatial-shell {
+  grid-template-columns: 228px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .app-sidebar,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .top-command-bar,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .panel-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .mini-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .floor-rail-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .workflow-wall,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .floor-terminal {
+  border: 1px solid var(--sams-border);
+  border-radius: var(--sams-radius-lg);
+  color: var(--sams-text);
+  background: var(--sams-panel);
+  box-shadow: var(--sams-shadow-panel);
+  backdrop-filter: blur(16px);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .app-sidebar {
+  top: 12px;
+  height: calc(100vh - 24px);
+  padding: 12px;
+  overflow: auto;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .sidebar-brand {
+  border-bottom-color: var(--sams-border);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .brand-mark {
+  border-color: rgba(47, 128, 237, 0.24);
+  color: #ffffff;
+  background: linear-gradient(145deg, #172033, var(--sams-blue));
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .sidebar-brand strong,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .section-heading h2,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .operator-header h2,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .card-title-row h3,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .panel-header h2,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .panel-header h3,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .compact-record strong,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .boss-review strong,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .agent-hub-header h3,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .mission-line,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-row strong,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .doctrine-item div {
+  color: var(--sams-text);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .sidebar-brand small,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .sidebar-status span,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .section-purpose,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .operator-header p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .muted,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .meta-line,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .detail-grid span,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .compact-record p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .boss-review p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .mission-card p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .suggested-mission p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .approval-item p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .log-entry p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .memory-note p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .step-card p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .run-log-line,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .trend-card p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .opportunity-card p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .lead-section p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .outreach-preview p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .agent-hub-card p,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .agent-hub-subsection span,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .approval-detail span,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .table-row span,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .clean-list li {
+  color: var(--sams-muted);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .sidebar-status {
+  border-top-color: var(--sams-border);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .sidebar-status strong {
+  color: var(--sams-text);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .sidebar-nav button {
+  min-height: 34px;
+  border-radius: var(--sams-radius-sm);
+  color: #475569;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .sidebar-nav button:hover,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .sidebar-nav button.active {
+  color: var(--sams-blue);
+  border-color: rgba(47, 128, 237, 0.22);
+  background: #eff6ff;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .top-command-bar {
+  grid-template-columns: minmax(280px, 1fr) auto minmax(280px, auto);
+  min-height: 58px;
+  padding: 10px;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .global-command-form input,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) input,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) select,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) textarea {
+  border: 1px solid var(--sams-border-strong);
+  border-radius: var(--sams-radius-sm);
+  color: var(--sams-text);
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) input:focus,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) select:focus,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) textarea:focus {
+  border-color: rgba(47, 128, 237, 0.55);
+  box-shadow: 0 0 0 3px rgba(47, 128, 237, 0.12);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .operator-command,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .memory-form,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .autonomous-command,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .active-section-purpose {
+  border: 1px solid var(--sams-border);
+  border-radius: var(--sams-radius-md);
+  background: rgba(248, 250, 252, 0.86);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .operator-command input,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .memory-form input,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .autonomous-command textarea {
+  border: 0;
+  color: var(--sams-text);
+  background: transparent;
+  box-shadow: none;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .primary-button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .operator-command button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .memory-form button {
+  border-color: rgba(47, 128, 237, 0.36);
+  color: #ffffff;
+  background: linear-gradient(180deg, #3b8df3, var(--sams-blue));
+  box-shadow: 0 12px 24px rgba(47, 128, 237, 0.18);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .secondary-button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .quick-actions button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .mission-actions button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .approval-actions button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .assessment-footer button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .approval-inline-actions button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .lead-action-grid button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .feedback-row button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .example-command-grid button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .mission-nav button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .button-row button {
+  border-color: var(--sams-border);
+  color: var(--sams-text);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: none;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .secondary-button:hover,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .quick-actions button:hover,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .mission-actions button:hover,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .approval-inline-actions button:hover,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .lead-action-grid button:hover,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .feedback-row button:hover,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .example-command-grid button:hover,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .button-row button:hover {
+  border-color: rgba(47, 128, 237, 0.36);
+  color: var(--sams-blue);
+  background: #eff6ff;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .danger-button,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .approval-actions button:last-child {
+  border-color: rgba(239, 68, 68, 0.38) !important;
+  color: #991b1b !important;
+  background: #fef2f2 !important;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .runtime-chip-stack span,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-metrics span,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-pill,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .priority,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .tag-row span,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .tag-cloud span,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .integration-chip,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .assessment-tags span {
+  border: 1px solid var(--sams-border);
+  color: #475569;
+  background: rgba(248, 250, 252, 0.84);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .eyebrow,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .meta-line,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .lead-meta-grid,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-metrics,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .trend-card span {
+  color: #64748b;
+  font-family: var(--sams-font-mono);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-running {
+  border-color: rgba(47, 128, 237, 0.34);
+  color: var(--sams-blue);
+  box-shadow: inset 3px 0 0 rgba(47, 128, 237, 0.64);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-paused_for_approval,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-awaiting_approval,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-needs-approval {
+  border-color: rgba(245, 158, 11, 0.34);
+  color: #92400e;
+  box-shadow: inset 3px 0 0 rgba(245, 158, 11, 0.64);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-completed {
+  border-color: rgba(34, 197, 94, 0.34);
+  color: #166534;
+  box-shadow: inset 3px 0 0 rgba(34, 197, 94, 0.64);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-failed,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .status-blocked {
+  border-color: rgba(239, 68, 68, 0.38);
+  color: #991b1b;
+  box-shadow: inset 3px 0 0 rgba(239, 68, 68, 0.64);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .service-status-connected { color: #166534 !important; }
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .service-status-disconnected,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .service-status-not_configured { color: #92400e !important; }
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .service-status-unavailable,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .service-status-error { color: #991b1b !important; }
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .dashboard-grid {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .panel-card {
+  grid-column: span 6;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .command-center-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .tool-access-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .autonomous-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .runtime-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .execution-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .system-data-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .learning-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .business-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .trends-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .wide-panel {
+  grid-column: span 12;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .registry-panel,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .mission-panel {
+  grid-column: span 4;
+  grid-row: auto;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .section-heading,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .operator-header,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .panel-header {
+  border-bottom: 1px solid var(--sams-border);
+  padding: 14px 14px 10px;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .panel-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .mission-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .assessment-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .approval-item,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .log-entry,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .memory-note,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .compact-record,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .result-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .agent-hub-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .step-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .lead-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .trend-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .opportunity-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .doctrine-item,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .table-row,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .approval-card,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .clean-list li {
+  border: 1px solid var(--sams-border);
+  border-radius: var(--sams-radius-md);
+  color: var(--sams-text);
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: none;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .emphasis-panel {
+  border-color: rgba(47, 128, 237, 0.28);
+  background: linear-gradient(180deg, rgba(239, 246, 255, 0.92), rgba(255, 255, 255, 0.86));
+  box-shadow: 0 18px 42px rgba(47, 128, 237, 0.08);
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .business-guardrail,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .warning-band,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .warning-line,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .outreach-preview {
+  border-color: rgba(245, 158, 11, 0.28);
+  color: #92400e;
+  background: #fffbeb;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .local-data-reset {
+  border-color: rgba(239, 68, 68, 0.28);
+  color: #991b1b;
+  background: #fef2f2;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .terminal-stream,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .payload-preview {
+  border: 1px solid #dbeafe;
+  border-radius: var(--sams-radius-md);
+  color: #dbeafe;
+  background: #172033;
+}
+
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .terminal-row,
+.app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .terminal-row p {
+  color: #dbeafe;
+}
+
+.sams-panel {
+  border: 1px solid var(--sams-border);
+  border-radius: var(--sams-radius-lg);
+  background: var(--sams-panel);
+  box-shadow: var(--sams-shadow-panel);
+}
+
+.sams-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--sams-border);
+  border-radius: var(--sams-radius-sm);
+  color: var(--sams-text);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.sams-button.primary {
+  color: #ffffff;
+  border-color: rgba(47, 128, 237, 0.38);
+  background: linear-gradient(180deg, #3b8df3, var(--sams-blue));
+}
+
+.sams-tab {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--sams-radius-sm);
+  color: var(--sams-muted);
+  background: transparent;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.sams-tab.active {
+  color: var(--sams-blue);
+  background: #ffffff;
+}
+
+.sams-status-chip,
+.sams-agent-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  width: fit-content;
+  padding: 3px 8px;
+  border: 1px solid var(--sams-border);
+  border-radius: 999px;
+  color: #475569;
+  background: rgba(248, 250, 252, 0.86);
+  font-family: var(--sams-font-mono);
+  font-size: 0.68rem;
+}
+
+.sams-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px 10px;
+  border-bottom: 1px solid var(--sams-border);
+}
+
+.sams-terminal {
+  border: 1px solid var(--sams-border);
+  border-radius: var(--sams-radius-lg);
+  background: var(--sams-panel-solid);
+}
+
+.sams-terminal-row {
+  display: grid;
+  grid-template-columns: 58px 82px minmax(120px, 180px) minmax(0, 1fr);
+  gap: 10px;
+  min-height: 24px;
+  color: #475569;
+  font-family: var(--sams-font-mono);
+  font-size: 0.7rem;
+}
+
+.sams-inspector-card,
+.sams-metric-card,
+.sams-approval-card,
+.sams-artifact-card {
+  border: 1px solid var(--sams-border);
+  border-radius: var(--sams-radius-md);
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow: var(--sams-shadow-soft);
+}
+
+.sams-command-input {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--sams-border-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.sams-command-input input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sams-shell {
+  color: var(--sams-text);
+}
+
+.sams-main {
+  grid-template-rows: 40px minmax(0, 1fr) 198px;
+}
+
+.sams-title-command {
+  height: 36px;
+  border-color: rgba(47, 128, 237, 0.22);
+}
+
+.sams-scene-card {
+  min-height: 0;
+}
+
+.sams-floor-plane {
+  left: 4%;
+  right: 4%;
+  top: 78px;
+  bottom: 8px;
+  border-radius: 64px;
+  transform: perspective(1180px) rotateX(57deg) rotateZ(-12deg) scale(1.06);
+}
+
+.sams-station {
+  width: 136px;
+  height: 96px;
+}
+
+.sams-station .station-body {
+  inset: 4px 8px 24px;
+  border-radius: 18px;
+}
+
+.sams-station .station-body::after {
+  bottom: -22px;
+  height: 32px;
+}
+
+.sams-agent {
+  width: calc(62px * var(--scale));
+  height: calc(82px * var(--scale));
+}
+
+.sams-agent .agent-head {
+  bottom: 44px;
+  width: 40px;
+  height: 40px;
+  border-radius: 17px;
+}
+
+.sams-agent .agent-face {
+  bottom: 56px;
+  width: 28px;
+  height: 14px;
+}
+
+.sams-agent .agent-body {
+  bottom: 12px;
+  width: 40px;
+  height: 34px;
+}
+
+.sams-agent .agent-base-ring {
+  width: 56px;
+  height: 18px;
+}
+
+.sams-callout {
+  min-width: 170px;
+  border-color: rgba(212, 221, 236, 0.95);
+}
+
+.sams-inspector-card {
+  box-shadow: var(--sams-shadow-panel);
+}
+
+.sams-terminal-body {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+
+@media (max-width: 1180px) {
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode).spatial-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .app-sidebar {
+    position: relative;
+    top: 0;
+    height: auto;
+  }
+
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .dashboard-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .panel,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .panel-card,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .command-center-panel,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .tool-access-panel,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .autonomous-panel,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .runtime-panel,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .execution-panel,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .system-data-panel,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .learning-panel,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .business-panel,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .trends-panel,
+  .app-shell:not(.floor-prototype-mode):not(.floor-v2-mode) .wide-panel {
+    grid-column: span 6;
+  }
+}
