@@ -50,3 +50,19 @@ Use this checklist before shipping any Mission Control UI change.
 - Station objects are visible and physical enough to read as desks/boards/vaults/gates.
 - Agent avatars are visible as robot workers, not tiny dots.
 - Right inspector, left explorer, and bottom terminal all feel integrated.
+
+## 3D Command Floor
+
+- 3D Command Floor loads by default or gracefully falls back through the floor toggle.
+- Fallback floors remain available: Prototype, V2, and Classic.
+- Alfonzo is central and visually larger than sub-agents.
+- Agents are visible as robot workers with head, body, face/screen, base ring, and label.
+- Agent states animate or visually distinguish idle, queued, working, blocked, needs approval, completed, and failed.
+- Stations are identifiable: command desk, local lab, mail desk, e-commerce studio, tool vault, learning core, approval gate, builder/code bay, and system/data core.
+- Approval Gate is visible and shows pending approval count.
+- Clicking an agent updates the selected detail/inspector.
+- Clicking key stations routes to the relevant section or updates the station inspector.
+- Right inspector updates for selected agent/station and shows provider/system data.
+- Bottom terminal/log panel remains visible and compact.
+- Scene uses lightweight geometry only: no external assets, no image generation, no imported models.
+- No major performance issue is visible during idle or agent animations.

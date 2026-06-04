@@ -5,6 +5,7 @@ import { ApprovalConsole } from "./components/approvals/ApprovalConsole";
 import { ApprovalPanel } from "./components/approvals/ApprovalPanel";
 import { BusinessOpportunitiesPanel } from "./components/business/BusinessOpportunitiesPanel";
 import { CommandFloor } from "./components/command-floor/CommandFloor";
+import { CommandFloor3D } from "./components/command-floor/CommandFloor3D";
 import { CommandFloorPrototype } from "./components/command-floor/CommandFloorPrototype";
 import { CommandFloorV2 } from "./components/command-floor/CommandFloorV2";
 import { AlfonzoCommandCenter } from "./components/command/AlfonzoCommandCenter";
@@ -422,7 +423,7 @@ function App() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [activeSection, setActiveSection] = useState<AppSection>("floor");
   const [globalCommand, setGlobalCommand] = useState("");
-  const [commandFloorVersion, setCommandFloorVersion] = useState<"prototype" | "v2" | "classic">("prototype");
+  const [commandFloorVersion, setCommandFloorVersion] = useState<"3d" | "prototype" | "v2" | "classic">("3d");
   const runtimeRefreshRef = useRef<Promise<void> | null>(null);
 
   const latestAssessment = operatorAssessments[0];
@@ -2151,7 +2152,7 @@ function App() {
   ];
 
   return (
-    <div className={`app-shell spatial-shell ${activeSection === "floor" && commandFloorVersion === "v2" ? "floor-v2-mode" : ""} ${activeSection === "floor" && commandFloorVersion === "prototype" ? "floor-prototype-mode" : ""}`}>
+    <div className={`app-shell spatial-shell ${activeSection === "floor" && commandFloorVersion === "v2" ? "floor-v2-mode" : ""} ${activeSection === "floor" && (commandFloorVersion === "prototype" || commandFloorVersion === "3d") ? "floor-prototype-mode" : ""}`}>
       <aside className="app-sidebar">
         <div className="sidebar-brand">
           <span className="brand-mark">MC</span>
@@ -2212,11 +2213,41 @@ function App() {
         {activeSection === "floor" && (
           <>
             <div className="command-floor-version-toggle">
+              <button className={commandFloorVersion === "3d" ? "active" : ""} onClick={() => setCommandFloorVersion("3d")} type="button">3D Command Floor</button>
               <button className={commandFloorVersion === "prototype" ? "active" : ""} onClick={() => setCommandFloorVersion("prototype")} type="button">Prototype Command Floor</button>
               <button className={commandFloorVersion === "v2" ? "active" : ""} onClick={() => setCommandFloorVersion("v2")} type="button">Command Floor V2</button>
               <button className={commandFloorVersion === "classic" ? "active" : ""} onClick={() => setCommandFloorVersion("classic")} type="button">Classic Command Floor</button>
             </div>
-            {commandFloorVersion === "prototype" ? (
+            {commandFloorVersion === "3d" ? (
+              <CommandFloor3D
+                workspaces={agentWorkspaces}
+                events={agentWorkspaceEvents}
+                artifacts={agentArtifacts}
+                workflowRuns={workflowRuns}
+                approvalGates={approvalGates}
+                tools={toolDefinitions}
+                toolExecutions={toolExecutions}
+                toolAccessDecisions={toolAccessDecisions}
+                routeDecisions={routeDecisions}
+                alfonzoStatus={alfonzoStatus}
+                executionSettings={executionSettings}
+                executionStatus={executionStatus}
+                autonomousRunState={autonomousRunState}
+                databaseStatus={databaseStatus}
+                openAIStatus={openAIStatus}
+                ollamaHealth={ollamaHealth}
+                mailProviderStatus={mailProviderStatus}
+                costSummary={costSummary}
+                sourceReadiness={sourceReadiness}
+                backendHealth={backendHealth}
+                onRefresh={refreshRuntimeLayer}
+                onApproveGate={(gateId) => decideGate(gateId, true)}
+                onRejectGate={(gateId) => decideGate(gateId, false)}
+                onSendCommand={submitUnifiedCommand}
+                onOpenSection={(section) => setActiveSection(section)}
+                onUsePrototype={() => setCommandFloorVersion("prototype")}
+              />
+            ) : commandFloorVersion === "prototype" ? (
               <CommandFloorPrototype
                 workspaces={agentWorkspaces}
                 events={agentWorkspaceEvents}
