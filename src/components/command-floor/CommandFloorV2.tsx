@@ -113,6 +113,7 @@ export function CommandFloorV2(props: CommandFloorProps & { onUseClassic?: () =>
     tools,
     toolExecutions,
     routeDecisions,
+    alfonzoStatus,
     executionSettings,
     executionStatus,
     autonomousRunState,
@@ -211,7 +212,7 @@ export function CommandFloorV2(props: CommandFloorProps & { onUseClassic?: () =>
                   <span className="station-face" />
                   <FloatingLabel
                     title={station.title}
-                    subtitle={stationSubtitle(station, { pendingApprovals, connectedTools, blockedTools, mailProviderStatus, databaseStatus, workflowRuns })}
+                    subtitle={stationSubtitle(station, { pendingApprovals, connectedTools, blockedTools, mailProviderStatus, databaseStatus, workflowRuns, alfonzoStatus })}
                     tone={station.accent}
                   />
                   {workspace ? (
@@ -484,12 +485,17 @@ function stationSubtitle(station: RoomStation, input: {
   mailProviderStatus?: { status: string };
   databaseStatus?: { databaseConnected: boolean; schemaVersion: number };
   workflowRuns: EndToEndWorkflowRun[];
+  alfonzoStatus?: { fallbackActive: boolean; selectedProvider?: string; selectedModel?: string };
 }) {
   if (station.id === "approval") return `${input.pendingApprovals.length} pending`;
   if (station.id === "tools") return `${input.connectedTools.length} available / ${input.blockedTools.length} blocked`;
   if (station.id === "mail") return `Gmail ${input.mailProviderStatus?.status?.replace(/_/g, " ") ?? "unknown"}`;
   if (station.id === "system") return input.databaseStatus?.databaseConnected ? `schema ${input.databaseStatus.schemaVersion}` : "database unknown";
-  if (station.id === "alfonzo") return input.workflowRuns.some((run) => run.status === "running") ? "running" : "monitoring";
+  if (station.id === "alfonzo") {
+    if (input.alfonzoStatus?.fallbackActive) return "fallback active";
+    if (input.alfonzoStatus?.selectedProvider) return `${input.alfonzoStatus.selectedProvider} live`;
+    return input.workflowRuns.some((run) => run.status === "running") ? "running" : "idle";
+  }
   if (station.id === "learning") return "insights + feedback";
   return station.subtitle;
 }

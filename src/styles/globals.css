@@ -3823,3 +3823,470 @@ textarea:focus {
     transform: translate(-50%, -50%);
   }
 }
+
+/* v1.9C Command Floor V2 visual correction pass */
+.spatial-shell.floor-v2-mode {
+  display: block;
+  min-height: 100vh;
+  padding: 0;
+  background: #f6f8fb;
+}
+
+.floor-v2-mode > .app-sidebar,
+.floor-v2-mode > .app-main > .top-command-bar,
+.floor-v2-mode > .app-main > .active-section-purpose {
+  display: none;
+}
+
+.floor-v2-mode > .app-main {
+  min-height: 100vh;
+}
+
+.floor-v2-mode .command-floor-version-toggle {
+  position: fixed;
+  right: 18px;
+  top: 12px;
+  z-index: 40;
+  margin: 0;
+  box-shadow: 0 12px 28px rgba(37, 54, 74, 0.12);
+}
+
+.floor-v2-mode .cfv2-shell {
+  width: 100vw;
+  min-height: 100vh;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.cfv2-explorer {
+  padding: 12px 10px;
+}
+
+.cfv2-explorer-title {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  margin-bottom: 8px;
+}
+
+.cfv2-tree-section {
+  margin-bottom: 8px;
+}
+
+.cfv2-tree-row {
+  min-height: 24px;
+  padding: 2px 6px;
+}
+
+.cfv2-main {
+  grid-template-rows: 60px minmax(0, 1fr);
+  padding: 12px 14px 10px;
+}
+
+.cfv2-topbar {
+  position: relative;
+  z-index: 15;
+}
+
+.cfv2-command-pill {
+  min-height: 42px;
+  box-shadow: 0 16px 36px rgba(47, 128, 237, 0.12);
+}
+
+.cfv2-room-card {
+  min-height: 650px;
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 50% 16%, rgba(47, 128, 237, 0.12), transparent 30%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(237, 244, 250, 0.96));
+}
+
+.cfv2-room-card::before {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 34px;
+  height: 126px;
+  border: 1px solid rgba(203, 213, 225, 0.74);
+  border-radius: 24px;
+  background:
+    linear-gradient(90deg, rgba(47, 128, 237, 0.08), transparent 35%, rgba(20, 184, 166, 0.08)),
+    rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 1px 0 #ffffff;
+  content: "";
+}
+
+.cfv2-room-card::after {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 28px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(37, 54, 74, 0.22), transparent 68%);
+  filter: blur(8px);
+  content: "";
+}
+
+.cfv2-room-wall {
+  top: 42px;
+  height: 170px;
+  opacity: 0.78;
+}
+
+.cfv2-room-wall.wall-left {
+  left: 26px;
+  width: 34%;
+}
+
+.cfv2-room-wall.wall-right {
+  right: 26px;
+  width: 34%;
+}
+
+.cfv2-room-floor {
+  inset: 98px 22px 20px;
+  border-radius: 54px;
+  background:
+    radial-gradient(circle at 48% 44%, rgba(255, 255, 255, 0.72), transparent 38%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(220, 234, 244, 0.94));
+  box-shadow:
+    0 46px 82px rgba(37, 54, 74, 0.22),
+    inset 0 1px 0 #ffffff,
+    inset 0 -16px 34px rgba(100, 116, 139, 0.08);
+  transform: perspective(980px) rotateX(50deg) rotateZ(-13deg) scale(1.08);
+}
+
+.cfv2-floor-grid {
+  inset: 14px;
+  background:
+    linear-gradient(90deg, rgba(100, 116, 139, 0.12) 1px, transparent 1px),
+    linear-gradient(rgba(100, 116, 139, 0.12) 1px, transparent 1px),
+    radial-gradient(circle at 48% 55%, rgba(47, 128, 237, 0.08), transparent 42%);
+  background-size: 32px 32px, 32px 32px, auto;
+}
+
+.cfv2-station {
+  width: 128px;
+  height: 86px;
+}
+
+.cfv2-station .station-shadow {
+  inset: auto 4px -16px;
+  height: 24px;
+  background: rgba(37, 54, 74, 0.24);
+}
+
+.cfv2-station .station-top {
+  inset: 0 12px 25px;
+  border-radius: 18px;
+  box-shadow:
+    0 14px 24px rgba(37, 54, 74, 0.17),
+    inset 0 1px 0 #ffffff;
+}
+
+.cfv2-station .station-face {
+  right: 8px;
+  bottom: 9px;
+  left: 8px;
+  height: 34px;
+  border-radius: 15px;
+}
+
+.cfv2-station .station-top::before,
+.cfv2-station .station-top::after {
+  position: absolute;
+  content: "";
+}
+
+.cfv2-station.station-desk .station-top::before {
+  left: 22px;
+  top: -16px;
+  width: 38px;
+  height: 26px;
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  border-radius: 7px;
+  background: linear-gradient(180deg, #eff6ff, #bfdbfe);
+  box-shadow: 22px 4px 0 -6px rgba(147, 197, 253, 0.9);
+}
+
+.cfv2-station.station-desk .station-top::after {
+  right: 18px;
+  bottom: 7px;
+  width: 36px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(47, 128, 237, 0.2);
+}
+
+.cfv2-station.station-lab .station-top::before {
+  left: 16px;
+  top: -18px;
+  width: 56px;
+  height: 34px;
+  border: 1px solid rgba(20, 184, 166, 0.25);
+  border-radius: 9px;
+  background:
+    linear-gradient(90deg, rgba(20, 184, 166, 0.18) 8px, transparent 8px),
+    linear-gradient(180deg, #ecfeff, #d1fae5);
+}
+
+.cfv2-station.station-lab .station-top::after {
+  right: 18px;
+  bottom: 8px;
+  width: 42px;
+  height: 10px;
+  border-radius: 999px;
+  background: repeating-linear-gradient(90deg, rgba(20, 184, 166, 0.45) 0 8px, transparent 8px 12px);
+}
+
+.cfv2-station.station-board .station-top {
+  height: 58px;
+  transform: translateY(-22px);
+}
+
+.cfv2-station.station-board .station-top::before {
+  inset: 9px 12px;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, rgba(139, 92, 246, 0.22) 0 26%, transparent 26% 32%, rgba(139, 92, 246, 0.14) 32% 62%, transparent 62% 68%, rgba(139, 92, 246, 0.2) 68%),
+    rgba(255, 255, 255, 0.45);
+}
+
+.cfv2-station.station-vault .station-top {
+  border-radius: 22px;
+  background: linear-gradient(135deg, #e0f2fe, #ffffff);
+}
+
+.cfv2-station.station-vault .station-top::before {
+  left: 26px;
+  top: 8px;
+  width: 34px;
+  height: 34px;
+  border: 4px solid rgba(47, 128, 237, 0.32);
+  border-radius: 50%;
+}
+
+.cfv2-station.station-core .station-top {
+  inset: -6px 22px 20px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 32px rgba(34, 197, 94, 0.2),
+    0 14px 24px rgba(37, 54, 74, 0.15);
+}
+
+.cfv2-station.station-core .station-top::before {
+  inset: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.92), rgba(34, 197, 94, 0.18));
+}
+
+.cfv2-station.station-gate .station-top::before {
+  left: 18px;
+  top: -16px;
+  width: 22px;
+  height: 48px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fee2e2, #fca5a5);
+  box-shadow: 52px 0 0 #fecaca;
+}
+
+.cfv2-station.station-gate .station-top::after {
+  left: 24px;
+  top: 6px;
+  width: 62px;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.32);
+}
+
+.cfv2-floating-label {
+  bottom: 92px;
+  min-width: 178px;
+  padding: 8px 10px;
+  border-color: rgba(203, 213, 225, 0.92);
+  box-shadow: 0 16px 28px rgba(37, 54, 74, 0.14);
+}
+
+.cfv2-floating-label::after {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  border-right: 1px solid rgba(203, 213, 225, 0.92);
+  border-bottom: 1px solid rgba(203, 213, 225, 0.92);
+  background: rgba(255, 255, 255, 0.88);
+  transform: translateX(-50%) rotate(45deg);
+  content: "";
+}
+
+.cfv2-floating-label strong {
+  font-size: 0.78rem;
+}
+
+.cfv2-floating-label small {
+  font-size: 0.68rem;
+}
+
+.cfv2-agent {
+  top: -44px;
+  width: 58px;
+  height: 70px;
+}
+
+.cfv2-agent.agent-alfonzo {
+  top: -62px;
+  width: 74px;
+  height: 86px;
+}
+
+.cfv2-agent .agent-status-ring {
+  top: 0;
+  width: 38px;
+  height: 38px;
+  border-width: 3px;
+}
+
+.cfv2-agent.agent-alfonzo .agent-status-ring {
+  width: 50px;
+  height: 50px;
+  box-shadow: 0 0 28px rgba(47, 128, 237, 0.38);
+}
+
+.cfv2-agent .agent-head {
+  top: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: 14px;
+}
+
+.cfv2-agent.agent-alfonzo .agent-head {
+  top: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #1f2937, #111827);
+}
+
+.cfv2-agent .agent-face {
+  top: 17px;
+  width: 19px;
+  height: 10px;
+}
+
+.cfv2-agent.agent-alfonzo .agent-face {
+  top: 23px;
+  width: 28px;
+  height: 13px;
+  background:
+    linear-gradient(90deg, #7dd3fc 0 28%, transparent 28% 40%, #7dd3fc 40% 68%, transparent 68% 78%, #7dd3fc 78%);
+}
+
+.cfv2-agent .agent-body {
+  top: 42px;
+  width: 38px;
+  height: 27px;
+  border-radius: 15px 15px 11px 11px;
+}
+
+.cfv2-agent.agent-alfonzo .agent-body {
+  top: 57px;
+  width: 52px;
+  height: 32px;
+  border-radius: 18px 18px 13px 13px;
+}
+
+.cfv2-agent .agent-shadow {
+  bottom: -9px;
+  width: 48px;
+  height: 13px;
+}
+
+.cfv2-agent.agent-alfonzo .agent-shadow {
+  width: 62px;
+  height: 16px;
+}
+
+.cfv2-kanban-wall {
+  top: 3%;
+  min-width: 185px;
+  padding: 10px 14px;
+}
+
+.cfv2-right-rail {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(246, 248, 251, 0.92));
+}
+
+.cfv2-overview-card {
+  border-radius: 18px;
+  box-shadow: 0 18px 34px rgba(37, 54, 74, 0.1);
+}
+
+.cfv2-minimap {
+  height: 128px;
+  background:
+    linear-gradient(90deg, rgba(100, 116, 139, 0.08) 1px, transparent 1px),
+    linear-gradient(rgba(100, 116, 139, 0.08) 1px, transparent 1px),
+    radial-gradient(circle at 50% 54%, rgba(47, 128, 237, 0.12), transparent 42%),
+    #f8fafc;
+  background-size: 18px 18px, 18px 18px, auto, auto;
+}
+
+.cfv2-minimap::before {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 34px;
+  height: 58px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.64);
+  transform: rotate(-11deg);
+  content: "";
+}
+
+.cfv2-bottom-panel {
+  grid-template-rows: 34px minmax(0, 1fr);
+}
+
+.cfv2-bottom-tabs {
+  align-items: center;
+  background: #f3f6fa;
+}
+
+.cfv2-bottom-tabs button {
+  height: 28px;
+  font-size: 0.74rem;
+}
+
+.cfv2-terminal-rows {
+  gap: 1px;
+  padding: 8px 10px;
+}
+
+.cfv2-terminal-row {
+  min-height: 22px;
+  grid-template-columns: 48px 9px minmax(94px, 180px) minmax(0, 1fr);
+  color: #475569;
+  font-size: 0.7rem;
+}
+
+.cfv2-selected-agent {
+  padding: 10px 12px;
+}
+
+.cfv2-selected-agent h4 {
+  font-size: 0.9rem;
+}
+
+.cfv2-selected-agent p {
+  font-size: 0.74rem;
+}
+
+@media (max-width: 1320px) {
+  .floor-v2-mode .cfv2-shell {
+    width: 100%;
+  }
+}

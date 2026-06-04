@@ -2150,7 +2150,7 @@ function App() {
   ];
 
   return (
-    <div className="app-shell spatial-shell">
+    <div className={`app-shell spatial-shell ${activeSection === "floor" && commandFloorVersion === "v2" ? "floor-v2-mode" : ""}`}>
       <aside className="app-sidebar">
         <div className="sidebar-brand">
           <span className="brand-mark">MC</span>
