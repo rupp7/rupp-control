@@ -83,6 +83,12 @@ import type {
   RouteFeedback,
   RouteFeedbackRating,
   ScoringAdjustment,
+  SlackChannelMapping,
+  SlackChannelMappingCreate,
+  SlackCommandRecord,
+  SlackMessageRecord,
+  SlackProviderStatus,
+  SlackSocketStatus,
   SystemExportResponse,
   ToolAccessDecision,
   ToolDefinition,
@@ -95,6 +101,9 @@ import type {
   UsageLedgerEntry,
   IntegrityCheckResponse,
   IPRiskReview,
+  KanbanBoard,
+  KanbanCard,
+  KanbanCardCreate,
   ListingDraft,
   WebsiteAudit,
   WorkflowStartRequest,
@@ -371,6 +380,87 @@ export async function executeTool(input: {
     method: "POST",
     body: JSON.stringify(input),
   });
+}
+
+export async function fetchSlackStatus(): Promise<SlackProviderStatus> {
+  return request<SlackProviderStatus>("/slack/status");
+}
+
+export async function testSlackProvider(): Promise<SlackProviderStatus> {
+  return request<SlackProviderStatus>("/slack/test", { method: "POST" }, 10000);
+}
+
+export async function fetchSlackSocketStatus(): Promise<SlackSocketStatus> {
+  return request<SlackSocketStatus>("/slack/socket/status");
+}
+
+export async function fetchSlackChannelMappings(): Promise<SlackChannelMapping[]> {
+  return request<SlackChannelMapping[]>("/slack/channel-mappings");
+}
+
+export async function createSlackChannelMapping(input: SlackChannelMappingCreate): Promise<SlackChannelMapping> {
+  return request<SlackChannelMapping>("/slack/channel-mappings", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function patchSlackChannelMapping(
+  mappingId: string,
+  patch: Partial<SlackChannelMappingCreate>,
+): Promise<SlackChannelMapping> {
+  return request<SlackChannelMapping>(`/slack/channel-mappings/${mappingId}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function postSlackTestMessage(channelId?: string): Promise<SlackMessageRecord> {
+  return request<SlackMessageRecord>("/slack/post-test-message", {
+    method: "POST",
+    body: JSON.stringify({ channelId }),
+  }, 10000);
+}
+
+export async function fetchSlackMessages(): Promise<SlackMessageRecord[]> {
+  return request<SlackMessageRecord[]>("/slack/messages");
+}
+
+export async function fetchSlackCommands(): Promise<SlackCommandRecord[]> {
+  return request<SlackCommandRecord[]>("/slack/commands");
+}
+
+export async function fetchKanbanBoards(): Promise<KanbanBoard[]> {
+  return request<KanbanBoard[]>("/kanban/boards");
+}
+
+export async function createKanbanBoard(input: { name: string; division?: string }): Promise<KanbanBoard> {
+  return request<KanbanBoard>("/kanban/boards", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchKanbanCards(boardId: string): Promise<KanbanCard[]> {
+  return request<KanbanCard[]>(`/kanban/boards/${boardId}/cards`);
+}
+
+export async function createKanbanCard(boardId: string, input: KanbanCardCreate): Promise<KanbanCard> {
+  return request<KanbanCard>(`/kanban/boards/${boardId}/cards`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function patchKanbanCard(cardId: string, patch: Partial<KanbanCardCreate>): Promise<KanbanCard> {
+  return request<KanbanCard>(`/kanban/cards/${cardId}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function syncKanbanCardToSlack(cardId: string): Promise<SlackMessageRecord> {
+  return request<SlackMessageRecord>(`/kanban/cards/${cardId}/sync-to-slack`, { method: "POST" }, 10000);
 }
 
 export async function fetchOllamaHealth(): Promise<OllamaHealth> {

@@ -29,6 +29,7 @@ import { IntegrationsPanel } from "./components/system/IntegrationsPanel";
 import { SystemDataPanel } from "./components/system/SystemDataPanel";
 import { SystemStatusPanel } from "./components/system/SystemStatusPanel";
 import { ToolAccessCenter } from "./components/tools/ToolAccessCenter";
+import { SlackKanbanPanel } from "./components/tools/SlackKanbanPanel";
 import { MarketTrendsPanel } from "./components/trends/MarketTrendsPanel";
 import { createSampleBusinessLeads } from "./data/sampleBusinessLeads";
 import { seedAgents } from "./data/seedAgents";
@@ -2539,6 +2540,7 @@ function App() {
               onRefresh={refreshRuntimeLayer}
               onTestSafeTool={testSafeTool}
             />
+            <SlackKanbanPanel />
             <RuntimePanels
               divisions={divisions}
               profiles={runtimeProfiles}

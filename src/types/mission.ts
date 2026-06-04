@@ -1582,3 +1582,126 @@ export interface AgentPerformanceSummary {
   recommendedChanges: string[];
   updatedAt: string;
 }
+
+export type SlackProviderState = "not_configured" | "configured" | "connected" | "error" | "disabled";
+export type SlackChannelPurpose =
+  | "alfonzo_command"
+  | "agent_activity"
+  | "approvals"
+  | "local_business"
+  | "mail_admin"
+  | "ecommerce"
+  | "system_alerts"
+  | "kanban";
+export type SlackMessageStatus = "sent" | "received" | "failed";
+export type SlackCommandStatus = "received" | "processed" | "blocked" | "failed";
+export type KanbanCardStatus = "todo" | "in_progress" | "review" | "blocked" | "done";
+
+export interface SlackProviderStatus {
+  id: string;
+  status: SlackProviderState;
+  workspaceName?: string;
+  botUserId?: string;
+  socketModeEnabled: boolean;
+  socketModeConnected: boolean;
+  lastCheckedAt: string;
+  error?: string;
+}
+
+export interface SlackSocketStatus {
+  enabled: boolean;
+  configured: boolean;
+  connected: boolean;
+  status: string;
+  detail: string;
+}
+
+export interface SlackChannelMapping {
+  id: string;
+  channelPurpose: SlackChannelPurpose;
+  slackChannelId: string;
+  slackChannelName: string;
+  enabled: boolean;
+  postAgentUpdates: boolean;
+  postApprovals: boolean;
+  ingestCommands: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SlackChannelMappingCreate {
+  channelPurpose: SlackChannelPurpose;
+  slackChannelId: string;
+  slackChannelName: string;
+  enabled: boolean;
+  postAgentUpdates: boolean;
+  postApprovals: boolean;
+  ingestCommands: boolean;
+}
+
+export interface SlackMessageRecord {
+  id: string;
+  slackChannelId: string;
+  slackChannelName: string;
+  slackMessageTs?: string;
+  internalMessageId?: string;
+  relatedAgentName?: string;
+  relatedWorkflowRunId?: string;
+  relatedApprovalGateId?: string;
+  messageType: string;
+  direction: "outbound" | "inbound";
+  status: SlackMessageStatus;
+  preview: string;
+  createdAt: string;
+}
+
+export interface SlackCommandRecord {
+  id: string;
+  channelId: string;
+  userId: string;
+  text: string;
+  commandType: "alfonzo_command" | "agent_question" | "approval_response" | "workflow_request" | "unknown";
+  status: SlackCommandStatus;
+  relatedWorkflowRunId?: string;
+  relatedApprovalGateId?: string;
+  responseSummary?: string;
+  createdAt: string;
+}
+
+export interface KanbanBoard {
+  id: string;
+  name: string;
+  division: string;
+  source: "internal" | "slack";
+  slackChannelId?: string;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KanbanCard {
+  id: string;
+  boardId: string;
+  title: string;
+  description: string;
+  status: KanbanCardStatus;
+  assignedAgent?: string;
+  priority: MissionPriority;
+  relatedWorkflowRunId?: string;
+  relatedArtifactId?: string;
+  relatedApprovalGateId?: string;
+  slackThreadTs?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KanbanCardCreate {
+  title: string;
+  description?: string;
+  status?: KanbanCardStatus;
+  assignedAgent?: string;
+  priority?: MissionPriority;
+  relatedWorkflowRunId?: string;
+  relatedArtifactId?: string;
+  relatedApprovalGateId?: string;
+}

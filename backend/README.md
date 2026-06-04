@@ -821,3 +821,46 @@ Manual checks:
 - Tool Access Center shows blocked live email/store/social/trading tools honestly.
 - System Data export, backup, and integrity check still work.
 - Florida, Mail/Admin, E-Commerce, Learning, Execution Control, and Tool Access panels still load without crashing.
+
+## Slack Agent Command Center + Kanban
+
+v2.0 adds a Slack provider foundation and internal Kanban board.
+
+Environment variables:
+
+- `SLACK_BOT_TOKEN`: required for Slack API calls.
+- `SLACK_APP_TOKEN`: optional, for future Socket Mode.
+- `SLACK_SIGNING_SECRET`: optional, for future signed event handling.
+- `SLACK_SOCKET_MODE_ENABLED`: set `true` only when Socket Mode credentials are present.
+- `SLACK_DEFAULT_WORKSPACE_NAME`: optional display label.
+
+Slack tokens are never stored in SQLite, never exported, and never shown in the frontend. Without Slack credentials, `/slack/status` returns `not_configured` and the app remains usable.
+
+Endpoints:
+
+- `GET /slack/status`
+- `POST /slack/test`
+- `GET /slack/channels`
+- `GET /slack/channel-mappings`
+- `POST /slack/channel-mappings`
+- `PATCH /slack/channel-mappings/{mappingId}`
+- `POST /slack/post-test-message`
+- `POST /slack/sync-agent-event`
+- `POST /slack/sync-approval`
+- `GET /slack/messages`
+- `GET /slack/commands`
+- `GET /slack/socket/status`
+- `POST /slack/socket/start`
+- `POST /slack/socket/stop`
+- `GET /kanban/boards`
+- `POST /kanban/boards`
+- `GET /kanban/boards/{boardId}/cards`
+- `POST /kanban/boards/{boardId}/cards`
+- `PATCH /kanban/cards/{cardId}`
+- `POST /kanban/cards/{cardId}/sync-to-slack`
+
+Channel mappings use existing Slack channel IDs/names. Mission Control does not auto-create channels, invite users, delete messages, or modify workspace settings.
+
+Socket Mode is a safe foundation in this milestone: status/start/stop endpoints report configuration state, but the live listener is not activated by default. This avoids reconnect loops and unsafe command execution while the Slack command path is hardened.
+
+Kanban cards are local SQLite records by default. Syncing a card to Slack requires a configured Slack provider and an enabled `kanban` channel mapping. Approval cards can mirror to Slack, but approving the underlying action still uses Mission Control approval gates.

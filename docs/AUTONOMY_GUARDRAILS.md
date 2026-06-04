@@ -405,3 +405,28 @@ Blocked or approval-gated:
 - making legal certainty claims about IP/trademarks
 
 Draft mode must never be presented as a live marketplace integration. If a marketplace provider is not configured, the system must say so clearly.
+
+## Slack Coordination Rule
+
+Slack is an internal coordination surface only.
+
+Allowed when configured and mapped:
+
+- posting concise internal agent status updates to mapped channels
+- posting approval request summaries to a mapped approvals channel
+- mirroring local Kanban card summaries to a mapped Kanban channel
+- recording inbound Slack commands for Alfonzo review
+- responding to safe read/status commands when command handling is enabled
+
+Blocked:
+
+- deleting Slack messages
+- inviting users
+- changing Slack workspace/channel settings
+- broad channel posting without a mapping
+- posting to customer/external-lead channels as outreach
+- executing email send, lead contact, publishing, spending, trading, destructive, or external actions from Slack
+
+Slack tokens and signing secrets must come from environment variables or a secure local secret manager. They must not be stored in SQLite, logs, frontend local storage, or exports.
+
+Slack approval cards mirror Mission Control approval gates. They do not bypass approval requirements, and they do not execute the underlying action unless the tool implementation and approval state are valid.

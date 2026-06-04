@@ -554,3 +554,29 @@ The division uses draft-safe tools for local research, idea generation, listing 
 - Preserve local workflows before adding external execution.
 - Prefer narrow typed modules over broad implicit behavior.
 - Never bypass guardrails for speed.
+
+## Slack + Kanban Coordination Layer
+
+v2.0 adds Slack as a coordination provider, not an unrestricted action executor.
+
+Backend modules:
+
+- `backend/app/slack_provider.py`: env-only Slack token detection, auth test, channel listing, message posting, approval/event mirroring helpers, inbound command recording, and Socket Mode status stub.
+- `backend/app/storage.py`: SQLite-backed Slack metadata records and internal Kanban board/card records.
+- `backend/app/main.py`: `/slack/*` and `/kanban/*` endpoints.
+
+Persisted metadata:
+
+- Slack provider status snapshots.
+- Slack channel mappings.
+- Slack outbound/inbound message records.
+- Slack command records.
+- Internal Kanban boards and cards.
+
+Not persisted:
+
+- Slack bot tokens.
+- Slack app tokens.
+- Slack signing secrets.
+
+Slack posting requires a configured bot token and enabled channel mapping. Mission Control does not auto-create channels, invite users, delete Slack messages, alter workspace settings, or execute unsafe commands from Slack. Kanban remains local-first; Slack sync mirrors card summaries only when configured.

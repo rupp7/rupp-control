@@ -351,7 +351,7 @@ def source_readiness(store: SQLiteStore) -> list[SourceReadinessItem]:
     tools = store.list_tool_definitions()
     connected_by_division = {
         division: [tool.name for tool in tools if division in tool.allowedDivisions and tool.status in {"available", "connected", "enabled"}]
-        for division in ["Local Business", "Mail / Admin", "E-Commerce", "Content Creation", "Builder / Coding", "Market Intelligence"]
+        for division in ["Local Business", "Mail / Admin", "E-Commerce", "Content Creation", "Builder / Coding", "Market Intelligence", "Command"]
     }
     missing_by_division = {
         division: [tool.name for tool in tools if division in tool.allowedDivisions and tool.status in {"not_configured", "disabled", "disconnected", "error", "unavailable"}]
@@ -364,6 +364,7 @@ def source_readiness(store: SQLiteStore) -> list[SourceReadinessItem]:
         _readiness_item(store, "Content Creation", connected_by_division, missing_by_division, False, "Content platform draft connectors", (0, 0)),
         _readiness_item(store, "Builder / Coding", connected_by_division, missing_by_division, False, "Codex CLI controlled execution", (0, len(store.list_agent_executions()))),
         _readiness_item(store, "Market Intelligence", connected_by_division, missing_by_division, real_data.allowSampleData, "More live RSS/news/search sources", _market_counts(store)),
+        _readiness_item(store, "Agent Communications", {"Agent Communications": connected_by_division.get("Command", [])}, {"Agent Communications": missing_by_division.get("Command", [])}, False, "Slack bot token and channel mappings", (0, len(store.list_slack_message_records()))),
     ]
 
 

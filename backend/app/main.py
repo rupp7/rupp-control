@@ -89,6 +89,17 @@ from .model_roles import ensure_model_role_defaults, update_model_role_config
 from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
 from .runtime import ensure_runtime_defaults, refresh_model_provider_statuses, route_model
 from .real_data import ensure_real_data_settings, update_real_data_settings
+from .slack_provider import (
+    SlackProviderError,
+    list_channels as list_slack_channels,
+    post_test_message as post_slack_test_message,
+    record_inbound_command,
+    slack_status,
+    socket_status,
+    sync_agent_event as sync_slack_agent_event,
+    sync_approval as sync_slack_approval,
+    test_slack,
+)
 from .tools import check_tool_access, ensure_tool_defaults, execute_tool
 from .learning import generate_learning_insights, recalculate_agent_performance, recalculate_scoring_adjustments
 from .florida_intelligence import (
@@ -169,6 +180,11 @@ from .models import (
     ExecutionStatus,
     IntegrityCheckResponse,
     IPRiskReview,
+    KanbanBoard,
+    KanbanBoardCreate,
+    KanbanCard,
+    KanbanCardCreate,
+    KanbanCardPatch,
     LeadFeedback,
     LeadFeedbackCreate,
     LearningInsight,
@@ -221,6 +237,16 @@ from .models import (
     ResetLocalDataResponse,
     ScoringAdjustment,
     ScoringAdjustmentPatch,
+    SlackChannelMapping,
+    SlackChannelMappingCreate,
+    SlackChannelMappingPatch,
+    SlackCommandRecord,
+    SlackMessageRecord,
+    SlackPostTestMessageRequest,
+    SlackProviderStatus,
+    SlackSocketStatus,
+    SlackSyncAgentEventRequest,
+    SlackSyncApprovalRequest,
     SystemExportResponse,
     ToolAccessCheckRequest,
     ToolAccessDecision,
@@ -258,6 +284,19 @@ ensure_cost_defaults(store)
 ensure_real_data_settings(store)
 ensure_live_operations_settings(store)
 ensure_agent_workspace_defaults(store)
+if not store.list_kanban_boards():
+    now = now_iso()
+    store.save_kanban_board(
+        KanbanBoard(
+            id="mission-control-board",
+            name="Mission Control Operations",
+            division="Command",
+            source="internal",
+            enabled=True,
+            createdAt=now,
+            updatedAt=now,
+        )
+    )
 get_mail_provider_status(store)
 logger.warning(
     "Mission Control backend database initialized at %s (schema v%s). Warnings: %s",
@@ -652,6 +691,185 @@ def tool_check_access(payload: ToolAccessCheckRequest):
 @app.post("/tools/execute", response_model=ToolExecutionRecord)
 def tool_execute(payload: ToolExecutionRequest):
     return execute_tool(store, payload)
+
+
+@app.get("/slack/status", response_model=SlackProviderStatus)
+def slack_provider_status():
+    return slack_status(store)
+
+
+@app.post("/slack/test", response_model=SlackProviderStatus)
+def slack_provider_test():
+    return test_slack(store)
+
+
+@app.get("/slack/channels")
+def slack_channels():
+    try:
+        return list_slack_channels(store)
+    except SlackProviderError as exc:
+        raise _slack_http_error(exc) from exc
+
+
+@app.get("/slack/channel-mappings", response_model=list[SlackChannelMapping])
+def slack_channel_mappings():
+    return store.list_slack_channel_mappings()
+
+
+@app.post("/slack/channel-mappings", response_model=SlackChannelMapping)
+def slack_channel_mapping_create(mapping: SlackChannelMappingCreate):
+    return store.create_slack_channel_mapping(mapping)
+
+
+@app.patch("/slack/channel-mappings/{mapping_id}", response_model=SlackChannelMapping)
+def slack_channel_mapping_patch(mapping_id: str, patch: SlackChannelMappingPatch):
+    updated = store.update_slack_channel_mapping(mapping_id, patch)
+    if updated is None:
+        raise HTTPException(status_code=404, detail={"message": "Slack channel mapping not found."})
+    return updated
+
+
+@app.post("/slack/post-test-message", response_model=SlackMessageRecord)
+def slack_post_test_message(request: SlackPostTestMessageRequest):
+    channel_id = request.channelId
+    if channel_id is None:
+        mapping = next((item for item in store.list_slack_channel_mappings() if item.enabled), None)
+        channel_id = mapping.slackChannelId if mapping else None
+    if not channel_id:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "No Slack channel is mapped. Create or enable a channel mapping before posting.",
+                "code": "missing_channel_mapping",
+                "recommendedAction": "Map an existing Slack channel under Slack Integration.",
+            },
+        )
+    try:
+        return post_slack_test_message(store, channel_id, request.text)
+    except SlackProviderError as exc:
+        raise _slack_http_error(exc) from exc
+
+
+@app.post("/slack/sync-agent-event", response_model=SlackMessageRecord)
+def slack_sync_agent_event(request: SlackSyncAgentEventRequest):
+    mapping = _slack_mapping_for_purpose(request.channelPurpose)
+    if mapping is None:
+        raise HTTPException(status_code=400, detail={"message": f"No enabled Slack mapping exists for {request.channelPurpose}."})
+    try:
+        return sync_slack_agent_event(store, request.eventId, mapping)
+    except SlackProviderError as exc:
+        raise _slack_http_error(exc) from exc
+
+
+@app.post("/slack/sync-approval", response_model=SlackMessageRecord)
+def slack_sync_approval(request: SlackSyncApprovalRequest):
+    gate = store.get_approval_gate(request.approvalGateId)
+    if gate is None:
+        raise HTTPException(status_code=404, detail={"message": "Approval gate not found."})
+    mapping = _slack_mapping_for_purpose(request.channelPurpose)
+    if mapping is None:
+        raise HTTPException(status_code=400, detail={"message": f"No enabled Slack mapping exists for {request.channelPurpose}."})
+    try:
+        return sync_slack_approval(store, gate, mapping)
+    except SlackProviderError as exc:
+        raise _slack_http_error(exc) from exc
+
+
+@app.get("/slack/messages", response_model=list[SlackMessageRecord])
+def slack_messages():
+    return store.list_slack_message_records()
+
+
+@app.get("/slack/commands", response_model=list[SlackCommandRecord])
+def slack_commands():
+    return store.list_slack_command_records()
+
+
+@app.post("/slack/commands", response_model=SlackCommandRecord)
+def slack_record_command(payload: dict):
+    text = str(payload.get("text") or "")
+    if not text.strip():
+        raise HTTPException(status_code=400, detail={"message": "Slack command text is required."})
+    return record_inbound_command(
+        store,
+        channel_id=str(payload.get("channelId") or "manual"),
+        user_id=str(payload.get("userId") or "mission-control-user"),
+        text=text,
+    )
+
+
+@app.get("/slack/socket/status", response_model=SlackSocketStatus)
+def slack_socket_status():
+    return socket_status()
+
+
+@app.post("/slack/socket/start", response_model=SlackSocketStatus)
+def slack_socket_start():
+    status = socket_status()
+    if not status.configured:
+        return status
+    return status.model_copy(update={"status": "stub_ready", "detail": "Socket Mode listener start is documented but not activated in this safe foundation build."})
+
+
+@app.post("/slack/socket/stop", response_model=SlackSocketStatus)
+def slack_socket_stop():
+    return socket_status().model_copy(update={"connected": False, "status": "stopped", "detail": "Socket Mode listener is not running."})
+
+
+@app.get("/kanban/boards", response_model=list[KanbanBoard])
+def kanban_boards():
+    return store.list_kanban_boards()
+
+
+@app.post("/kanban/boards", response_model=KanbanBoard)
+def kanban_board_create(board: KanbanBoardCreate):
+    return store.create_kanban_board(board)
+
+
+@app.get("/kanban/boards/{board_id}/cards", response_model=list[KanbanCard])
+def kanban_board_cards(board_id: str):
+    if store.get_kanban_board(board_id) is None:
+        raise HTTPException(status_code=404, detail={"message": "Kanban board not found."})
+    return store.list_kanban_cards(board_id)
+
+
+@app.post("/kanban/boards/{board_id}/cards", response_model=KanbanCard)
+def kanban_card_create(board_id: str, card: KanbanCardCreate):
+    if store.get_kanban_board(board_id) is None:
+        raise HTTPException(status_code=404, detail={"message": "Kanban board not found."})
+    return store.create_kanban_card(board_id, card)
+
+
+@app.patch("/kanban/cards/{card_id}", response_model=KanbanCard)
+def kanban_card_patch(card_id: str, patch: KanbanCardPatch):
+    updated = store.update_kanban_card(card_id, patch)
+    if updated is None:
+        raise HTTPException(status_code=404, detail={"message": "Kanban card not found."})
+    return updated
+
+
+@app.post("/kanban/cards/{card_id}/sync-to-slack", response_model=SlackMessageRecord)
+def kanban_card_sync_to_slack(card_id: str):
+    card = store.get_kanban_card(card_id)
+    if card is None:
+        raise HTTPException(status_code=404, detail={"message": "Kanban card not found."})
+    mapping = _slack_mapping_for_purpose("kanban")
+    if mapping is None:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "No enabled Slack kanban channel mapping exists.",
+                "code": "missing_channel_mapping",
+                "recommendedAction": "Map an existing Slack channel for the kanban purpose first.",
+            },
+        )
+    text = f"*Kanban*: {card.title}\nStatus: {card.status.replace('_', ' ')} | Priority: {card.priority}\n{card.description}"
+    try:
+        record = post_slack_test_message(store, mapping.slackChannelId, text)
+    except SlackProviderError as exc:
+        raise _slack_http_error(exc) from exc
+    store.update_kanban_card(card_id, {"slackThreadTs": record.slackMessageTs})
+    return record
 
 
 @app.post("/model-router/route", response_model=ModelRouteDecision)
@@ -1579,3 +1797,31 @@ def _enforce_real_data_mode(category: str, mode: str) -> None:
                 "recommendedAction": "Enable the relevant sample/placeholder setting or configure a real provider/source.",
             },
         )
+
+
+def _slack_mapping_for_purpose(purpose: str):
+    return next(
+        (
+            mapping
+            for mapping in store.list_slack_channel_mappings()
+            if mapping.channelPurpose == purpose and mapping.enabled
+        ),
+        None,
+    )
+
+
+def _slack_http_error(error: SlackProviderError) -> HTTPException:
+    status_code = 400
+    if error.code == "not_found":
+        status_code = 404
+    elif error.code in {"authentication_error", "provider_error", "timeout"}:
+        status_code = 502
+    return HTTPException(
+        status_code=status_code,
+        detail={
+            "error": "slack_error",
+            "message": str(error),
+            "code": error.code,
+            "recommendedAction": "Check Slack setup, token scopes, and channel mappings. Token values are never stored or shown.",
+        },
+    )

@@ -227,7 +227,7 @@
 
 ## v1.9B - Sims IDE Explorer Command Floor Redesign
 
-- Current milestone.
+- Completed.
 - Add `CommandFloorV2` as the default Command Floor while preserving the classic Command Floor as a fallback toggle.
 - Build a bright IDE-style layout with icon rail, Mission Control explorer tree, centered command/search pill, central CSS isometric room, right system overview rail, and bottom terminal panel.
 - Render station-like room objects for Alfonzo Command, Local Business Lab, Mail/Admin Desk, E-Commerce Studio, Tool Vault, Learning Core, Builder/Code Bay, Approval Gate, and System/Data Core.
@@ -235,19 +235,47 @@
 - Integrate Agent Communications into the bottom panel as an `Agent Comms` tab.
 - Keep all existing Command Center, Operations, Agent Hubs, Divisions, Tools & Access, Live Ops, Learning, System, Mail/Admin, E-Commerce, Florida, and Approval Console routes available.
 
-## v2.0 - Gmail Live QA + Approval Flow Hardening
+## v2.0 - Slack Agent Command Center + Kanban Integration
 
-- Harden Gmail OAuth edge cases, approval-to-send flow, send audit records, and mailbox privacy controls.
+- Current milestone.
+- Add Slack provider status, env-only token detection, auth test, channel listing, channel mappings, message records, and command records.
+- Add safe Socket Mode foundation status/start/stop endpoints without enabling an always-on listener by default.
+- Add Slack Tool Access entries: read, post, approval, Kanban, and disabled delete/admin.
+- Add internal Kanban boards/cards for workflow, artifact, approval, and agent-task coordination.
+- Add Slack Integration + Kanban UI under Tools & Access.
+- Keep Slack channel creation, workspace admin, message deletion, external outreach, email sending, publishing, spending, and unsafe commands blocked or approval-gated.
 
-## v2.1 - Scheduler / Recurring Autonomous Operations
+## v2.1 - Slack Live QA + Agent Communications Hardening
+
+- Harden Slack interactive approvals, command ingestion, event throttling, and message update behavior.
+
+## v2.2 - Scheduler / Recurring Autonomous Operations
 
 - Add recurring autonomous scans and review queues.
 
-## v2.2 - Codex Builder Agent Integration
+## v2.3 - Codex Builder Agent Integration
 
 - Add supervised Codex Builder Agent integration with reviewable diffs and approval before file changes.
 
-## v2.3 - E-Commerce Real Draft Integrations
+## v2.4 - E-Commerce Real Draft Integrations
+
+- Connect draft/sandbox Etsy, Printify, and Shopify preparation flows without publishing live listings.
+
+## v2.5 - Content Creation Division
+
+- Add content planning, drafting, review, and approval-gated publishing preparation.
+
+## v2.6 - Advanced Production Deployment + Hosting
+
+- Prepare local/hosted production deployment patterns and observability.
+
+## v2.7 - Open at Login / Autostart
+
+- Add supervised startup behavior for the desktop app and backend.
+
+## v2.8 - Supervised Self-Improving Codebase
+
+- Allow codebase improvement planning and reviewed implementation loops with strict approval before edits.
 
 - Add sandbox/draft-only Etsy, Shopify, and Printify provider readiness where safe.
 

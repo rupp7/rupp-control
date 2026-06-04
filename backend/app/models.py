@@ -127,6 +127,23 @@ ToolStatus = Literal["available", "connected", "disconnected", "not_configured",
 ToolAutonomyLevel = Literal["autonomous_safe", "approval_required", "manual_only", "disabled"]
 ToolExecutionStatus = Literal["completed", "failed", "blocked", "approval_required"]
 ToolAccessDecisionValue = Literal["allowed", "blocked", "approval_required"]
+SlackProviderState = Literal["not_configured", "configured", "connected", "error", "disabled"]
+SlackChannelPurpose = Literal[
+    "alfonzo_command",
+    "agent_activity",
+    "approvals",
+    "local_business",
+    "mail_admin",
+    "ecommerce",
+    "system_alerts",
+    "kanban",
+]
+SlackMessageDirection = Literal["outbound", "inbound"]
+SlackMessageStatus = Literal["sent", "received", "failed"]
+SlackCommandType = Literal["alfonzo_command", "agent_question", "approval_response", "workflow_request", "unknown"]
+SlackCommandStatus = Literal["received", "processed", "blocked", "failed"]
+KanbanSource = Literal["internal", "slack"]
+KanbanCardStatus = Literal["todo", "in_progress", "review", "blocked", "done"]
 AutonomousRunStatus = Literal["idle", "starting", "running", "paused", "stopped", "error"]
 AutonomousRunMode = Literal["safe_autonomous", "review_first", "research_only", "fallback_only"]
 AutonomousCycleStatus = Literal["planned", "running", "paused_for_approval", "completed", "failed"]
@@ -1248,6 +1265,159 @@ class ToolExecutionRequest(ToolAccessCheckRequest):
     inputPreview: str = ""
 
 
+class SlackProviderStatus(BaseModel):
+    id: str = "default"
+    status: SlackProviderState = "not_configured"
+    workspaceName: Optional[str] = None
+    botUserId: Optional[str] = None
+    socketModeEnabled: bool = False
+    socketModeConnected: bool = False
+    lastCheckedAt: str
+    error: Optional[str] = None
+
+
+class SlackChannelMapping(BaseModel):
+    id: str
+    channelPurpose: SlackChannelPurpose
+    slackChannelId: str
+    slackChannelName: str
+    enabled: bool = True
+    postAgentUpdates: bool = False
+    postApprovals: bool = False
+    ingestCommands: bool = False
+    createdAt: str
+    updatedAt: str
+
+
+class SlackChannelMappingCreate(BaseModel):
+    channelPurpose: SlackChannelPurpose
+    slackChannelId: str
+    slackChannelName: str
+    enabled: bool = True
+    postAgentUpdates: bool = False
+    postApprovals: bool = False
+    ingestCommands: bool = False
+
+
+class SlackChannelMappingPatch(BaseModel):
+    slackChannelId: Optional[str] = None
+    slackChannelName: Optional[str] = None
+    enabled: Optional[bool] = None
+    postAgentUpdates: Optional[bool] = None
+    postApprovals: Optional[bool] = None
+    ingestCommands: Optional[bool] = None
+
+
+class SlackMessageRecord(BaseModel):
+    id: str
+    slackChannelId: str
+    slackChannelName: str
+    slackMessageTs: Optional[str] = None
+    internalMessageId: Optional[str] = None
+    relatedAgentName: Optional[str] = None
+    relatedWorkflowRunId: Optional[str] = None
+    relatedApprovalGateId: Optional[str] = None
+    messageType: str
+    direction: SlackMessageDirection
+    status: SlackMessageStatus
+    preview: str
+    createdAt: str
+
+
+class SlackCommandRecord(BaseModel):
+    id: str
+    channelId: str
+    userId: str
+    text: str
+    commandType: SlackCommandType = "unknown"
+    status: SlackCommandStatus = "received"
+    relatedWorkflowRunId: Optional[str] = None
+    relatedApprovalGateId: Optional[str] = None
+    responseSummary: Optional[str] = None
+    createdAt: str
+
+
+class SlackPostTestMessageRequest(BaseModel):
+    channelId: Optional[str] = None
+    text: str = "Mission Control Slack integration test. No external action was executed."
+
+
+class SlackSyncAgentEventRequest(BaseModel):
+    eventId: str
+    channelPurpose: SlackChannelPurpose = "agent_activity"
+
+
+class SlackSyncApprovalRequest(BaseModel):
+    approvalGateId: str
+    channelPurpose: SlackChannelPurpose = "approvals"
+
+
+class SlackSocketStatus(BaseModel):
+    enabled: bool
+    configured: bool
+    connected: bool
+    status: str
+    detail: str
+
+
+class KanbanBoard(BaseModel):
+    id: str
+    name: str
+    division: str = "Command"
+    source: KanbanSource = "internal"
+    slackChannelId: Optional[str] = None
+    enabled: bool = True
+    createdAt: str
+    updatedAt: str
+
+
+class KanbanBoardCreate(BaseModel):
+    name: str
+    division: str = "Command"
+    source: KanbanSource = "internal"
+    slackChannelId: Optional[str] = None
+    enabled: bool = True
+
+
+class KanbanCard(BaseModel):
+    id: str
+    boardId: str
+    title: str
+    description: str = ""
+    status: KanbanCardStatus = "todo"
+    assignedAgent: Optional[str] = None
+    priority: MissionPriority = "medium"
+    relatedWorkflowRunId: Optional[str] = None
+    relatedArtifactId: Optional[str] = None
+    relatedApprovalGateId: Optional[str] = None
+    slackThreadTs: Optional[str] = None
+    createdAt: str
+    updatedAt: str
+
+
+class KanbanCardCreate(BaseModel):
+    title: str
+    description: str = ""
+    status: KanbanCardStatus = "todo"
+    assignedAgent: Optional[str] = None
+    priority: MissionPriority = "medium"
+    relatedWorkflowRunId: Optional[str] = None
+    relatedArtifactId: Optional[str] = None
+    relatedApprovalGateId: Optional[str] = None
+
+
+class KanbanCardPatch(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    status: Optional[KanbanCardStatus] = None
+    assignedAgent: Optional[str] = None
+    priority: Optional[MissionPriority] = None
+    relatedWorkflowRunId: Optional[str] = None
+    relatedArtifactId: Optional[str] = None
+    relatedApprovalGateId: Optional[str] = None
+    slackThreadTs: Optional[str] = None
+
+
 class AutonomousRunState(BaseModel):
     id: str = "default"
     status: AutonomousRunStatus = "idle"
@@ -1844,6 +2014,12 @@ class SystemExportResponse(BaseModel):
     leadFeedback: List["LeadFeedback"] = Field(default_factory=list)
     recommendationFeedback: List["RecommendationFeedback"] = Field(default_factory=list)
     routeFeedback: List["RouteFeedback"] = Field(default_factory=list)
+    slackProviderStatus: Optional["SlackProviderStatus"] = None
+    slackChannelMappings: List["SlackChannelMapping"] = Field(default_factory=list)
+    slackMessageRecords: List["SlackMessageRecord"] = Field(default_factory=list)
+    slackCommandRecords: List["SlackCommandRecord"] = Field(default_factory=list)
+    kanbanBoards: List["KanbanBoard"] = Field(default_factory=list)
+    kanbanCards: List["KanbanCard"] = Field(default_factory=list)
 
 
 class BackupResponse(BaseModel):

@@ -14,6 +14,7 @@ from .models import (
 )
 from .gmail_provider import gmail_status
 from .ollama_client import OllamaClient
+from .slack_provider import token_config
 from .storage import SQLiteStore
 from .utils import new_id, now_iso
 
@@ -481,8 +482,127 @@ def _default_tools(now: str) -> List[ToolDefinition]:
             createdAt=now,
             updatedAt=now,
         ),
+        *_slack_tools(now),
         *_gmail_tools(now),
         *_draft_or_disabled_tools(now),
+    ]
+
+
+def _slack_tools(now: str) -> List[ToolDefinition]:
+    slack_configured = bool(token_config()["bot_token"])
+    slack_status = "connected" if slack_configured else "not_configured"
+    common_agents = ["Alfonzo - Boss Agent", "Tool Access Agent", "Critic / Risk Agent", "QA/Test Agent", "Mail/Admin Agent"]
+    common_divisions = ["Command", "Local Business", "Mail / Admin", "E-Commerce", "System"]
+    return [
+        ToolDefinition(
+            id="slack-read",
+            name="Slack Read Tool",
+            description="Reads limited configured Slack channel history when Slack is configured and scopes allow it.",
+            category="communications",
+            status=slack_status,
+            riskLevel="medium",
+            autonomyLevel="manual_only",
+            allowedAgents=common_agents,
+            allowedDivisions=common_divisions,
+            requiredCapabilities=["slack_read", "status_summary"],
+            requiresApprovalForUse=False,
+            requiresApprovalForExternalAction=True,
+            readOnly=True,
+            credentialRequired=True,
+            configured=slack_configured,
+            notes="Reads are limited to mapped internal channels. No Slack tokens are stored in SQLite.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="slack-post",
+            name="Slack Post Tool",
+            description="Posts scoped internal agent status updates to mapped Slack channels.",
+            category="communications",
+            status=slack_status,
+            riskLevel="medium",
+            autonomyLevel="approval_required",
+            allowedAgents=common_agents,
+            allowedDivisions=common_divisions,
+            requiredCapabilities=["slack_post", "agent_updates"],
+            requiresApprovalForUse=False,
+            requiresApprovalForExternalAction=True,
+            readOnly=False,
+            writeEnabled=True,
+            externalFacing=True,
+            credentialRequired=True,
+            configured=slack_configured,
+            notes="Internal workspace updates may be enabled per channel mapping. External/customer-impacting posts remain approval-gated.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="slack-approval",
+            name="Slack Approval Tool",
+            description="Posts approval cards to a mapped Slack approvals channel. Underlying action still requires Mission Control approval.",
+            category="communications",
+            status=slack_status,
+            riskLevel="medium",
+            autonomyLevel="approval_required",
+            allowedAgents=["Alfonzo - Boss Agent", "Critic / Risk Agent", "Tool Access Agent"],
+            allowedDivisions=["Command", "Local Business", "Mail / Admin", "E-Commerce"],
+            requiredCapabilities=["approval_card", "slack_post"],
+            requiresApprovalForUse=False,
+            requiresApprovalForExternalAction=True,
+            readOnly=False,
+            writeEnabled=True,
+            externalFacing=True,
+            credentialRequired=True,
+            configured=slack_configured,
+            notes="Approval cards can mirror pending gates. Approval execution remains controlled by Mission Control.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="slack-kanban",
+            name="Slack Kanban Tool",
+            description="Creates local Kanban cards and optionally mirrors card summaries to mapped Slack channels.",
+            category="workflow",
+            status=slack_status,
+            riskLevel="medium",
+            autonomyLevel="autonomous_safe",
+            allowedAgents=["Alfonzo - Boss Agent", "QA/Test Agent", "Tool Access Agent", "Admin Task Agent"],
+            allowedDivisions=common_divisions,
+            requiredCapabilities=["kanban", "workflow_tracking"],
+            requiresApprovalForUse=False,
+            requiresApprovalForExternalAction=True,
+            readOnly=False,
+            writeEnabled=True,
+            externalFacing=True,
+            credentialRequired=True,
+            configured=slack_configured,
+            notes="Internal Kanban cards are always local; Slack sync requires configured mapping.",
+            createdAt=now,
+            updatedAt=now,
+        ),
+        ToolDefinition(
+            id="slack-delete-admin",
+            name="Slack Delete / Admin Tool",
+            description="Slack message deletion, user invite, and workspace administration are disabled.",
+            category="communications",
+            status="disabled",
+            riskLevel="critical",
+            autonomyLevel="disabled",
+            allowedAgents=[],
+            allowedDivisions=[],
+            requiredCapabilities=["slack_admin"],
+            requiresApprovalForUse=True,
+            requiresApprovalForExternalAction=True,
+            readOnly=False,
+            writeEnabled=False,
+            destructive=True,
+            externalFacing=True,
+            credentialRequired=True,
+            configured=False,
+            notes="Disabled by guardrail. Mission Control does not delete Slack messages or alter workspace settings.",
+            createdAt=now,
+            updatedAt=now,
+        ),
     ]
 
 
@@ -669,6 +789,12 @@ def _default_permissions(now: str) -> Iterable[ToolPermission]:
         ToolPermission(id="perm-seo-tags", toolId="seo-tags", agentName="SEO Tags Agent", division="E-Commerce", canUse=True, canRead=True, canDraft=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
         ToolPermission(id="perm-ip-risk", toolId="ip-trademark-risk", agentName="IP / Trademark Risk Agent", division="E-Commerce", canUse=True, canRead=True, canDraft=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
         ToolPermission(id="perm-commerce-critic-ip-risk", toolId="ip-trademark-risk", agentName="E-Commerce Critic Agent", division="E-Commerce", canUse=True, canRead=True, canDraft=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-slack-read-alfonzo", toolId="slack-read", agentName="Alfonzo - Boss Agent", division="Command", canUse=True, canRead=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-slack-post-alfonzo", toolId="slack-post", agentName="Alfonzo - Boss Agent", division="Command", canUse=True, canRead=True, canWrite=True, requiresApproval=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-slack-approval-critic", toolId="slack-approval", agentName="Critic / Risk Agent", division="Command", canUse=True, canRead=True, canWrite=True, requiresApproval=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-slack-kanban-alfonzo", toolId="slack-kanban", agentName="Alfonzo - Boss Agent", division="Command", canUse=True, canRead=True, canWrite=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-slack-kanban-qa", toolId="slack-kanban", agentName="QA/Test Agent", division="Command", canUse=True, canRead=True, canWrite=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
+        ToolPermission(id="perm-slack-kanban-admin-task", toolId="slack-kanban", agentName="Admin Task Agent", division="Mail / Admin", canUse=True, canRead=True, canWrite=True, maxRiskAllowedWithoutApproval="medium", createdAt=now, updatedAt=now),
     ]
 
 
@@ -788,12 +914,16 @@ def _health_status(store: SQLiteStore | None, tool_id: str, fallback: str) -> st
         if status == "error":
             return "error"
         return "not_configured"
+    if tool_id in {"slack-read", "slack-post", "slack-approval", "slack-kanban"}:
+        return "connected" if token_config()["bot_token"] else "not_configured"
     return fallback
 
 
 def _dynamic_configured(store: SQLiteStore, tool_id: str, fallback: bool) -> bool:
     if tool_id in {"gmail-read", "gmail-draft", "gmail-send"}:
         return gmail_status(store).status == "connected"
+    if tool_id in {"slack-read", "slack-post", "slack-approval", "slack-kanban"}:
+        return bool(token_config()["bot_token"])
     return fallback
 
 
@@ -805,6 +935,10 @@ def _dynamic_notes(store: SQLiteStore, tool_id: str, fallback: str) -> str:
         if status.status == "needs_auth":
             return "Gmail credentials are configured. Complete OAuth before live reads or drafts."
         return "Gmail OAuth is not configured. Sample/manual Mail/Admin mode remains available."
+    if tool_id in {"slack-read", "slack-post", "slack-approval", "slack-kanban"}:
+        if token_config()["bot_token"]:
+            return "Slack bot token detected. Use channel mappings to control where agent updates, approvals, and Kanban summaries can post."
+        return "Slack is not configured. Set SLACK_BOT_TOKEN and map channels before posting or reading Slack."
     return fallback
 
 

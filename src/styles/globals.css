@@ -6730,6 +6730,67 @@ body {
   gap: 8px;
 }
 
+.slack-kanban-panel .compact-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.slack-kanban-panel .compact-form label,
+.slack-kanban-panel .compact-select {
+  display: grid;
+  gap: 5px;
+  color: var(--sams-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(130px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  overflow-x: auto;
+}
+
+.kanban-column {
+  min-height: 220px;
+  padding: 10px;
+  border: 1px solid var(--sams-border);
+  border-radius: var(--sams-radius-md);
+  background: rgba(248, 250, 252, 0.82);
+}
+
+.kanban-column h4 {
+  margin: 0 0 8px;
+  color: var(--sams-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.kanban-card {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 8px;
+  padding: 10px;
+  border: 1px solid rgba(47, 128, 237, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--sams-shadow-soft);
+}
+
+.kanban-card p {
+  margin: 0;
+  color: var(--sams-muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
 .floor3d-station.tone-blue .station-box,
 .floor3d-agent.tone-blue .agent-ring,
 .floor3d-minimap .tone-blue { background-color: var(--sams-blue); }

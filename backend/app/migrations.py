@@ -86,6 +86,12 @@ PAYLOAD_TABLES = [
     "agent_artifacts",
     "workflow_templates",
     "end_to_end_workflow_runs",
+    "slack_provider_status",
+    "slack_channel_mappings",
+    "slack_message_records",
+    "slack_command_records",
+    "kanban_boards",
+    "kanban_cards",
 ]
 
 
@@ -143,8 +149,14 @@ def _create_tool_access_tables(connection) -> None:
         "agent_workspaces",
         "agent_workspace_events",
         "agent_artifacts",
-        "workflow_templates",
-        "end_to_end_workflow_runs",
+            "workflow_templates",
+            "end_to_end_workflow_runs",
+            "slack_provider_status",
+            "slack_channel_mappings",
+            "slack_message_records",
+            "slack_command_records",
+            "kanban_boards",
+            "kanban_cards",
     ]:
         connection.execute(
             f"""
@@ -171,4 +183,5 @@ MIGRATIONS = [
     Migration(version=8, name="create_live_operations_tables", apply=_create_tool_access_tables),
     Migration(version=9, name="create_agent_workspace_workflow_tables", apply=_create_tool_access_tables),
     Migration(version=10, name="gmail_oauth_mail_metadata", apply=_create_tool_access_tables),
+    Migration(version=11, name="slack_command_center_kanban_tables", apply=_create_tool_access_tables),
 ]

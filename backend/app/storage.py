@@ -75,6 +75,11 @@ from .models import (
     ExecutionSettingsPatch,
     IntegrityCheckResponse,
     IPRiskReview,
+    KanbanBoard,
+    KanbanBoardCreate,
+    KanbanCard,
+    KanbanCardCreate,
+    KanbanCardPatch,
     ListingDraft,
     LiveOperationsSettings,
     LiveOperationsSettingsPatch,
@@ -97,6 +102,12 @@ from .models import (
     SchemaMigrationRecord,
     ScoringAdjustment,
     ScoringAdjustmentPatch,
+    SlackChannelMapping,
+    SlackChannelMappingCreate,
+    SlackChannelMappingPatch,
+    SlackCommandRecord,
+    SlackMessageRecord,
+    SlackProviderStatus,
     SystemExportResponse,
     TrendItem,
     ToolAccessDecision,
@@ -875,6 +886,101 @@ class SQLiteStore:
     def list_tool_access_decisions(self) -> List[ToolAccessDecision]:
         return [ToolAccessDecision(**json.loads(row["payload"])) for row in self._list_rows("tool_access_decisions")]
 
+    def save_slack_provider_status(self, status: SlackProviderStatus) -> SlackProviderStatus:
+        self._insert_payload("slack_provider_status", status.id, status.model_dump(), status.lastCheckedAt, replace=True)
+        return status
+
+    def get_slack_provider_status(self) -> SlackProviderStatus | None:
+        row = self._get_row("slack_provider_status", "default")
+        return SlackProviderStatus(**json.loads(row["payload"])) if row else None
+
+    def save_slack_channel_mapping(self, mapping: SlackChannelMapping) -> SlackChannelMapping:
+        self._insert_payload("slack_channel_mappings", mapping.id, mapping.model_dump(), mapping.createdAt, replace=True)
+        return mapping
+
+    def list_slack_channel_mappings(self) -> List[SlackChannelMapping]:
+        return [SlackChannelMapping(**json.loads(row["payload"])) for row in self._list_rows("slack_channel_mappings")]
+
+    def get_slack_channel_mapping(self, mapping_id: str) -> SlackChannelMapping | None:
+        row = self._get_row("slack_channel_mappings", mapping_id)
+        return SlackChannelMapping(**json.loads(row["payload"])) if row else None
+
+    def create_slack_channel_mapping(self, mapping_input: SlackChannelMappingCreate) -> SlackChannelMapping:
+        now = now_iso()
+        mapping = SlackChannelMapping(id=new_id(), **mapping_input.model_dump(), createdAt=now, updatedAt=now)
+        return self.save_slack_channel_mapping(mapping)
+
+    def update_slack_channel_mapping(
+        self,
+        mapping_id: str,
+        patch: SlackChannelMappingPatch | dict,
+    ) -> SlackChannelMapping | None:
+        current = self.get_slack_channel_mapping(mapping_id)
+        if current is None:
+            return None
+        patch_data = patch if isinstance(patch, dict) else patch.model_dump(exclude_unset=True)
+        data = current.model_dump()
+        data.update({key: value for key, value in patch_data.items() if value is not None})
+        data["updatedAt"] = now_iso()
+        return self.save_slack_channel_mapping(SlackChannelMapping(**data))
+
+    def save_slack_message_record(self, message: SlackMessageRecord) -> SlackMessageRecord:
+        self._insert_payload("slack_message_records", message.id, message.model_dump(), message.createdAt, replace=True)
+        return message
+
+    def list_slack_message_records(self) -> List[SlackMessageRecord]:
+        return [SlackMessageRecord(**json.loads(row["payload"])) for row in self._list_rows("slack_message_records")]
+
+    def save_slack_command_record(self, command: SlackCommandRecord) -> SlackCommandRecord:
+        self._insert_payload("slack_command_records", command.id, command.model_dump(), command.createdAt, replace=True)
+        return command
+
+    def list_slack_command_records(self) -> List[SlackCommandRecord]:
+        return [SlackCommandRecord(**json.loads(row["payload"])) for row in self._list_rows("slack_command_records")]
+
+    def save_kanban_board(self, board: KanbanBoard) -> KanbanBoard:
+        self._insert_payload("kanban_boards", board.id, board.model_dump(), board.createdAt, replace=True)
+        return board
+
+    def list_kanban_boards(self) -> List[KanbanBoard]:
+        return [KanbanBoard(**json.loads(row["payload"])) for row in self._list_rows("kanban_boards")]
+
+    def get_kanban_board(self, board_id: str) -> KanbanBoard | None:
+        row = self._get_row("kanban_boards", board_id)
+        return KanbanBoard(**json.loads(row["payload"])) if row else None
+
+    def create_kanban_board(self, board_input: KanbanBoardCreate) -> KanbanBoard:
+        now = now_iso()
+        board = KanbanBoard(id=new_id(), **board_input.model_dump(), createdAt=now, updatedAt=now)
+        return self.save_kanban_board(board)
+
+    def save_kanban_card(self, card: KanbanCard) -> KanbanCard:
+        self._insert_payload("kanban_cards", card.id, card.model_dump(), card.createdAt, replace=True)
+        return card
+
+    def list_kanban_cards(self, board_id: str | None = None) -> List[KanbanCard]:
+        cards = [KanbanCard(**json.loads(row["payload"])) for row in self._list_rows("kanban_cards")]
+        return [card for card in cards if card.boardId == board_id] if board_id else cards
+
+    def get_kanban_card(self, card_id: str) -> KanbanCard | None:
+        row = self._get_row("kanban_cards", card_id)
+        return KanbanCard(**json.loads(row["payload"])) if row else None
+
+    def create_kanban_card(self, board_id: str, card_input: KanbanCardCreate) -> KanbanCard:
+        now = now_iso()
+        card = KanbanCard(id=new_id(), boardId=board_id, **card_input.model_dump(), createdAt=now, updatedAt=now)
+        return self.save_kanban_card(card)
+
+    def update_kanban_card(self, card_id: str, patch: KanbanCardPatch | dict) -> KanbanCard | None:
+        current = self.get_kanban_card(card_id)
+        if current is None:
+            return None
+        patch_data = patch if isinstance(patch, dict) else patch.model_dump(exclude_unset=True)
+        data = current.model_dump()
+        data.update({key: value for key, value in patch_data.items() if value is not None})
+        data["updatedAt"] = now_iso()
+        return self.save_kanban_card(KanbanCard(**data))
+
     def save_model_route_decision(self, decision: ModelRouteDecision) -> ModelRouteDecision:
         self._insert_payload("model_route_decisions", decision.id, decision.model_dump(), decision.createdAt, replace=True)
         return decision
@@ -1107,6 +1213,12 @@ class SQLiteStore:
             leadFeedback=self.list_lead_feedback(),
             recommendationFeedback=self.list_recommendation_feedback(),
             routeFeedback=self.list_route_feedback(),
+            slackProviderStatus=self.get_slack_provider_status(),
+            slackChannelMappings=self.list_slack_channel_mappings(),
+            slackMessageRecords=self.list_slack_message_records(),
+            slackCommandRecords=self.list_slack_command_records(),
+            kanbanBoards=self.list_kanban_boards(),
+            kanbanCards=self.list_kanban_cards(),
         )
 
     def create_backup(self) -> BackupResponse:

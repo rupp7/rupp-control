@@ -366,6 +366,25 @@ Preserve these agent/tool boundaries:
 - Publishing, live product creation, store changes, supplier contact, ads, orders, samples, paid APIs, purchases, and spending money require approval before any future integration can act.
 - E-Commerce records must persist in SQLite and must not be reduced to localStorage or in-memory-only state.
 
+## Slack Agent Command Center + Kanban
+
+v2.0 adds Slack as an internal coordination provider.
+
+Required boundaries:
+
+- Slack tokens must come from environment variables such as `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, and `SLACK_SIGNING_SECRET`; never store them in SQLite.
+- Slack channel mappings must be explicit. Do not auto-create channels, invite users, delete messages, or change workspace settings.
+- Slack agent updates and Kanban syncs are internal coordination messages only.
+- Slack approval cards mirror approval gates and do not bypass Mission Control approval checks.
+- Slack commands may be recorded and classified, but unsafe commands must be blocked or approval-gated.
+- Do not use Slack to contact external leads/customers, send email, publish listings, spend money, trade, or perform destructive actions.
+
+Default Kanban behavior:
+
+- A local `mission-control-board` is seeded if no Kanban board exists.
+- Cards are local SQLite records by default.
+- Syncing a card to Slack requires `SLACK_BOT_TOKEN` and an enabled `kanban` channel mapping.
+
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
