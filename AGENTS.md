@@ -388,7 +388,7 @@ Default Kanban behavior:
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **mission-control** (5601 symbols, 22625 relationships, 175 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **mission-control** (6159 symbols, 28520 relationships, 190 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 
@@ -428,3 +428,12 @@ This project is indexed by GitNexus as **mission-control** (5601 symbols, 22625 
 | Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->
+
+## v2.1 Production Readiness Notes
+
+- Slack is an internal coordination surface only. Tokens are environment/keychain-only and are never stored in SQLite or shown in the frontend.
+- Slack agent updates are filtered by importance and channel mapping controls to avoid spam.
+- Slack approval cards can mirror approval gates, but posting a card does not execute the underlying action.
+- Kanban cards are local operational records and can link workflows, artifacts, approvals, and assigned agents.
+- `/operations/live-summary` is the preferred compact operator view for current run state, active agents, approvals, Slack/Gmail/OpenAI status, budget status, and recommended actions.
+- `/system/production-readiness` reports setup blockers before hosted or production-like use.

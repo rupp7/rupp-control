@@ -104,6 +104,8 @@ def main() -> int:
         ("Source readiness", "GET", "/live-operations/source-readiness", None, 15),
         ("Approval console", "GET", "/approvals/pending", None, 10),
         ("Operations activity summary", "GET", "/operations/activity-summary", None, 10),
+        ("Operations live summary", "GET", "/operations/live-summary", None, 10),
+        ("Production readiness", "GET", "/system/production-readiness", None, 10),
         ("Tools", "GET", "/tools", None, 10),
         ("Slack status", "GET", "/slack/status", None, 10),
         ("Slack Socket Mode status", "GET", "/slack/socket/status", None, 10),
@@ -169,6 +171,53 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001 - this script should report all smoke failures.
             failures += 1
             print(f"[FAIL] {label}: {exc}")
+
+    try:
+        card_title = "Smoke Test Card"
+        status, card = request(
+            "POST",
+            "/kanban/boards/mission-control-board/cards",
+            {"title": card_title, "description": "Created by smoke test.", "status": "todo", "priority": "low"},
+            10,
+        )
+        if 200 <= status < 300 and isinstance(card, dict) and card.get("id"):
+            print(f"[PASS] Kanban card create: HTTP {status} - {card.get('title')}")
+            status, updated = request("PATCH", f"/kanban/cards/{card['id']}", {"status": "review"}, 10)
+            if 200 <= status < 300:
+                print(f"[PASS] Kanban card update: HTTP {status} - {summarize(updated)}")
+            else:
+                failures += 1
+                print(f"[FAIL] Kanban card update: HTTP {status} - {summarize(updated)}")
+            status, blocked = request("POST", f"/kanban/cards/{card['id']}/sync-to-slack", None, 10)
+            if status in {400, 401, 403, 502}:
+                print(f"[PASS] Kanban Slack sync blocked cleanly: HTTP {status} - {summarize(blocked)}")
+            elif 200 <= status < 300:
+                print(f"[PASS] Kanban Slack sync: HTTP {status} - {summarize(blocked)}")
+            else:
+                failures += 1
+                print(f"[FAIL] Kanban Slack sync blocked path: HTTP {status} - {summarize(blocked)}")
+        else:
+            failures += 1
+            print(f"[FAIL] Kanban card create: HTTP {status} - {summarize(card)}")
+    except Exception as exc:  # noqa: BLE001 - report v2.1 dynamic checks without hiding other failures.
+        failures += 1
+        print(f"[FAIL] Kanban dynamic checks: {exc}")
+
+    try:
+        status, blocked = request(
+            "POST",
+            "/slack/sync-approval",
+            {"approvalGateId": "missing-smoke-approval", "channelPurpose": "approvals"},
+            10,
+        )
+        if status in {400, 404}:
+            print(f"[PASS] Slack approval sync blocked path: HTTP {status} - {summarize(blocked)}")
+        else:
+            failures += 1
+            print(f"[FAIL] Slack approval sync blocked path: HTTP {status} - {summarize(blocked)}")
+    except Exception as exc:  # noqa: BLE001
+        failures += 1
+        print(f"[FAIL] Slack approval sync blocked path: {exc}")
 
     if original_mode:
         try:

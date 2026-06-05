@@ -3,21 +3,30 @@ import { Columns3, MessageSquare, RefreshCw, Send, ShieldAlert } from "lucide-re
 import {
   createKanbanCard,
   createSlackChannelMapping,
+  fetchAgentWorkspaceEvents,
+  fetchAgentWorkspaces,
+  fetchApprovalGates,
   fetchKanbanBoards,
   fetchKanbanCards,
+  fetchSlackChannels,
   fetchSlackChannelMappings,
   fetchSlackCommands,
   fetchSlackMessages,
   fetchSlackSocketStatus,
   fetchSlackStatus,
   postSlackTestMessage,
+  syncSlackAgentEvent,
+  syncSlackApproval,
   syncKanbanCardToSlack,
   testSlackProvider,
 } from "../../services/backendClient";
 import type {
+  AgentWorkspaceEvent,
+  ApprovalGate,
   KanbanBoard,
   KanbanCard,
   KanbanCardStatus,
+  SlackChannel,
   SlackChannelMapping,
   SlackChannelPurpose,
   SlackCommandRecord,
@@ -48,9 +57,12 @@ const columns: { id: KanbanCardStatus; label: string }[] = [
 export function SlackKanbanPanel() {
   const [status, setStatus] = useState<SlackProviderStatus | null>(null);
   const [socketStatus, setSocketStatus] = useState<SlackSocketStatus | null>(null);
+  const [channels, setChannels] = useState<SlackChannel[]>([]);
   const [mappings, setMappings] = useState<SlackChannelMapping[]>([]);
   const [messages, setMessages] = useState<SlackMessageRecord[]>([]);
   const [commands, setCommands] = useState<SlackCommandRecord[]>([]);
+  const [approvals, setApprovals] = useState<ApprovalGate[]>([]);
+  const [sampleEvent, setSampleEvent] = useState<AgentWorkspaceEvent | null>(null);
   const [boards, setBoards] = useState<KanbanBoard[]>([]);
   const [cards, setCards] = useState<KanbanCard[]>([]);
   const [selectedBoardId, setSelectedBoardId] = useState<string>("");
@@ -82,18 +94,36 @@ export function SlackKanbanPanel() {
     () => boards.find((board) => board.id === selectedBoardId),
     [boards, selectedBoardId],
   );
+  const pendingApproval = useMemo(
+    () => approvals.find((approval) => approval.status === "pending") ?? approvals[0],
+    [approvals],
+  );
+  const channelsAvailable = channels.length > 0;
+  const checklist = [
+    { label: "Bot token detected", done: Boolean(status?.botTokenDetected) },
+    { label: "App token detected", done: Boolean(status?.appTokenDetected) },
+    { label: "Signing secret detected", done: Boolean(status?.signingSecretDetected) },
+    { label: "Socket Mode enabled", done: Boolean(status?.socketModeEnabled) },
+    { label: "Auth test connected", done: status?.status === "connected" },
+    { label: "Channels list available", done: channelsAvailable },
+    { label: "Required mappings started", done: channelPurposes.some((purpose) => mappings.some((mapping) => mapping.channelPurpose === purpose)) },
+    { label: "Approval sync mapping", done: mappings.some((mapping) => mapping.channelPurpose === "approvals" && mapping.enabled) },
+    { label: "Agent event sync mapping", done: mappings.some((mapping) => mapping.channelPurpose === "agent_activity" && mapping.enabled) },
+    { label: "Kanban sync mapping", done: mappings.some((mapping) => mapping.channelPurpose === "kanban" && mapping.enabled) },
+  ];
 
   async function refresh() {
     setBusy(true);
     setError(null);
     try {
-      const [nextStatus, nextSocketStatus, nextMappings, nextMessages, nextCommands, nextBoards] = await Promise.all([
+      const [nextStatus, nextSocketStatus, nextMappings, nextMessages, nextCommands, nextBoards, nextApprovals] = await Promise.all([
         fetchSlackStatus(),
         fetchSlackSocketStatus(),
         fetchSlackChannelMappings(),
         fetchSlackMessages(),
         fetchSlackCommands(),
         fetchKanbanBoards(),
+        fetchApprovalGates(),
       ]);
       setStatus(nextStatus);
       setSocketStatus(nextSocketStatus);
@@ -101,6 +131,12 @@ export function SlackKanbanPanel() {
       setMessages(nextMessages);
       setCommands(nextCommands);
       setBoards(nextBoards);
+      setApprovals(nextApprovals);
+      const workspaces = await fetchAgentWorkspaces();
+      if (workspaces[0]) {
+        const events = await fetchAgentWorkspaceEvents(workspaces[0].agentName);
+        setSampleEvent(events[0] ?? null);
+      }
       if (nextBoards[0]) {
         await refreshCards(selectedBoardId || nextBoards[0].id);
       }
@@ -130,6 +166,9 @@ export function SlackKanbanPanel() {
         enabled: true,
         postAgentUpdates: mappingPurpose === "agent_activity",
         postApprovals: mappingPurpose === "approvals",
+        postErrors: mappingPurpose === "system_alerts",
+        postWorkflowSummaries: mappingPurpose === "agent_activity" || mappingPurpose === "kanban",
+        minimumImportance: "important",
         ingestCommands: mappingPurpose === "alfonzo_command",
       });
       setMappingChannelId("");
@@ -190,6 +229,53 @@ export function SlackKanbanPanel() {
     }
   }
 
+  async function loadChannels() {
+    setBusy(true);
+    setError(null);
+    try {
+      setChannels(await fetchSlackChannels());
+    } catch (caught) {
+      setChannels([]);
+      setError(caught instanceof Error ? caught.message : "Slack channels are unavailable.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function syncTestApproval() {
+    if (!pendingApproval) {
+      setError("No approval gate exists to test Slack approval sync.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await syncSlackApproval(pendingApproval.id);
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Slack approval sync was blocked.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function syncTestAgentEvent() {
+    if (!sampleEvent) {
+      setError("No agent workspace event exists to test Slack agent event sync.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await syncSlackAgentEvent(sampleEvent.id);
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Slack agent event sync was blocked.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="panel slack-kanban-panel">
       <div className="section-heading">
@@ -227,6 +313,37 @@ export function SlackKanbanPanel() {
           <p>Enabled channel mappings</p>
         </article>
       </div>
+
+      <article className="mini-panel runtime-section">
+        <div className="card-title-row">
+          <h3>Slack Setup Checklist</h3>
+          <ShieldAlert size={15} />
+        </div>
+        <div className="readiness-checklist">
+          {checklist.map((item) => (
+            <div className="readiness-row" key={item.label}>
+              <span className={`status-dot ${item.done ? "status-online" : "status-warning"}`} />
+              <span>{item.label}</span>
+              <strong>{item.done ? "ready" : "needed"}</strong>
+            </div>
+          ))}
+        </div>
+        <div className="action-row wrap">
+          <button className="secondary-button" onClick={runSlackTest} disabled={busy} type="button">Test Auth</button>
+          <button className="secondary-button" onClick={loadChannels} disabled={busy} type="button">List Channels</button>
+          <button className="secondary-button" onClick={sendTestMessage} disabled={busy || mappings.length === 0} type="button">Send Test Message</button>
+          <button className="secondary-button" onClick={syncTestApproval} disabled={busy || !pendingApproval} type="button">Sync Test Approval</button>
+          <button className="secondary-button" onClick={syncTestAgentEvent} disabled={busy || !sampleEvent} type="button">Sync Test Agent Event</button>
+          <a className="secondary-button" href="#slack-setup-docs">Setup Docs</a>
+        </div>
+        {channels.length > 0 && (
+          <div className="tag-cloud">
+            {channels.slice(0, 12).map((channel) => (
+              <span key={channel.id}>#{channel.name}{channel.isPrivate ? " private" : ""}</span>
+            ))}
+          </div>
+        )}
+      </article>
 
       {status?.status === "not_configured" && (
         <article className="mini-panel guardrail-note">
@@ -271,6 +388,9 @@ export function SlackKanbanPanel() {
               <div className="tag-cloud">
                 {mapping.postAgentUpdates && <span>agent updates</span>}
                 {mapping.postApprovals && <span>approvals</span>}
+                {mapping.postErrors && <span>errors</span>}
+                {mapping.postWorkflowSummaries && <span>summaries</span>}
+                <span>{mapping.minimumImportance}+ importance</span>
                 {mapping.ingestCommands && <span>commands</span>}
               </div>
             </article>
@@ -310,6 +430,8 @@ export function SlackKanbanPanel() {
                     <div className="lead-meta-grid">
                       <span>Priority: {card.priority}</span>
                       <span>Agent: {card.assignedAgent ?? "unassigned"}</span>
+                      <span>Approval: {card.relatedApprovalGateId ?? "none"}</span>
+                      <span>Slack: {card.lastSyncedToSlackAt ? `synced ${card.lastSyncedToSlackAt}` : "not synced"}</span>
                     </div>
                     <button className="secondary-button" onClick={() => syncKanbanCardToSlack(card.id).then(() => refreshCards(card.boardId)).catch((caught) => setError(caught instanceof Error ? caught.message : "Slack sync blocked."))} type="button">
                       Sync to Slack

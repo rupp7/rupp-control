@@ -907,6 +907,20 @@ class SQLiteStore:
 
     def create_slack_channel_mapping(self, mapping_input: SlackChannelMappingCreate) -> SlackChannelMapping:
         now = now_iso()
+        normalized_channel_id = mapping_input.slackChannelId.strip()
+        normalized_channel_name = mapping_input.slackChannelName.strip()
+        if not normalized_channel_id or not normalized_channel_name:
+            raise ValueError("Slack channel id and name are required.")
+        for existing in self.list_slack_channel_mappings():
+            if existing.channelPurpose == mapping_input.channelPurpose and existing.slackChannelId == normalized_channel_id:
+                raise ValueError("A Slack channel mapping already exists for this purpose and channel.")
+        mapping_input = SlackChannelMappingCreate(
+            **{
+                **mapping_input.model_dump(),
+                "slackChannelId": normalized_channel_id,
+                "slackChannelName": normalized_channel_name,
+            }
+        )
         mapping = SlackChannelMapping(id=new_id(), **mapping_input.model_dump(), createdAt=now, updatedAt=now)
         return self.save_slack_channel_mapping(mapping)
 
@@ -919,8 +933,17 @@ class SQLiteStore:
         if current is None:
             return None
         patch_data = patch if isinstance(patch, dict) else patch.model_dump(exclude_unset=True)
+        if isinstance(patch_data.get("slackChannelId"), str):
+            patch_data["slackChannelId"] = patch_data["slackChannelId"].strip()
+        if isinstance(patch_data.get("slackChannelName"), str):
+            patch_data["slackChannelName"] = patch_data["slackChannelName"].strip()
         data = current.model_dump()
         data.update({key: value for key, value in patch_data.items() if value is not None})
+        for existing in self.list_slack_channel_mappings():
+            if existing.id == mapping_id:
+                continue
+            if existing.channelPurpose == data["channelPurpose"] and existing.slackChannelId == data["slackChannelId"]:
+                raise ValueError("A Slack channel mapping already exists for this purpose and channel.")
         data["updatedAt"] = now_iso()
         return self.save_slack_channel_mapping(SlackChannelMapping(**data))
 
@@ -968,6 +991,13 @@ class SQLiteStore:
 
     def create_kanban_card(self, board_id: str, card_input: KanbanCardCreate) -> KanbanCard:
         now = now_iso()
+        for existing in self.list_kanban_cards(board_id):
+            if card_input.relatedWorkflowRunId and existing.relatedWorkflowRunId == card_input.relatedWorkflowRunId:
+                return self.update_kanban_card(existing.id, card_input.model_dump(exclude_unset=True)) or existing
+            if card_input.relatedArtifactId and existing.relatedArtifactId == card_input.relatedArtifactId:
+                return self.update_kanban_card(existing.id, card_input.model_dump(exclude_unset=True)) or existing
+            if card_input.relatedApprovalGateId and existing.relatedApprovalGateId == card_input.relatedApprovalGateId:
+                return self.update_kanban_card(existing.id, card_input.model_dump(exclude_unset=True)) or existing
         card = KanbanCard(id=new_id(), boardId=board_id, **card_input.model_dump(), createdAt=now, updatedAt=now)
         return self.save_kanban_card(card)
 

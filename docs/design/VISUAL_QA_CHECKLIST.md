@@ -66,3 +66,10 @@ Use this checklist before shipping any Mission Control UI change.
 - Bottom terminal/log panel remains visible and compact.
 - Scene uses lightweight geometry only: no external assets, no image generation, no imported models.
 - No major performance issue is visible during idle or agent animations.
+## v2.1 Production Panels
+
+- Slack/Kanban panel shows setup checklist without token values.
+- Slack setup blockers are visible and actionable.
+- Kanban cards show linked workflow/artifact/approval/agent details where available.
+- System page includes Production Readiness before lower-level database controls.
+- No new dark dashboard styling is introduced for v2.1 panels.

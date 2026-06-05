@@ -127,7 +127,7 @@ ToolStatus = Literal["available", "connected", "disconnected", "not_configured",
 ToolAutonomyLevel = Literal["autonomous_safe", "approval_required", "manual_only", "disabled"]
 ToolExecutionStatus = Literal["completed", "failed", "blocked", "approval_required"]
 ToolAccessDecisionValue = Literal["allowed", "blocked", "approval_required"]
-SlackProviderState = Literal["not_configured", "configured", "connected", "error", "disabled"]
+SlackProviderState = Literal["not_configured", "configured", "connected", "auth_error", "missing_scope", "error", "disabled"]
 SlackChannelPurpose = Literal[
     "alfonzo_command",
     "agent_activity",
@@ -142,6 +142,7 @@ SlackMessageDirection = Literal["outbound", "inbound"]
 SlackMessageStatus = Literal["sent", "received", "failed"]
 SlackCommandType = Literal["alfonzo_command", "agent_question", "approval_response", "workflow_request", "unknown"]
 SlackCommandStatus = Literal["received", "processed", "blocked", "failed"]
+SlackEventImportance = Literal["low", "normal", "important", "critical"]
 KanbanSource = Literal["internal", "slack"]
 KanbanCardStatus = Literal["todo", "in_progress", "review", "blocked", "done"]
 AutonomousRunStatus = Literal["idle", "starting", "running", "paused", "stopped", "error"]
@@ -1270,10 +1271,14 @@ class SlackProviderStatus(BaseModel):
     status: SlackProviderState = "not_configured"
     workspaceName: Optional[str] = None
     botUserId: Optional[str] = None
+    botTokenDetected: bool = False
+    appTokenDetected: bool = False
+    signingSecretDetected: bool = False
     socketModeEnabled: bool = False
     socketModeConnected: bool = False
     lastCheckedAt: str
     error: Optional[str] = None
+    setupChecklist: Dict[str, bool] = Field(default_factory=dict)
 
 
 class SlackChannelMapping(BaseModel):
@@ -1284,6 +1289,9 @@ class SlackChannelMapping(BaseModel):
     enabled: bool = True
     postAgentUpdates: bool = False
     postApprovals: bool = False
+    postErrors: bool = True
+    postWorkflowSummaries: bool = True
+    minimumImportance: SlackEventImportance = "important"
     ingestCommands: bool = False
     createdAt: str
     updatedAt: str
@@ -1296,6 +1304,9 @@ class SlackChannelMappingCreate(BaseModel):
     enabled: bool = True
     postAgentUpdates: bool = False
     postApprovals: bool = False
+    postErrors: bool = True
+    postWorkflowSummaries: bool = True
+    minimumImportance: SlackEventImportance = "important"
     ingestCommands: bool = False
 
 
@@ -1305,6 +1316,9 @@ class SlackChannelMappingPatch(BaseModel):
     enabled: Optional[bool] = None
     postAgentUpdates: Optional[bool] = None
     postApprovals: Optional[bool] = None
+    postErrors: Optional[bool] = None
+    postWorkflowSummaries: Optional[bool] = None
+    minimumImportance: Optional[SlackEventImportance] = None
     ingestCommands: Optional[bool] = None
 
 
@@ -1318,6 +1332,7 @@ class SlackMessageRecord(BaseModel):
     relatedWorkflowRunId: Optional[str] = None
     relatedApprovalGateId: Optional[str] = None
     messageType: str
+    importance: SlackEventImportance = "normal"
     direction: SlackMessageDirection
     status: SlackMessageStatus
     preview: str
@@ -1391,6 +1406,7 @@ class KanbanCard(BaseModel):
     relatedArtifactId: Optional[str] = None
     relatedApprovalGateId: Optional[str] = None
     slackThreadTs: Optional[str] = None
+    lastSyncedToSlackAt: Optional[str] = None
     createdAt: str
     updatedAt: str
 
@@ -1416,6 +1432,43 @@ class KanbanCardPatch(BaseModel):
     relatedArtifactId: Optional[str] = None
     relatedApprovalGateId: Optional[str] = None
     slackThreadTs: Optional[str] = None
+    lastSyncedToSlackAt: Optional[str] = None
+
+
+class OperationsLiveSummary(BaseModel):
+    generatedAt: str
+    currentRunState: Dict[str, Any] = Field(default_factory=dict)
+    activeWorkflows: List[Dict[str, Any]] = Field(default_factory=list)
+    activeAgents: List[Dict[str, Any]] = Field(default_factory=list)
+    recentArtifacts: List[Dict[str, Any]] = Field(default_factory=list)
+    pendingApprovals: List[Dict[str, Any]] = Field(default_factory=list)
+    kanbanStatus: Dict[str, Any] = Field(default_factory=dict)
+    slackSyncStatus: Dict[str, Any] = Field(default_factory=dict)
+    gmailStatus: Dict[str, Any] = Field(default_factory=dict)
+    openAIStatus: Dict[str, Any] = Field(default_factory=dict)
+    budgetStatus: Dict[str, Any] = Field(default_factory=dict)
+    toolReadinessHighlights: Dict[str, Any] = Field(default_factory=dict)
+    errors: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+    recommendedOperatorActions: List[str] = Field(default_factory=list)
+
+
+class ProductionReadinessStatus(BaseModel):
+    generatedAt: str
+    backendHealthy: bool
+    databaseHealthy: bool
+    migrationsCurrent: bool
+    openAIConfigured: bool
+    costGovernanceConfigured: bool
+    gmailConfigured: bool
+    slackConfigured: bool
+    approvalConsoleReady: bool
+    liveOperationsMode: str
+    secretsSafe: bool
+    localRuntimePathsIgnored: bool
+    unresolvedCriticalWarnings: List[str] = Field(default_factory=list)
+    deploymentBlockers: List[str] = Field(default_factory=list)
+    recommendedNextSteps: List[str] = Field(default_factory=list)
 
 
 class AutonomousRunState(BaseModel):

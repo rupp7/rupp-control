@@ -495,3 +495,8 @@ Alfonzo must not:
 - expose Slack token values
 
 If Slack is not configured, Alfonzo should say Slack is unavailable and keep coordination inside Mission Control. If a Slack command requests a risky action, Alfonzo should block it or create an approval path instead of executing it.
+## v2.1 Operator Loop
+
+Alfonzo should use `/operations/live-summary` as the compact source for answering "what is happening now?" It includes active agents, workflows, approvals, Kanban status, Slack/Gmail/OpenAI status, budget status, warnings, and recommended operator actions.
+
+Slack commands are treated as user instructions or questions, not autonomous permission. Risky commands are blocked or routed back to Mission Control approval gates. Slack approval cards are notifications until a valid approval action is completed inside Mission Control.

@@ -1583,7 +1583,8 @@ export interface AgentPerformanceSummary {
   updatedAt: string;
 }
 
-export type SlackProviderState = "not_configured" | "configured" | "connected" | "error" | "disabled";
+export type SlackProviderState = "not_configured" | "configured" | "connected" | "auth_error" | "missing_scope" | "error" | "disabled";
+export type SlackEventImportance = "low" | "normal" | "important" | "critical";
 export type SlackChannelPurpose =
   | "alfonzo_command"
   | "agent_activity"
@@ -1602,10 +1603,21 @@ export interface SlackProviderStatus {
   status: SlackProviderState;
   workspaceName?: string;
   botUserId?: string;
+  botTokenDetected: boolean;
+  appTokenDetected: boolean;
+  signingSecretDetected: boolean;
   socketModeEnabled: boolean;
   socketModeConnected: boolean;
   lastCheckedAt: string;
   error?: string;
+  setupChecklist: Record<string, boolean>;
+}
+
+export interface SlackChannel {
+  id: string;
+  name: string;
+  isPrivate: boolean;
+  isMember: boolean;
 }
 
 export interface SlackSocketStatus {
@@ -1624,6 +1636,9 @@ export interface SlackChannelMapping {
   enabled: boolean;
   postAgentUpdates: boolean;
   postApprovals: boolean;
+  postErrors: boolean;
+  postWorkflowSummaries: boolean;
+  minimumImportance: SlackEventImportance;
   ingestCommands: boolean;
   createdAt: string;
   updatedAt: string;
@@ -1636,6 +1651,9 @@ export interface SlackChannelMappingCreate {
   enabled: boolean;
   postAgentUpdates: boolean;
   postApprovals: boolean;
+  postErrors?: boolean;
+  postWorkflowSummaries?: boolean;
+  minimumImportance?: SlackEventImportance;
   ingestCommands: boolean;
 }
 
@@ -1649,6 +1667,7 @@ export interface SlackMessageRecord {
   relatedWorkflowRunId?: string;
   relatedApprovalGateId?: string;
   messageType: string;
+  importance: SlackEventImportance;
   direction: "outbound" | "inbound";
   status: SlackMessageStatus;
   preview: string;
@@ -1691,6 +1710,7 @@ export interface KanbanCard {
   relatedArtifactId?: string;
   relatedApprovalGateId?: string;
   slackThreadTs?: string;
+  lastSyncedToSlackAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -1704,4 +1724,40 @@ export interface KanbanCardCreate {
   relatedWorkflowRunId?: string;
   relatedArtifactId?: string;
   relatedApprovalGateId?: string;
+}
+
+export interface OperationsLiveSummary {
+  generatedAt: string;
+  currentRunState: Record<string, unknown>;
+  activeWorkflows: Array<Record<string, unknown>>;
+  activeAgents: Array<Record<string, unknown>>;
+  recentArtifacts: Array<Record<string, unknown>>;
+  pendingApprovals: Array<Record<string, unknown>>;
+  kanbanStatus: Record<string, unknown>;
+  slackSyncStatus: Record<string, unknown>;
+  gmailStatus: Record<string, unknown>;
+  openAIStatus: Record<string, unknown>;
+  budgetStatus: Record<string, unknown>;
+  toolReadinessHighlights: Record<string, unknown>;
+  errors: string[];
+  warnings: string[];
+  recommendedOperatorActions: string[];
+}
+
+export interface ProductionReadinessStatus {
+  generatedAt: string;
+  backendHealthy: boolean;
+  databaseHealthy: boolean;
+  migrationsCurrent: boolean;
+  openAIConfigured: boolean;
+  costGovernanceConfigured: boolean;
+  gmailConfigured: boolean;
+  slackConfigured: boolean;
+  approvalConsoleReady: boolean;
+  liveOperationsMode: string;
+  secretsSafe: boolean;
+  localRuntimePathsIgnored: boolean;
+  unresolvedCriticalWarnings: string[];
+  deploymentBlockers: string[];
+  recommendedNextSteps: string[];
 }

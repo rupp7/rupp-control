@@ -864,3 +864,20 @@ Channel mappings use existing Slack channel IDs/names. Mission Control does not 
 Socket Mode is a safe foundation in this milestone: status/start/stop endpoints report configuration state, but the live listener is not activated by default. This avoids reconnect loops and unsafe command execution while the Slack command path is hardened.
 
 Kanban cards are local SQLite records by default. Syncing a card to Slack requires a configured Slack provider and an enabled `kanban` channel mapping. Approval cards can mirror to Slack, but approving the underlying action still uses Mission Control approval gates.
+
+## v2.1 Production Readiness
+
+v2.1 hardens Slack/Kanban setup and adds production-readiness observability.
+
+New endpoints:
+
+- `GET /operations/live-summary`
+- `GET /system/production-readiness`
+
+Slack status now distinguishes `not_configured`, `configured`, `connected`, `auth_error`, `missing_scope`, `disabled`, and `error`. Slack channel mappings validate required channel fields and reject duplicate purpose/channel pairs. Agent event mirroring is importance-filtered to avoid Slack spam, and approval/Kanban sync paths block cleanly when Slack is not configured.
+
+Local production references:
+
+- `docs/dev/CODEBASE_RISK_AUDIT_V2_1.md`
+- `docs/deployment/LOCAL_PRODUCTION_READINESS.md`
+- `docs/deployment/SUPABASE_WORKER_READINESS.md`

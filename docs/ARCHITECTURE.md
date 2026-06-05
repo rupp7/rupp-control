@@ -580,3 +580,11 @@ Not persisted:
 - Slack signing secrets.
 
 Slack posting requires a configured bot token and enabled channel mapping. Mission Control does not auto-create channels, invite users, delete Slack messages, alter workspace settings, or execute unsafe commands from Slack. Kanban remains local-first; Slack sync mirrors card summaries only when configured.
+## v2.1 Production Readiness Layer
+
+Mission Control now exposes two read-only aggregation endpoints:
+
+- `/operations/live-summary`: active run state, workflows, agents, artifacts, approvals, Kanban status, Slack/Gmail/OpenAI status, budget status, tool highlights, warnings, and operator actions.
+- `/system/production-readiness`: backend/database/migration status, provider setup, cost governance readiness, approval readiness, local runtime path safety, deployment blockers, and next steps.
+
+Slack/Kanban remains local-first and approval-safe. Slack tokens are read from environment variables only. Channel mappings are persisted, but token values are not. Slack failures are recorded and returned as clean setup blockers instead of crashing workflows or Run Mode.

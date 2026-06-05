@@ -80,11 +80,14 @@ import type {
   OpenAIProviderStatus,
   OpenAIKeychainStatus,
   OperationsActivitySummary,
+  OperationsLiveSummary,
+  ProductionReadinessStatus,
   RouteFeedback,
   RouteFeedbackRating,
   ScoringAdjustment,
   SlackChannelMapping,
   SlackChannelMappingCreate,
+  SlackChannel,
   SlackCommandRecord,
   SlackMessageRecord,
   SlackProviderStatus,
@@ -394,6 +397,10 @@ export async function fetchSlackSocketStatus(): Promise<SlackSocketStatus> {
   return request<SlackSocketStatus>("/slack/socket/status");
 }
 
+export async function fetchSlackChannels(): Promise<SlackChannel[]> {
+  return request<SlackChannel[]>("/slack/channels", undefined, 10000);
+}
+
 export async function fetchSlackChannelMappings(): Promise<SlackChannelMapping[]> {
   return request<SlackChannelMapping[]>("/slack/channel-mappings");
 }
@@ -430,6 +437,20 @@ export async function fetchSlackCommands(): Promise<SlackCommandRecord[]> {
   return request<SlackCommandRecord[]>("/slack/commands");
 }
 
+export async function syncSlackAgentEvent(eventId: string, channelPurpose = "agent_activity"): Promise<SlackMessageRecord> {
+  return request<SlackMessageRecord>("/slack/sync-agent-event", {
+    method: "POST",
+    body: JSON.stringify({ eventId, channelPurpose }),
+  }, 10000);
+}
+
+export async function syncSlackApproval(approvalGateId: string, channelPurpose = "approvals"): Promise<SlackMessageRecord> {
+  return request<SlackMessageRecord>("/slack/sync-approval", {
+    method: "POST",
+    body: JSON.stringify({ approvalGateId, channelPurpose }),
+  }, 10000);
+}
+
 export async function fetchKanbanBoards(): Promise<KanbanBoard[]> {
   return request<KanbanBoard[]>("/kanban/boards");
 }
@@ -461,6 +482,14 @@ export async function patchKanbanCard(cardId: string, patch: Partial<KanbanCardC
 
 export async function syncKanbanCardToSlack(cardId: string): Promise<SlackMessageRecord> {
   return request<SlackMessageRecord>(`/kanban/cards/${cardId}/sync-to-slack`, { method: "POST" }, 10000);
+}
+
+export async function fetchOperationsLiveSummary(): Promise<OperationsLiveSummary> {
+  return request<OperationsLiveSummary>("/operations/live-summary");
+}
+
+export async function fetchProductionReadiness(): Promise<ProductionReadinessStatus> {
+  return request<ProductionReadinessStatus>("/system/production-readiness");
 }
 
 export async function fetchOllamaHealth(): Promise<OllamaHealth> {

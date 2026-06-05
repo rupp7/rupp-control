@@ -52,3 +52,21 @@ The smoke test intentionally exercises safe workflows only. It does not send ema
 Without Gmail credentials, Gmail status should return `not_configured` and auth-url should return a setup blocker. That is a passing state for local development.
 
 Without Slack credentials, Slack status should return `not_configured`, Socket Mode should report `not_configured`, and Kanban boards should still load locally. Slack posting/syncing should block cleanly until `SLACK_BOT_TOKEN` and channel mappings are configured.
+## v2.1 Coverage
+
+The smoke test now checks:
+
+- Slack status and Socket Mode no-credentials paths.
+- Slack messages/commands list endpoints.
+- Kanban board/card create and update.
+- Kanban sync-to-Slack blocked path when no mapping/provider is configured.
+- `/operations/live-summary`.
+- `/system/production-readiness`.
+
+Run:
+
+```bash
+python3 backend/scripts/smoke_test.py
+```
+
+The script temporarily switches execution to `fallback_only` and placeholder/sample data where needed, then restores the prior settings.

@@ -27,6 +27,7 @@ import { RuntimePanels } from "./components/runtime/RuntimePanels";
 import { GuardrailsPanel } from "./components/system/GuardrailsPanel";
 import { IntegrationsPanel } from "./components/system/IntegrationsPanel";
 import { SystemDataPanel } from "./components/system/SystemDataPanel";
+import { ProductionReadinessPanel } from "./components/system/ProductionReadinessPanel";
 import { SystemStatusPanel } from "./components/system/SystemStatusPanel";
 import { ToolAccessCenter } from "./components/tools/ToolAccessCenter";
 import { SlackKanbanPanel } from "./components/tools/SlackKanbanPanel";
@@ -2608,6 +2609,7 @@ function App() {
 
         {activeSection === "system" && (
           <>
+            <ProductionReadinessPanel />
             <SystemDataPanel
               databaseStatus={databaseStatus}
               integrityCheck={integrityCheck}

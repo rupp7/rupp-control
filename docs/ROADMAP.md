@@ -294,3 +294,24 @@
 ## v2.7 - Supervised Self-Improving Codebase
 
 - Add supervised codebase self-improvement after runtime stability is solid.
+## Current
+
+### v2.1 - Production Readiness + Slack Live QA + Agent Operating Loop Hardening
+
+- Harden Slack status, channel mapping, blocked sync paths, approval mirroring, and agent event mirroring.
+- Harden internal Kanban as an operational task layer.
+- Add `/operations/live-summary` for operator observability.
+- Add `/system/production-readiness` for local production/setup blockers.
+- Document Supabase/worker readiness without migrating yet.
+
+## Future
+
+- v2.2 - Supabase Cloud Data/Auth/Queue Readiness Implementation
+- v2.3 - Worker Process / Background Jobs
+- v2.4 - Scheduler / Recurring Autonomous Operations
+- v2.5 - Codex Builder Agent with GitNexus
+- v2.6 - E-Commerce Real Draft Integrations
+- v2.7 - Content/YouTube Pipeline, Policy-Compliant
+- v2.8 - Voice Control Commands
+- v2.9 - Advanced Production Deployment + Hosting
+- v3.0 - Supervised Self-Improving Codebase

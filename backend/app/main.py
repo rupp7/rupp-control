@@ -85,6 +85,8 @@ from .mail_provider import get_mail_provider_status, test_mail_provider
 from .ollama_client import OllamaClient, OllamaError
 from .openai_keychain import delete_openai_api_key, keychain_status, store_openai_api_key
 from .openai_provider import openai_status, test_openai_provider, update_openai_settings
+from .production_readiness import operations_live_summary as build_operations_live_summary
+from .production_readiness import production_readiness_status
 from .model_roles import ensure_model_role_defaults, update_model_role_config
 from .orchestrator import create_mission_plan, decide_approval_gate, plan_detail, run_mission_plan
 from .runtime import ensure_runtime_defaults, refresh_model_provider_statuses, route_model
@@ -92,6 +94,7 @@ from .real_data import ensure_real_data_settings, update_real_data_settings
 from .slack_provider import (
     SlackProviderError,
     list_channels as list_slack_channels,
+    post_message as post_slack_message,
     post_test_message as post_slack_test_message,
     record_inbound_command,
     slack_status,
@@ -217,7 +220,9 @@ from .models import (
     OpenAIKeychainStatus,
     OpenAIKeychainStoreRequest,
     OperationsActivitySummary,
+    OperationsLiveSummary,
     PricingAnalysis,
+    ProductionReadinessStatus,
     ProductConcept,
     GmailAuthUrlResponse,
     GmailDraftCreateRequest,
@@ -718,12 +723,32 @@ def slack_channel_mappings():
 
 @app.post("/slack/channel-mappings", response_model=SlackChannelMapping)
 def slack_channel_mapping_create(mapping: SlackChannelMappingCreate):
-    return store.create_slack_channel_mapping(mapping)
+    try:
+        return store.create_slack_channel_mapping(mapping)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": str(exc),
+                "code": "duplicate_or_invalid_mapping",
+                "recommendedAction": "Use a different purpose/channel pair or update the existing mapping.",
+            },
+        ) from exc
 
 
 @app.patch("/slack/channel-mappings/{mapping_id}", response_model=SlackChannelMapping)
 def slack_channel_mapping_patch(mapping_id: str, patch: SlackChannelMappingPatch):
-    updated = store.update_slack_channel_mapping(mapping_id, patch)
+    try:
+        updated = store.update_slack_channel_mapping(mapping_id, patch)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": str(exc),
+                "code": "duplicate_or_invalid_mapping",
+                "recommendedAction": "Use a different purpose/channel pair or update the existing mapping.",
+            },
+        ) from exc
     if updated is None:
         raise HTTPException(status_code=404, detail={"message": "Slack channel mapping not found."})
     return updated
@@ -865,10 +890,20 @@ def kanban_card_sync_to_slack(card_id: str):
         )
     text = f"*Kanban*: {card.title}\nStatus: {card.status.replace('_', ' ')} | Priority: {card.priority}\n{card.description}"
     try:
-        record = post_slack_test_message(store, mapping.slackChannelId, text)
+        record = post_slack_message(
+            store,
+            mapping.slackChannelId,
+            text,
+            channel_name=mapping.slackChannelName,
+            message_type="kanban_card",
+            related_agent_name=card.assignedAgent,
+            related_workflow_run_id=card.relatedWorkflowRunId,
+            related_approval_gate_id=card.relatedApprovalGateId,
+            importance="important" if card.status in {"review", "blocked"} else "normal",
+        )
     except SlackProviderError as exc:
         raise _slack_http_error(exc) from exc
-    store.update_kanban_card(card_id, {"slackThreadTs": record.slackMessageTs})
+    store.update_kanban_card(card_id, {"slackThreadTs": record.slackMessageTs, "lastSyncedToSlackAt": now_iso()})
     return record
 
 
@@ -999,6 +1034,11 @@ def live_ops_source_readiness():
 @app.get("/operations/activity-summary", response_model=OperationsActivitySummary)
 def operations_summary():
     return operations_activity_summary(store)
+
+
+@app.get("/operations/live-summary", response_model=OperationsLiveSummary)
+def operations_live_summary():
+    return build_operations_live_summary(store)
 
 
 @app.get("/autonomous/run-state", response_model=AutonomousRunState)
@@ -1474,6 +1514,11 @@ def system_database_status():
     return store.get_database_status()
 
 
+@app.get("/system/production-readiness", response_model=ProductionReadinessStatus)
+def system_production_readiness():
+    return production_readiness_status(store)
+
+
 @app.get("/system/export", response_model=SystemExportResponse)
 def system_export():
     return store.export_system_data()
@@ -1814,8 +1859,14 @@ def _slack_http_error(error: SlackProviderError) -> HTTPException:
     status_code = 400
     if error.code == "not_found":
         status_code = 404
-    elif error.code in {"authentication_error", "provider_error", "timeout"}:
+    elif error.code in {"auth_error", "authentication_error"}:
+        status_code = 401
+    elif error.code == "missing_scope":
+        status_code = 403
+    elif error.code in {"provider_error", "timeout"}:
         status_code = 502
+    elif error.code in {"event_below_threshold", "event_not_mirrored"}:
+        status_code = 202
     return HTTPException(
         status_code=status_code,
         detail={

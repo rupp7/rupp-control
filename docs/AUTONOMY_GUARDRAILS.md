@@ -430,3 +430,11 @@ Blocked:
 Slack tokens and signing secrets must come from environment variables or a secure local secret manager. They must not be stored in SQLite, logs, frontend local storage, or exports.
 
 Slack approval cards mirror Mission Control approval gates. They do not bypass approval requirements, and they do not execute the underlying action unless the tool implementation and approval state are valid.
+## v2.1 Slack and Production Guardrails
+
+- Slack posting is disabled until a bot token and explicit channel mapping exist.
+- Slack commands cannot execute external, paid, destructive, send, publish, delete, or trade actions.
+- Approval cards mirrored to Slack do not execute the underlying action.
+- Interactive Slack approval handling, if enabled later, must call the existing Mission Control approval endpoints.
+- Slack tokens, app tokens, signing secrets, Gmail tokens, and OpenAI keys must not be stored in SQLite.
+- Kanban sync to Slack blocks cleanly when Slack is not configured.
